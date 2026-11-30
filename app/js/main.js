@@ -170,6 +170,11 @@ document.addEventListener('input', (e) => {
 
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') closeSheet();
+  /* SVG points and other non-button controls with data-action answer Enter and Space. */
+  if (e.key === 'Enter' || e.key === ' ') {
+    const el = e.target.closest && e.target.closest('[data-action]:not(button):not(a)');
+    if (el) { e.preventDefault(); el.click(); }
+  }
 });
 
 document.addEventListener('submit', async (e) => {

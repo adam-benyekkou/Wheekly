@@ -1,119 +1,165 @@
-/* Wheekly — views/pig.js (one pig's page) */
-import { db, weightsFor, tasksForPig } from '../db.js';
+/* Wheekly — views/pig.js
+   One pig, four quiet segments: Weight, Care, Photos, Vet. */
+import { db, weightsFor, tasksForPig, careRows } from '../db.js';
 import { esc } from '../text.js';
 import { icon, pigAvatar, blobURL, deltaChip, weightChart, alertBlock } from '../ui.js';
 import {
-  weightSummary, weightDropAlert, fmtGrams, fmtDate, fmtShort, fmtMoney, ageLabel, plural, todayISO, daysBetween,
+  weightSummary, weightDropAlert, fmtGrams, fmtDate, fmtShort, fmtMoney, ageLabel, plural, todayISO, daysBetween, careLabel,
 } from '../model.js';
 import { careRowHTML } from './care.js';
+
+const SEGMENTS = [
+  ['weight', 'Weight', 'scale'],
+  ['care', 'Care', 'heart'],
+  ['photos', 'Photos', 'camera'],
+  ['vet', 'Vet', 'receipt'],
+];
 
 export function missingPig() {
   return `<a class="link" href="#/pigs">← All pigs</a>
   <div class="empty" style="margin-top:16px"><span class="empty-art">${icon('pig')}</span>That pig isn't in this browser's log.<br><a class="link" href="#/pigs">Back to pigs</a></div>`;
 }
 
+function tabFromHash() {
+  const q = (location.hash.split('?')[1] || '');
+  const tab = new URLSearchParams(q).get('tab');
+  return SEGMENTS.some(([id]) => id === tab) ? tab : 'weight';
+}
+
+async function dossierCards(pig) {
+  const entries = await db.byIndex('symptoms', 'pigId', pig.id);
+  entries.sort((a, b) => String(b.startDate || b.date).localeCompare(String(a.startDate || a.date)));
+  const cards = [];
+  for (const s of entries) {
+    const photos = (await db.byIndex('photos', 'symptomId', s.id)).sort((a, b) => String(a.takenAt).localeCompare(String(b.takenAt)));
+    const first = photos[0], last = photos[photos.length - 1];
+    const days = first && last ? daysBetween(first.takenAt, last.takenAt) : 0;
+    cards.push(`<a class="dossier-card ${s.status === 'resolved' ? 'resolved' : 'open'}" href="#/symptom/${esc(s.id)}">
+      <span class="dossier-thumb">${first ? `<img src="${blobURL(first.blob)}" alt="">` : `<span class="empty-art">${icon('camera')}</span>`}</span>
+      <span class="grow">
+        <b>${esc(s.title)}</b>
+        <span class="meta">${plural(photos.length, 'photo', 'photos')}${days ? ' · ' + plural(days, 'day', 'days') + ' since Day 0' : ''}</span>
+        <span class="dossier-foot">
+          <span class="pill ${s.status === 'resolved' ? 'soon' : 'due'}">${s.status === 'resolved' ? 'Resolved' : 'Open'}</span>
+          <span class="tiny muted">started ${esc(fmtShort(s.startDate || s.date))}</span>
+        </span>
+      </span>
+    </a>`);
+  }
+  return { entries, html: cards.join('') };
+}
+
 export async function viewPig(id) {
   const pig = await db.get('pigs', id);
   if (!pig) return missingPig();
-  const [pts, tasks, symptoms, visits] = await Promise.all([
-    weightsFor(id), tasksForPig(id), db.byIndex('symptoms', 'pigId', id), db.byIndex('visits', 'pigId', id),
+  const tab = tabFromHash();
+  const [pts, rows, visits] = await Promise.all([
+    weightsFor(id), tasksForPig(id), db.byIndex('visits', 'pigId', id),
   ]);
   const sum = weightSummary(pts);
   const alert = weightDropAlert(pts);
   const age = ageLabel(pig.birthdate);
-  const due = tasks.filter((t) => t.state === 'overdue' || t.state === 'today');
+  const due = rows.filter((t) => t.state === 'overdue' || t.state === 'today');
   const total = visits.reduce((acc, v) => acc + (Number(v.cost) || 0), 0);
-  symptoms.sort((a, b) => String(b.startDate || b.date).localeCompare(String(a.startDate || a.date)));
   visits.sort((a, b) => String(b.date).localeCompare(String(a.date)));
 
-  const dossiers = [];
-  for (const s of symptoms) {
-    const photos = (await db.byIndex('photos', 'symptomId', s.id)).sort((a, b) => String(a.takenAt).localeCompare(String(b.takenAt)));
-    const first = photos[0], last = photos[photos.length - 1];
-    const days = first && last ? daysBetween(first.takenAt, last.takenAt) : 0;
-    dossiers.push(`<a class="timeline-entry" href="#/symptom/${esc(s.id)}">
-      <div class="te-head"><h3>${esc(s.title)}</h3>
-        <span class="pill ${s.status === 'resolved' ? 'soon' : 'due'}">${s.status === 'resolved' ? 'Resolved' : 'Open'}</span></div>
-      <div class="thumb-grid">
-        ${first ? `<span class="thumb"><img src="${blobURL(first.blob)}" alt=""><span class="thumb-date">Day 0 · ${esc(fmtShort(first.takenAt))}</span></span>` : ''}
-        ${last && last !== first ? `<span class="thumb"><img src="${blobURL(last.blob)}" alt=""><span class="thumb-date">Latest · ${esc(fmtShort(last.takenAt))}</span></span>` : ''}
-        ${photos.length > 2 ? `<span class="thumb" style="display:grid;place-items:center;font-weight:900;color:var(--brown-soft);background:var(--cream-2)">+${photos.length - 2}</span>` : ''}
+  const head = `<a class="link back-link" href="#/pigs">← All pigs</a>
+  <div class="pig-hero">
+    ${pigAvatar(pig, 'xl')}
+    <div class="pig-hero-main">
+      <h1>${esc(pig.name)}</h1>
+      <div class="meta">${esc(age || 'age unknown')}${pig.birthdate ? ' · born ' + esc(fmtDate(pig.birthdate)) : ''}</div>
+      <div class="hero-actions">
+        <a class="btn sm soft" href="#/weigh?pig=${esc(pig.id)}">${icon('scale')} Weigh</a>
+        <button class="btn ghost sm" type="button" data-action="edit-pig" data-pig="${esc(pig.id)}">${icon('edit')} Edit</button>
       </div>
-      <p class="tiny muted" style="margin:8px 0 0">${plural(photos.length, 'photo', 'photos')} · ${days ? plural(days, 'day', 'days') + ' between Day 0 and latest' : 'single check-in'}</p>
-    </a>`);
+    </div>
+  </div>
+  ${pig.notes ? `<p class="pig-notes">${esc(pig.notes)}</p>` : ''}`;
+
+  const segs = `<nav class="segments" role="tablist" aria-label="Pig sections">
+    ${SEGMENTS.map(([key, label, ic]) => `<a class="seg" role="tab" href="#/pig/${esc(pig.id)}?tab=${key}"
+      aria-selected="${tab === key}" ${tab === key ? 'aria-current="page"' : ''}>${icon(ic)}<span>${label}</span>
+      ${key === 'care' && due.length ? `<span class="seg-badge">${due.length}</span>` : ''}</a>`).join('')}
+  </nav>`;
+
+  let body = '';
+
+  if (tab === 'weight') {
+    const latest = sum.latest;
+    body = `<div class="card weight-card">
+      <div class="weight-head">
+        <div>
+          <span class="eyebrow">Latest weight</span>
+          ${latest
+            ? `<div class="big-value">${fmtGrams(latest.grams)}<small>g</small></div>
+               <div class="weight-sub">${deltaChip(sum.delta)} <span class="tiny muted">${esc(fmtDate(latest.at))}</span></div>`
+            : `<div class="big-value empty-value">No weigh-in yet</div><p class="tiny muted">The first number starts the line.</p>`}
+        </div>
+        <a class="btn soft sm" href="#/weigh?pig=${esc(pig.id)}">${icon('scale')} Weigh</a>
+      </div>
+      ${pts.length ? `<p class="tiny muted chart-hint">Tap a point to fix or delete that weigh-in.</p>${weightChart(pts, { interactive: true })}` : weightChart([])}
+      ${alertBlock(alert, pig.name)}
+    </div>
+
+    <div class="section">
+      <div class="section-head"><h2>History</h2><span class="tiny muted">${plural(pts.length, 'entry', 'entries')}</span></div>
+      ${pts.length ? `<div class="card"><ul class="log-list">
+        ${[...pts].reverse().slice(0, 20).map((p) => `<li class="log-item">
+          <span class="when"><b>${esc(fmtDate(p.at))}</b><span>${p.at === todayISO() ? 'today' : 'weigh-in'}</span></span>
+          <span class="val">${fmtGrams(p.grams)} g</span>
+          <button class="icon-btn sm" type="button" data-action="edit-weight" data-weight="${esc(p.id)}" aria-label="Edit weigh-in of ${esc(fmtDate(p.at))}">${icon('edit')}</button>
+          <button class="icon-btn sm" type="button" data-action="delete-weight" data-weight="${esc(p.id)}" aria-label="Delete weigh-in of ${esc(fmtDate(p.at))}">${icon('trash')}</button>
+        </li>`).join('')}
+      </ul></div>` : ''}
+    </div>`;
   }
 
-  const weightRows = [...pts].reverse().slice(0, 12).map((p) => `
-    <li class="log-item">
-      <span class="when"><b>${esc(fmtDate(p.at))}</b><span>${p.at === todayISO() ? 'today' : ''}</span></span>
-      <span class="val">${fmtGrams(p.grams)} g</span>
-      <button class="icon-btn sm" type="button" data-action="edit-weight" data-weight="${esc(p.id)}" aria-label="Edit weigh-in of ${esc(fmtDate(p.at))}">${icon('edit')}</button>
-      <button class="icon-btn sm" type="button" data-action="delete-weight" data-weight="${esc(p.id)}" aria-label="Delete weigh-in of ${esc(fmtDate(p.at))}">${icon('trash')}</button>
-    </li>`).join('');
+  if (tab === 'care') {
+    const all = await careRows(true);
+    const pigRows = all.filter((r) => r.pigId === id && !r.task.archivedAt);
+    const paused = pigRows.filter((r) => r.state === 'paused');
+    const fresh = pigRows.filter((r) => r.state !== 'paused');
+    body = `<div class="section" style="margin-top:8px">
+      <div class="section-head"><h2>Care for ${esc(pig.name)}</h2><a href="#/care">All care</a></div>
+      ${fresh.length ? fresh.map((row) => careRowHTML(row)).join('') : `<div class="empty"><span class="empty-art">${icon('leaf')}</span>No care tasks for ${esc(pig.name)} yet.</div>`}
+      ${paused.length ? `<div class="care-group"><h2>Paused</h2>${paused.map((row) => careRowHTML(row)).join('')}</div>` : ''}
+      ${due.length ? '' : '<p class="notice">Nothing due today. Everything is on schedule.</p>'}
+      <div class="btn-row"><button class="btn ghost block" data-action="open-task-form">${icon('plus')} New care task</button></div>
+    </div>`;
+  }
 
-  const visitRows = visits.map((v) => `<li class="log-item" style="align-items:flex-start">
-      <span class="when"><b>${esc(v.reason || 'Visit')}</b><span>${esc(fmtDate(v.date))}${v.treatment ? ' · ' + esc(v.treatment) : ''}</span>
-      ${v.invoice ? `<a class="invoice-thumb" href="${blobURL(v.invoice)}" target="_blank" rel="noopener" title="Invoice photo"><img src="${blobURL(v.invoice)}" alt="Invoice"><span>invoice</span></a>` : ''}</span>
-      <span class="val">${fmtMoney(v.cost)}</span>
-      <button class="icon-btn sm" type="button" data-action="edit-visit" data-visit="${esc(v.id)}" aria-label="Edit visit">${icon('edit')}</button>
-      <button class="icon-btn sm" type="button" data-action="delete-visit" data-visit="${esc(v.id)}" aria-label="Delete visit">${icon('trash')}</button>
-    </li>`).join('');
-
-  return `<a class="link" href="#/pigs">← All pigs</a>
-  <div class="hero-pig" style="margin:14px 0 18px">
-    ${pigAvatar(pig, 'lg')}
-    <div class="grow" style="min-width:0">
-      <h1 style="margin:0">${esc(pig.name)}</h1>
-      <div class="meta">${esc(age || 'age unknown')}${pig.birthdate ? ' · born ' + esc(fmtDate(pig.birthdate)) : ''}</div>
-    </div>
-    <button class="btn ghost sm" type="button" data-action="edit-pig" data-pig="${esc(pig.id)}">${icon('edit')} Edit</button>
-  </div>
-  ${pig.notes ? `<p class="muted" style="font-size:.9rem;margin-top:-6px">${esc(pig.notes)}</p>` : ''}
-
-  <div class="card">
-    <div class="card-row" style="align-items:flex-start">
-      <div class="grow">
-        <div class="w-label tiny muted" style="font-weight:900;letter-spacing:.05em;text-transform:uppercase">Latest weight</div>
-        ${sum.latest ? `<div class="big-value">${fmtGrams(sum.latest.grams)}<small>g</small></div>
-          <div style="margin-top:4px">${deltaChip(sum.delta)} <span class="tiny muted">${esc(fmtDate(sum.latest.at))}</span></div>`
-        : `<div class="big-value" style="font-size:1.4rem;color:var(--brown-soft)">No weigh-in yet</div>`}
+  if (tab === 'photos') {
+    const { entries, html } = await dossierCards(pig);
+    const open = entries.filter((e) => e.status !== 'resolved').length;
+    body = `<div class="section" style="margin-top:8px">
+      <div class="section-head"><h2>Symptom dossiers</h2>
+        ${open ? `<span class="pill due">${open} open</span>` : (entries.length ? '<span class="pill soon">all resolved</span>' : '')}
       </div>
-      <a class="btn soft sm" href="#/weigh?pig=${esc(pig.id)}">Weigh in</a>
-    </div>
-    ${weightChart(pts)}
-    ${alertBlock(alert, pig.name)}
-  </div>
+      ${html || `<div class="empty"><span class="empty-art">${icon('camera')}</span>No dossiers yet. One dated photo today is already useful next week.</div>`}
+      <div class="btn-row"><button class="btn ghost block" data-action="open-symptom-form" data-pig="${esc(pig.id)}">${icon('camera')} New symptom dossier</button></div>
+      ${entries.length ? `<p class="tiny muted center" style="margin-top:10px"><a class="link" href="#/pig/${esc(pig.id)}/photos">Open the full timeline</a></p>` : ''}
+    </div>`;
+  }
 
-  <div class="btn-row" style="margin-top:12px">
-    <button class="btn ghost sm" data-action="open-symptom-form" data-pig="${esc(pig.id)}">${icon('camera')} New symptom</button>
-    <button class="btn ghost sm" data-action="open-visit-form" data-pig="${esc(pig.id)}">${icon('pdf')} Vet visit</button>
-    <button class="btn ghost sm" data-action="export-pdf" data-pig="${esc(pig.id)}">Export PDF</button>
-  </div>
+  if (tab === 'vet') {
+    body = `<div class="section" style="margin-top:8px">
+      <div class="section-head"><h2>Vet &amp; costs</h2><button class="link" data-action="open-visit-form" data-pig="${esc(pig.id)}">Add visit</button></div>
+      ${visits.length ? `<div class="card">
+        <ul class="log-list">${visits.map((v) => `<li class="log-item visit-item">
+          <span class="when"><b>${esc(v.reason || 'Visit')}</b><span>${esc(fmtDate(v.date))}${v.treatment ? ' · ' + esc(v.treatment) : ''}</span>
+          ${v.invoice ? `<a class="invoice-thumb" href="${blobURL(v.invoice)}" target="_blank" rel="noopener"><img src="${blobURL(v.invoice)}" alt="Invoice"><span>invoice</span></a>` : ''}</span>
+          <span class="val">${fmtMoney(v.cost)}</span>
+          <button class="icon-btn sm" type="button" data-action="edit-visit" data-visit="${esc(v.id)}" aria-label="Edit visit">${icon('edit')}</button>
+          <button class="icon-btn sm" type="button" data-action="delete-visit" data-visit="${esc(v.id)}" aria-label="Delete visit">${icon('trash')}</button>
+        </li>`).join('')}</ul>
+        <div class="total-box"><span>Total vet costs</span><b>${fmtMoney(total)}</b></div>
+      </div>` : `<div class="empty"><span class="empty-art">${icon('receipt')}</span>No visits logged. Hopefully it stays that way.</div>`}
+      <div class="btn-row"><button class="btn ghost block" data-action="open-visit-form" data-pig="${esc(pig.id)}">${icon('receipt')} Add a vet visit</button></div>
+      <div class="btn-row"><button class="btn ghost block" data-action="export-pdf" data-pig="${esc(pig.id)}">${icon('pdf')} Export the PDF history</button></div>
+    </div>`;
+  }
 
-  <div class="section">
-    <div class="section-head"><h2>Care for ${esc(pig.name)}</h2><a href="#/care">All care</a></div>
-    ${due.length ? due.map((row) => careRowHTML(row)).join('') : '<p class="notice">Nothing due today. Everything is on schedule.</p>'}
-  </div>
-
-  <div class="section">
-    <div class="section-head"><h2>Weight history</h2><span class="tiny muted">${plural(pts.length, 'entry', 'entries')}</span></div>
-    ${pts.length ? `<div class="card"><ul class="log-list">${weightRows}</ul></div>
-      <p class="tiny muted" style="margin:8px 2px 0">Tap the pencil to fix a number or a date — a mis-tapped weigh-in is never stuck.</p>`
-      : `<div class="empty">The first weigh-in starts the line.</div>`}
-  </div>
-
-  <div class="section">
-    <div class="section-head"><h2>Symptom dossiers</h2><a href="#/pig/${esc(pig.id)}/photos">Open timeline</a></div>
-    ${dossiers.length ? dossiers.join('') : `<div class="empty" style="padding:20px">No symptom dossiers yet.<br><span class="tiny">A dated photo is the calmest way to compare “then” with “now”.</span></div>`}
-  </div>
-
-  <div class="section">
-    <div class="section-head"><h2>Vet &amp; costs</h2><button class="link" data-action="open-visit-form" data-pig="${esc(pig.id)}" style="background:none;border:0;cursor:pointer;font-family:inherit">Add visit</button></div>
-    ${visits.length ? `<div class="card">
-      <ul class="log-list">${visitRows}</ul>
-      <div class="total-box"><span>Total vet costs</span><b>${fmtMoney(total)}</b></div>
-    </div>` : `<div class="empty" style="padding:20px">No visits logged. Hopefully it stays that way.</div>`}
-  </div>
-
+  return `${head}${segs}${body}
   <p class="notice">Wheekly keeps a record, not a diagnosis. If something worries you, your vet is the right call.</p>`;
 }

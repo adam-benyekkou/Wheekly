@@ -462,6 +462,54 @@ hr.sep{border:0;border-top:1px solid var(--border);margin:16px 0}
 .field-row{align-items:flex-end}
 
 
+
+/* ---------- pass 2: pig segments ---------- */
+.avatar.xl{width:104px;height:104px;font-size:2.4rem;margin:0;border-width:3px}
+.back-link{font-size:.86rem}
+.pig-hero{display:flex;align-items:center;gap:16px;margin:12px 0 14px}
+.pig-hero-main{min-width:0;flex:1}
+.pig-hero h1{margin:0 0 2px;font-size:1.6rem}
+.pig-hero .meta{color:var(--text-soft);font-weight:700;font-size:.86rem}
+.hero-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.hero-actions .btn{padding:8px 14px}
+.pig-notes{font-size:.9rem;color:var(--text-soft);margin:0 0 14px}
+.segments{
+  display:grid;grid-template-columns:repeat(4,1fr);gap:4px;background:var(--bg-alt);
+  border-radius:16px;padding:4px;margin:0 0 16px;
+}
+.seg{
+  position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;
+  min-height:58px;padding:6px 2px;border-radius:12px;text-decoration:none;font-weight:800;font-size:.82rem;
+  color:var(--text-soft);transition:background-color .16s var(--ease),color .16s var(--ease);
+}
+.seg svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.seg[aria-selected="true"]{background:var(--surface);color:var(--text);box-shadow:var(--shadow-sm)}
+.seg[aria-selected="true"] svg{stroke:var(--accent)}
+.seg-badge{position:absolute;top:1px;right:4px;min-width:17px;height:17px;padding:0 4px;border-radius:100px;background:var(--accent);color:var(--accent-ink);font-size:.72rem;display:grid;place-items:center;border:2px solid var(--bg-alt)}
+.weight-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.weight-head .eyebrow{margin-bottom:8px}
+.weight-sub{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:2px}
+.empty-value{font-size:1.4rem;color:var(--text-soft)}
+.chart-hint{margin:10px 0 0}
+.chart-empty{padding:18px 14px;box-shadow:none}
+.chart-point{cursor:pointer;outline:none}
+.chart-point .dot-hit{fill:transparent;stroke:none}
+.chart-point:focus-visible .dot{stroke:var(--text);stroke-width:3}
+.chart-point:hover .dot{stroke-width:3.4}
+.dossier-card{
+  display:flex;gap:12px;align-items:center;text-decoration:none;background:var(--surface);
+  border:1px solid var(--border);border-radius:18px;padding:12px;margin-bottom:10px;
+}
+.dossier-card.open{border-left:4px solid var(--accent)}
+.dossier-card.resolved{border-left:4px solid var(--ok)}
+.dossier-thumb{width:64px;height:64px;flex:0 0 64px;border-radius:14px;overflow:hidden;background:var(--bg-alt);display:grid;place-items:center}
+.dossier-thumb img{width:100%;height:100%;object-fit:cover;display:block}
+.dossier-thumb .empty-art{margin:0;background:transparent}
+.dossier-card .grow{display:flex;flex-direction:column;min-width:0;gap:3px}
+.dossier-card b{font-size:.94rem}
+.dossier-card .meta{font-size:.8rem;color:var(--text-soft);font-weight:700}
+.dossier-foot{display:flex;align-items:center;gap:9px;margin-top:5px;flex-wrap:wrap}
+
 /* ---------- pass 2: today ---------- */
 .start-card{text-align:center;padding:30px 22px}
 .start-card h2{margin-top:12px}

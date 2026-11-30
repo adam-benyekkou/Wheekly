@@ -152,13 +152,14 @@ export function pageHead(eyebrow, title, sub) {
   return `<div class="page-head"><div>${eyebrow ? `<span class="eyebrow">${esc(eyebrow)}</span>` : ''}<h1>${esc(title)}</h1>${sub ? `<p>${esc(sub)}</p>` : ''}</div></div>`;
 }
 
-/* SVG chart: last 8 weigh-ins */
-export function weightChart(points) {
+/* SVG chart: last 8 weigh-ins. `interactive` makes each point a button that
+   opens that weigh-in for editing. */
+export function weightChart(points, opts = {}) {
   if (!points.length) {
-    return `<div class="empty" style="padding:18px 14px"><span class="empty-art">${icon('chart')}</span>No weigh-ins yet. The chart draws itself after the second one.</div>`;
+    return `<div class="empty chart-empty"><span class="empty-art">${icon('chart')}</span>No weigh-ins yet. The chart draws itself after the second one.</div>`;
   }
   const pts = points.slice(-8);
-  const W = 320, H = 138, L = 10, R = 14, T = 16, B = 26;
+  const W = 320, H = 160, L = 14, R = 14, T = 24, B = 30;
   const xs = pts.map((p, i) => (pts.length === 1 ? W / 2 : L + (i * (W - L - R)) / (pts.length - 1)));
   let min = Math.min(...pts.map((p) => p.grams));
   let max = Math.max(...pts.map((p) => p.grams));
@@ -179,12 +180,18 @@ export function weightChart(points) {
     }
   }
   const area = `${line} L${xy[xy.length - 1][0].toFixed(1)},${H - B} L${xy[0][0].toFixed(1)},${H - B} Z`;
-  const dots = xy.map(([cx, cy], i) =>
-    `<circle class="dot${i === xy.length - 1 ? ' last' : ''}" cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${i === xy.length - 1 ? 4.4 : 3.2}"/>`).join('');
+  const dots = xy.map(([cx, cy], i) => {
+    const p = pts[i];
+    const last = i === xy.length - 1;
+    const visible = `<circle class="dot${last ? ' last' : ''}" cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${last ? 4.6 : 3.4}"/>`;
+    if (!opts.interactive || !p.id) return visible;
+    return `<g class="chart-point" data-action="edit-weight" data-weight="${esc(p.id)}" tabindex="0" role="button" aria-label="Edit weigh-in: ${fmtGrams(p.grams)} grams on ${fmtDate(p.at)}">
+      <circle class="dot-hit" cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="24"/>${visible}</g>`;
+  }).join('');
   const first = pts[0], last = pts[pts.length - 1];
-  const lastVal = `<text x="${xy[xy.length - 1][0]}" y="${(xy[xy.length - 1][1] - 9).toFixed(1)}" text-anchor="${xy.length > 4 ? 'end' : 'middle'}">${fmtGrams(last.grams)} g</text>`;
+  const lastVal = `<text class="point-label" x="${Math.min(W - R, Math.max(R, xy[xy.length - 1][0])).toFixed(1)}" y="${Math.max(12, xy[xy.length - 1][1] - 12).toFixed(1)}" text-anchor="${xy.length > 4 ? 'end' : 'middle'}">${fmtGrams(last.grams)} g</text>`;
   const firstVal = (xy.length > 1 && Math.abs(xy[0][0] - xy[xy.length - 1][0]) > 70)
-    ? `<text x="${xy[0][0]}" y="${(xy[0][1] - 9).toFixed(1)}" text-anchor="start">${fmtGrams(first.grams)} g</text>`
+    ? `<text class="point-label" x="${xy[0][0].toFixed(1)}" y="${Math.max(12, xy[0][1] - 12).toFixed(1)}" text-anchor="start">${fmtGrams(first.grams)} g</text>`
     : '';
   const dateLabels = xy.length > 1
     ? `<text x="${L}" y="${H - 8}" text-anchor="start">${esc(fmtShort(first.at))}</text>
