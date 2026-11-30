@@ -36,6 +36,7 @@ export function careRowHTML(row, opts = {}) {
         <span class="meta">${meta}</span>
         ${status}${showLast && row.last ? `<span class="tiny muted"> · last ${esc(fmtShort(row.last.date))}</span>` : ''}
       </span>
+      <span class="care-chevron" aria-hidden="true">${icon('chevron')}</span>
     </button>
     <button class="check-btn" type="button" data-action="complete-care" data-task="${esc(row.task.id)}" data-pig="${esc(row.pigId || '')}" aria-label="Mark ${esc(row.task.name)} done today" title="Mark done today">${icon('check')}</button>
     ${compact ? '' : `<button class="more-btn" type="button" aria-haspopup="dialog" data-action="care-menu" data-task="${esc(row.task.id)}" data-pig="${esc(row.pigId || '')}" aria-label="More options for ${esc(row.task.name)}">${icon('more')}</button>`}

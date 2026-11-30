@@ -298,12 +298,19 @@ main{padding:6px 20px 24px;outline:none}
 .pill.soon{background:var(--ok-soft);color:var(--ok-ink)}
 .pill.house{background:var(--bg-alt);color:var(--text-soft)}
 .check-btn{
-  width:48px;height:48px;border-radius:50%;border:1.5px solid var(--border-strong);background:var(--surface);
+  width:48px;height:48px;border-radius:50%;border:2px solid var(--border-strong);background:var(--surface);
   display:grid;place-items:center;cursor:pointer;flex:0 0 auto;transition:background-color .18s var(--ease),border-color .18s var(--ease);
 }
 .check-btn:hover{border-color:var(--ok);background:var(--ok-soft)}
 .check-btn:active{background:var(--ok-soft)}
-.check-btn svg{width:20px;height:20px;fill:none;stroke:var(--ok);stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.check-btn svg{width:20px;height:20px;fill:none;stroke:var(--ok);stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;
+  opacity:0;transform:scale(.55);transition:opacity .16s var(--ease),transform .16s var(--ease)}
+.check-btn:hover svg{opacity:.4}
+/* Tap feedback: the empty circle fills and the tick appears, then the row updates. */
+.check-btn.done{border-color:var(--ok);background:var(--ok-soft)}
+.check-btn.done svg{opacity:1;transform:scale(1)}
+.care-chevron{margin-left:auto;flex:0 0 auto;display:grid;place-items:center;color:var(--text-soft);opacity:.55}
+.care-chevron svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 
 /* ---------- photos / timeline ---------- */
 .thumb-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}

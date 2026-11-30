@@ -100,7 +100,13 @@ document.addEventListener('click', async (e) => {
       case 'care-date': await actions.careDateForm(id.task, id.pig || null); return;
       case 'care-skip': closeSheet(); await actions.skipCare(id.task, id.pig || null); return;
       case 'care-undo': closeSheet(); await actions.undoLast(id.task, id.pig || null); return;
-      case 'complete-care': await actions.completeCare(id.task, id.pig || null); return;
+      case 'complete-care': {
+        target.classList.add('done');
+        /* Let the circle fill before the row recomposes in place. */
+        await new Promise((r) => setTimeout(r, 180));
+        await actions.completeCare(id.task, id.pig || null);
+        return;
+      }
       case 'open-symptom-form': await actions.openSymptomForm(id.pig || ''); return;
       case 'edit-symptom': await actions.editSymptom(id.symptom); return;
       case 'add-checkin': await actions.openCheckinForm(id.symptom); return;
