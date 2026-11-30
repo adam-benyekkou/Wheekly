@@ -72,6 +72,34 @@ export function hideToast() {
 }
 
 /* ------------------------------------------------------------------ */
+/* central error handling — every write funnels through here           */
+/* ------------------------------------------------------------------ */
+export function reportError(err, fallback = 'Something went wrong') {
+  console.error('Wheekly:', err);
+  const name = err && err.name;
+  if (name === 'QuotaExceededError') {
+    toast('This browser is out of storage. Export a backup, then remove a few photos.');
+  } else if (name === 'InvalidStateError' || name === 'AbortError') {
+    toast('The local database is busy. Close other Wheekly tabs and try again.');
+  } else if (name === 'VersionError') {
+    toast('Another Wheekly tab is open with an older version. Close it, then reload.');
+  } else {
+    toast(`${fallback}. Nothing was saved — your log is unchanged.`);
+  }
+  emit('wheekly:error', err);
+}
+
+/** Run an async write; on failure show one clear toast and return null. */
+export async function guarded(fn, fallback) {
+  try {
+    return await fn();
+  } catch (err) {
+    reportError(err, fallback);
+    return null;
+  }
+}
+
+/* ------------------------------------------------------------------ */
 /* icons                                                               */
 /* ------------------------------------------------------------------ */
 export const ICONS = {

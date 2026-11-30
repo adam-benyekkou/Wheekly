@@ -174,9 +174,15 @@ export async function weightsFor(pigId) {
   return list.sort((a, b) => (a.at === b.at ? String(a.createdAt).localeCompare(String(b.createdAt)) : a.at.localeCompare(b.at)));
 }
 
-export async function careRows() {
+export async function careRows(includeArchived = false) {
   const [pigs, tasks, logs] = await Promise.all([db.all('pigs'), db.all('tasks'), db.all('logs')]);
-  return computeCareRows({ tasks, pigs, logs, today: todayISO() });
+  return computeCareRows({ tasks, pigs, logs, today: todayISO(), includeArchived });
+}
+
+/** Recompute a single row after a check-in, for an in-place DOM update. */
+export async function careRowFor(taskId, pigId = null) {
+  const rows = await careRows(true);
+  return rows.find((r) => r.task.id === taskId && (r.pigId || null) === (pigId || null)) || null;
 }
 
 export async function tasksForPig(pigId) {

@@ -1,7 +1,7 @@
 /* Wheekly — main.js
    Boot, router and event wiring. */
 import { dbOpen, seedDefaults, careRows, getPigs } from './db.js';
-import { $, $$, icon, toast, closeSheet, revokeUrls, compressImage, blobURL, emit, on, hideToast } from './ui.js';
+import { $, $$, icon, toast, closeSheet, revokeUrls, compressImage, blobURL, emit, on } from './ui.js';
 import { viewHome } from './views/home.js';
 import { viewPigs } from './views/pigs.js';
 import { viewPig } from './views/pig.js';
@@ -12,6 +12,7 @@ import { viewSettings } from './views/settings.js';
 import * as actions from './actions.js';
 import { exportBackup, importBackup } from './backup.js';
 import { exportPigPdf } from './pdf.js';
+import { reportError } from './ui.js';
 
 const viewEl = () => $('#view');
 
@@ -71,21 +72,49 @@ document.addEventListener('click', async (e) => {
   const target = e.target.closest('[data-action]');
   if (!target) return;
   const action = target.dataset.action;
-  if (action === 'close-sheet') { closeSheet(); return; }
-  if (action === 'open-pig-form') { e.preventDefault(); await actions.openPigForm(); return; }
-  if (action === 'open-task-form') { await actions.openTaskForm(); return; }
-  if (action === 'open-symptom-form') { await actions.openSymptomForm(target.dataset.pig || ''); return; }
-  if (action === 'open-visit-form') { await actions.openVisitForm(target.dataset.pig || ''); return; }
-  if (action === 'complete-care') { await actions.completeCare(target.dataset.task, target.dataset.pig || null); return; }
-  if (action === 'export-pdf') { await exportPigPdf(target.dataset.pig); return; }
-  if (action === 'export-backup') { await exportBackup(); return; }
-  if (action === 'pick-import') { $('#import-file').click(); return; }
-  if (action === 'reset-data') { await actions.resetAll(); return; }
+  const id = target.dataset;
+  try {
+    switch (action) {
+      case 'close-sheet': closeSheet(); return;
+      case 'open-pig-form': e.preventDefault(); await actions.openPigForm(); return;
+      case 'edit-pig': await actions.openPigForm(id.pig); return;
+      case 'delete-pig': await actions.deletePig(id.pig); return;
+      case 'open-task-form': await actions.openTaskForm(); return;
+      case 'edit-task': await actions.openTaskForm(id.task); return;
+      case 'toggle-task-pause': await actions.toggleTaskPause(id.task); return;
+      case 'toggle-task-archive': await actions.toggleTaskArchive(id.task); return;
+      case 'delete-task': await actions.deleteTask(id.task); return;
+      case 'care-menu': await actions.careMenu(id.task, id.pig || null); return;
+      case 'care-done': closeSheet(); await actions.completeCare(id.task, id.pig || null); return;
+      case 'care-date': await actions.careDateForm(id.task, id.pig || null); return;
+      case 'care-skip': closeSheet(); await actions.skipCare(id.task, id.pig || null); return;
+      case 'care-undo': closeSheet(); await actions.undoLast(id.task, id.pig || null); return;
+      case 'complete-care': await actions.completeCare(id.task, id.pig || null); return;
+      case 'open-symptom-form': await actions.openSymptomForm(id.pig || ''); return;
+      case 'edit-symptom': await actions.editSymptom(id.symptom); return;
+      case 'add-checkin': await actions.openCheckinForm(id.symptom); return;
+      case 'delete-checkin': await actions.deleteCheckin(id.photo, id.symptom); return;
+      case 'toggle-symptom': await actions.toggleSymptomStatus(id.symptom); return;
+      case 'delete-symptom': await actions.deleteSymptom(id.symptom); return;
+      case 'open-visit-form': await actions.openVisitForm(id.pig || ''); return;
+      case 'edit-visit': await actions.editVisit(id.visit); return;
+      case 'delete-visit': await actions.deleteVisit(id.visit, id.pig); return;
+      case 'edit-weight': await actions.editWeight(id.weight); return;
+      case 'delete-weight': await actions.deleteWeight(id.weight); return;
+      case 'export-pdf': await exportPigPdf(id.pig); return;
+      case 'export-backup': await exportBackup(); return;
+      case 'pick-import': $('#import-file').click(); return;
+      case 'reset-data': await actions.resetAll(); return;
+      default: return;
+    }
+  } catch (err) {
+    reportError(err, 'That action could not be completed');
+  }
 });
 
 document.addEventListener('click', (e) => {
   const btn = e.target.closest('[data-weigh-pig]');
-  if (btn) actions.saveWeight(btn.dataset.weighPig);
+  if (btn) actions.saveWeight(btn.dataset.weighPig).catch((err) => reportError(err, 'Could not save that weigh-in'));
 });
 
 document.addEventListener('change', async (e) => {
@@ -130,10 +159,17 @@ document.addEventListener('submit', async (e) => {
   if (!form) return;
   e.preventDefault();
   const kind = form.dataset.form;
-  if (kind === 'pig') return actions.savePig(form);
-  if (kind === 'task') return actions.saveTask(form);
-  if (kind === 'symptom') return actions.saveSymptom(form);
-  if (kind === 'visit') return actions.saveVisit(form);
+  try {
+    if (kind === 'pig') return await actions.savePig(form);
+    if (kind === 'task') return await actions.saveTask(form);
+    if (kind === 'symptom') return await actions.saveSymptom(form);
+    if (kind === 'checkin') return await actions.saveCheckin(form);
+    if (kind === 'visit') return await actions.saveVisit(form);
+    if (kind === 'weight') return await actions.saveWeightEdit(form);
+    if (kind === 'care-date') return await actions.saveCareDate(form);
+  } catch (err) {
+    reportError(err, 'That form could not be saved');
+  }
 });
 
 on('wheekly:refresh', () => route());
@@ -163,5 +199,9 @@ async function boot() {
     }).catch((err) => console.warn('SW registration failed', err));
   }
 }
+
+window.addEventListener('unhandledrejection', (event) => {
+  console.error('Wheekly unhandled rejection', event.reason);
+});
 
 boot();

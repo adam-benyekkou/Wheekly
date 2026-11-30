@@ -325,3 +325,108 @@ export function weightGuard(points, grams, maxRatio = 0.10) {
   if (ratio <= maxRatio) return null;
   return { prev, ratio, pct: ratio * 100 };
 }
+
+/* ------------------------------------------------------------------ */
+/* backup validation (pure, unit tested)                               */
+/* ------------------------------------------------------------------ */
+
+/** Ids written by Wheekly (uuid or the legacy `id-…` fallback). */
+export const ID_PATTERN = /^[\w-]{8,64}$/;
+
+export function isValidId(id) {
+  return typeof id === 'string' && ID_PATTERN.test(id);
+}
+
+const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+export function isValidISODate(value) {
+  if (typeof value !== 'string' || !DATE_PATTERN.test(value)) return false;
+  const d = parseISO(value);
+  return !Number.isNaN(d.getTime()) && isoDate(d) === value;
+}
+
+export function normalizeEvery(every) {
+  const n = Math.min(365, Math.max(1, Math.round(Number(every && every.n) || 1)));
+  const unit = ['day', 'week', 'month'].includes(every && every.unit) ? every.unit : 'day';
+  return { n, unit };
+}
+
+const isStr = (v, max = 2000) => typeof v === 'string' && v.length <= max;
+const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
+const isBlob = (v) => typeof Blob !== 'undefined' && v instanceof Blob;
+
+/**
+ * Structural check of a v2 snapshot before it touches IndexedDB. Returns a
+ * list of plain-English problems; an empty list means the backup is usable.
+ * Deliberately does NOT check cross-store references: a log may legitimately
+ * outlive its task (delete "keep history").
+ */
+export function validateSnapshot(snapshot = {}) {
+  const errors = [];
+  const add = (store, i, msg) => { if (errors.length < 20) errors.push(`${store}[${i}]: ${msg}`); };
+  const rows = (name) => (Array.isArray(snapshot[name]) ? snapshot[name] : []);
+
+  rows('pigs').forEach((p, i) => {
+    if (!p || typeof p !== 'object') return add('pigs', i, 'not an object');
+    if (!isValidId(p.id)) add('pigs', i, 'invalid id');
+    if (!isStr(p.name, 80) || !p.name.trim()) add('pigs', i, 'missing name');
+    if (p.birthdate != null && !isValidISODate(p.birthdate)) add('pigs', i, 'invalid birthdate');
+    if (p.photo != null && !isBlob(p.photo)) add('pigs', i, 'photo is not an image');
+    if (p.notes != null && !isStr(p.notes, 5000)) add('pigs', i, 'invalid notes');
+  });
+
+  rows('weights').forEach((w, i) => {
+    if (!w || typeof w !== 'object') return add('weights', i, 'not an object');
+    if (!isValidId(w.id)) add('weights', i, 'invalid id');
+    if (!isValidId(w.pigId)) add('weights', i, 'invalid pig id');
+    if (!isNum(w.grams) || w.grams < 1 || w.grams > 10000) add('weights', i, 'weight out of range');
+    if (!isValidISODate(w.at)) add('weights', i, 'invalid date');
+  });
+
+  rows('tasks').forEach((t, i) => {
+    if (!t || typeof t !== 'object') return add('tasks', i, 'not an object');
+    if (!isValidId(t.id)) add('tasks', i, 'invalid id');
+    if (!isStr(t.name, 80) || !t.name.trim()) add('tasks', i, 'missing name');
+    if (!['household', 'pigs'].includes(t.scope)) add('tasks', i, 'invalid scope');
+    if (!Array.isArray(t.pigIds) || t.pigIds.some((id) => !isValidId(id))) add('tasks', i, 'invalid pigIds');
+    if (!isValidISODate(t.startDate)) add('tasks', i, 'invalid startDate');
+    if (!t.every || !['day', 'week', 'month'].includes(t.every.unit) || !isNum(t.every.n)) add('tasks', i, 'invalid frequency');
+  });
+
+  rows('logs').forEach((l, i) => {
+    if (!l || typeof l !== 'object') return add('logs', i, 'not an object');
+    if (!isValidId(l.id)) add('logs', i, 'invalid id');
+    if (!isValidId(l.taskId)) add('logs', i, 'invalid task id');
+    if (l.pigId != null && !isValidId(l.pigId)) add('logs', i, 'invalid pig id');
+    if (!isValidISODate(l.date)) add('logs', i, 'invalid date');
+  });
+
+  rows('symptoms').forEach((s, i) => {
+    if (!s || typeof s !== 'object') return add('symptoms', i, 'not an object');
+    if (!isValidId(s.id)) add('symptoms', i, 'invalid id');
+    if (!isValidId(s.pigId)) add('symptoms', i, 'invalid pig id');
+    if (!isStr(s.title, 120) || !s.title.trim()) add('symptoms', i, 'missing title');
+    if (!isValidISODate(s.startDate)) add('symptoms', i, 'invalid start date');
+    if (!['open', 'resolved'].includes(s.status)) add('symptoms', i, 'invalid status');
+  });
+
+  rows('photos').forEach((p, i) => {
+    if (!p || typeof p !== 'object') return add('photos', i, 'not an object');
+    if (!isValidId(p.id)) add('photos', i, 'invalid id');
+    if (!isValidId(p.symptomId)) add('photos', i, 'invalid symptom id');
+    if (!isValidISODate(p.takenAt)) add('photos', i, 'invalid date');
+    if (!isBlob(p.blob)) add('photos', i, 'photo is not an image');
+    if (p.note != null && !isStr(p.note, 500)) add('photos', i, 'invalid note');
+  });
+
+  rows('visits').forEach((v, i) => {
+    if (!v || typeof v !== 'object') return add('visits', i, 'not an object');
+    if (!isValidId(v.id)) add('visits', i, 'invalid id');
+    if (!isValidId(v.pigId)) add('visits', i, 'invalid pig id');
+    if (!isValidISODate(v.date)) add('visits', i, 'invalid date');
+    if (!isStr(v.reason, 200) || !v.reason.trim()) add('visits', i, 'missing reason');
+    if (v.cost != null && !isNum(v.cost)) add('visits', i, 'invalid cost');
+    if (v.invoice != null && !isBlob(v.invoice)) add('visits', i, 'invoice is not an image');
+  });
+
+  return errors;
+}
