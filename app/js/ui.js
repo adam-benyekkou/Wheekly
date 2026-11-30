@@ -228,26 +228,86 @@ export function alertBlock(alert, pigName) {
 /* ------------------------------------------------------------------ */
 const modalRoot = () => document.getElementById('modal-root');
 
+let sheetDirty = false;
+let sheetReturnFocus = null;
+let lastPointerTarget = null;
+document.addEventListener('pointerdown', (e) => {
+  const el = e.target && e.target.closest && e.target.closest('button, a, [data-action]');
+  if (el) lastPointerTarget = el;
+}, true);
+
+const FOCUSABLE = 'a[href], button:not([disabled]), input:not([type=hidden]):not([disabled]), select:not([disabled]), textarea:not([disabled]), summary, [tabindex]:not([tabindex="-1"])';
+
 export function openSheet(html, label = 'Dialog') {
   const root = modalRoot();
   if (!root) return;
+  sheetDirty = false;
+  const active = document.activeElement;
+  sheetReturnFocus = (active instanceof HTMLElement && active !== document.body && active.id !== 'view')
+    ? active : (lastPointerTarget || null);
   root.innerHTML = `<div class="backdrop" data-action="close-sheet"></div>
     <div class="sheet" role="dialog" aria-modal="true" aria-label="${esc(label)}">
       <div class="sheet-grip"></div>${html}</div>`;
   root.classList.add('open');
   document.body.style.overflow = 'hidden';
+  root.addEventListener('input', () => { sheetDirty = true; });
+  root.addEventListener('change', () => { sheetDirty = true; });
   setTimeout(() => {
-    const first = root.querySelector('input:not([type=file]):not([type=hidden]), select, textarea');
+    const first = root.querySelector('input:not([type=file]):not([type=hidden]):not([type=color]), select, textarea, textarea');
     if (first) first.focus({ preventScroll: true });
   }, 220);
 }
 
-export function closeSheet() {
+/** Ask before throwing away a half-filled form, without replacing it. */
+function askDiscard() {
+  const root = modalRoot();
+  const sheet = root && root.querySelector('.sheet');
+  if (!sheet || sheet.querySelector('.discard-bar')) return;
+  const bar = document.createElement('div');
+  bar.className = 'discard-bar';
+  bar.setAttribute('role', 'alert');
+  bar.innerHTML = `<span>Changes aren't saved yet.</span>
+    <span class="discard-actions">
+      <button class="btn sm ghost" type="button" data-discard="keep">Keep editing</button>
+      <button class="btn sm" type="button" data-discard="drop">Discard</button>
+    </span>`;
+  bar.querySelector('[data-discard=keep]').addEventListener('click', () => bar.remove());
+  bar.querySelector('[data-discard=drop]').addEventListener('click', () => closeSheet(true));
+  sheet.appendChild(bar);
+  bar.querySelector('[data-discard=keep]').focus({ preventScroll: true });
+}
+
+/**
+ * Close the sheet. With unsaved edits, the first call asks instead of closing;
+ * pass `force` after the person confirmed.
+ */
+export function closeSheet(force = false) {
   const root = modalRoot();
   if (!root) return;
+  if (!force && sheetDirty && root.classList.contains('open')) { askDiscard(); return; }
   root.classList.remove('open');
   root.innerHTML = '';
+  sheetDirty = false;
   document.body.style.overflow = '';
+  if (sheetReturnFocus && document.contains(sheetReturnFocus)) {
+    try { sheetReturnFocus.focus({ preventScroll: true }); } catch { /* detached */ }
+  }
+  sheetReturnFocus = null;
+}
+
+/** Keep Tab inside the open sheet and let Escape close it. */
+export function trapSheetTab(event) {
+  const root = modalRoot();
+  if (!root || !root.classList.contains('open') || event.key !== 'Tab') return false;
+  const sheet = root.querySelector('.sheet');
+  if (!sheet) return false;
+  const items = Array.from(sheet.querySelectorAll(FOCUSABLE)).filter((el) => el.offsetParent !== null || el === document.activeElement);
+  if (!items.length) return false;
+  const first = items[0], last = items[items.length - 1];
+  if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); return true; }
+  if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); return true; }
+  if (!sheet.contains(document.activeElement)) { event.preventDefault(); first.focus(); return true; }
+  return false;
 }
 
 export function sheetHead(title) {
@@ -269,7 +329,7 @@ export function confirmSheet({ title, body = '', okLabel = 'Confirm', cancelLabe
     };
     openSheet(`${sheetHead(title)}
       <div class="confirm-body">${body}</div>
-      <div class="btn-row" style="flex-direction:column">
+      <div class="btn-row btn-col">
         <button class="btn block ${danger ? 'danger' : ''}" type="button" data-confirm="yes">${esc(okLabel)}</button>
         ${extra ? `<button class="btn block ghost" type="button" data-confirm="extra">${esc(extra.label)}</button>` : ''}
         <button class="btn block ghost" type="button" data-confirm="no">${esc(cancelLabel)}</button>

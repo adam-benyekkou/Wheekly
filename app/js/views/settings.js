@@ -30,7 +30,7 @@ function appearanceCard() {
     <div class="palette-grid" role="group" aria-label="Colour palette">
       ${Object.keys(PALETTE_META).map(pv).join('')}
     </div>
-    <div class="field" style="margin-top:18px">
+    <div class="field mt-18">
       <label>Light or dark</label>
       <div class="theme-row" role="group" aria-label="Light or dark">
         <button class="btn ghost sm" type="button" data-action="set-mode" data-mode="system" aria-pressed="${theme.mode === 'system'}">Follow system</button>
@@ -41,8 +41,8 @@ function appearanceCard() {
     <div class="custom-accent">
       <input type="color" id="accent-color" value="${esc(theme.custom)}" aria-label="Custom accent colour">
       <div class="grow">
-        <b style="font-size:.92rem">Custom accent</b>
-        <p class="tiny muted" style="margin:0">Any colour works — the app darkens or lightens it until it reads clearly.</p>
+        <b class="text-92">Custom accent</b>
+        <p class="tiny muted m-0">Any colour works — the app darkens or lightens it until it reads clearly.</p>
       </div>
       <button class="btn sm ghost" type="button" data-action="use-accent">Use</button>
     </div>
@@ -69,18 +69,18 @@ export async function viewSettings() {
   ${appearanceCard()}
 
   <div class="card">
-    <div class="section-head" style="margin-bottom:6px"><h2>Your data</h2><span class="pill">${plural(pigs.length, 'pig', 'pigs')}</span></div>
+    <div class="section-head mb-6"><h2>Your data</h2><span class="pill">${plural(pigs.length, 'pig', 'pigs')}</span></div>
     <p class="tiny muted">${plural(weights.length, 'weigh-in', 'weigh-ins')} · ${plural(symptoms.length, 'symptom entry', 'symptom entries')} · ${plural(visits.length, 'vet visit', 'vet visits')}</p>
     <div class="btn-row">
       <button class="btn" data-action="export-backup">${icon('download')} Export backup</button>
       <button class="btn ghost" data-action="pick-import">${icon('upload')} Import</button>
     </div>
     <input id="import-file" type="file" accept="application/json,.json" hidden>
-    <p class="tiny muted" style="margin:12px 0 0">The backup is a single JSON file with your photos and your appearance choice inside. Keep it in Drive, iCloud or wherever you keep important things.</p>
+    <p class="tiny muted mt-12">The backup is a single JSON file with your photos and your appearance choice inside. Keep it in Drive, iCloud or wherever you keep important things.</p>
   </div>
 
   <div class="card">
-    <h2 style="font-size:1.02rem">Money</h2>
+    <h2 class="h-card">Money</h2>
     <div class="field">
       <label for="currency-select">Currency for vet costs</label>
       <select id="currency-select" name="currency">
@@ -91,27 +91,27 @@ export async function viewSettings() {
   </div>
 
   <div class="card">
-    <h2 style="font-size:1.02rem">Offline</h2>
-    <p class="tiny muted" style="margin:0 0 8px">${controlled ? 'Active — this app is cached and opens without a connection.' : 'Still installing. Reload once after the first visit.'}</p>
-    <p class="tiny muted" style="margin:0">${storage}</p>
-    <p class="tiny muted" style="margin:6px 0 0">${persisted === true
+    <h2 class="h-card">Offline</h2>
+    <p class="tiny muted mb-8">${controlled ? 'Active — this app is cached and opens without a connection.' : 'Still installing. Reload once after the first visit.'}</p>
+    <p class="tiny muted m-0">${storage}</p>
+    <p class="tiny muted mt-6">${persisted === true
       ? 'Storage is persistent — the browser will not clear it to free space.'
       : persisted === false ? 'Storage is best-effort: a full device could clear it. A backup is the real safety net.' : ''}</p>
-    <p class="notice" style="margin-top:12px">On iPhone: Share → Add to Home Screen. On Android: menu → Install app. The log keeps working in airplane mode.</p>
+    <p class="notice mt-12">On iPhone: Share → Add to Home Screen. On Android: menu → Install app. The log keeps working in airplane mode.</p>
   </div>
 
   <div class="card">
-    <h2 style="font-size:1.02rem">Reset</h2>
+    <h2 class="h-card">Reset</h2>
     <p class="tiny muted">Deletes every pig, weight, care log, photo and visit on this device. Export a backup first if there's any doubt.</p>
     <button class="btn danger sm" data-action="reset-data">Erase all data</button>
   </div>
 
-  <div class="card flat" style="background:var(--bg-alt);border:0">
-    <h2 style="font-size:1.02rem">About Wheekly</h2>
-    <p class="tiny muted" style="margin-bottom:6px">MVP · version 0.2.0</p>
+  <div class="card flat card-tint">
+    <h2 class="h-card">About Wheekly</h2>
+    <p class="tiny muted mb-6">MVP · version 0.2.0</p>
     <p class="tiny muted">A calm log for guinea pig people. It records weight, care, photos and vet costs — it does not diagnose, triage or replace a vet. Google Drive sync is planned for phase 2; today your data stays in this browser.</p>
-    <p class="tiny" style="margin:8px 0 0"><a class="link" href="../">← Back to the Wheekly page</a></p>
+    <p class="tiny mt-8"><a class="link" href="../">← Back to the Wheekly page</a></p>
   </div>
 
-  <p class="tiny muted center" style="margin-top:20px">Made for guinea pig people. Wheek!</p>`;
+  <p class="tiny muted center mt-20">Made for guinea pig people. Wheek!</p>`;
 }

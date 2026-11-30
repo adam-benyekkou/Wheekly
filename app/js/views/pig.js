@@ -18,7 +18,7 @@ const SEGMENTS = [
 
 export function missingPig() {
   return `<a class="link" href="#/pigs">← All pigs</a>
-  <div class="empty" style="margin-top:16px"><span class="empty-art">${icon('pig')}</span>That pig isn't in this browser's log.<br><a class="link" href="#/pigs">Back to pigs</a></div>`;
+  <div class="empty mt-16"><span class="empty-art">${icon('pig')}</span>That pig isn't in this browser's log.<br><a class="link" href="#/pigs">Back to pigs</a></div>`;
 }
 
 function tabFromHash() {
@@ -123,7 +123,7 @@ export async function viewPig(id) {
     const pigRows = all.filter((r) => r.pigId === id && !r.task.archivedAt);
     const paused = pigRows.filter((r) => r.state === 'paused');
     const fresh = pigRows.filter((r) => r.state !== 'paused');
-    body = `<div class="section" style="margin-top:8px">
+    body = `<div class="section mt-8">
       <div class="section-head"><h2>Care for ${esc(pig.name)}</h2><a href="#/care">All care</a></div>
       ${fresh.length ? fresh.map((row) => careRowHTML(row)).join('') : `<div class="empty"><span class="empty-art">${icon('leaf')}</span>No care tasks for ${esc(pig.name)} yet.</div>`}
       ${paused.length ? `<div class="care-group"><h2>Paused</h2>${paused.map((row) => careRowHTML(row)).join('')}</div>` : ''}
@@ -135,18 +135,18 @@ export async function viewPig(id) {
   if (tab === 'photos') {
     const { entries, html } = await dossierCards(pig);
     const open = entries.filter((e) => e.status !== 'resolved').length;
-    body = `<div class="section" style="margin-top:8px">
+    body = `<div class="section mt-8">
       <div class="section-head"><h2>Symptom dossiers</h2>
         ${open ? `<span class="pill due">${open} open</span>` : (entries.length ? '<span class="pill soon">all resolved</span>' : '')}
       </div>
       ${html || `<div class="empty"><span class="empty-art">${icon('camera')}</span>No dossiers yet. One dated photo today is already useful next week.</div>`}
       <div class="btn-row"><button class="btn ghost block" data-action="open-symptom-form" data-pig="${esc(pig.id)}">${icon('camera')} New symptom dossier</button></div>
-      ${entries.length ? `<p class="tiny muted center" style="margin-top:10px"><a class="link" href="#/pig/${esc(pig.id)}/photos">Open the full timeline</a></p>` : ''}
+      ${entries.length ? `<p class="tiny muted center mt-10"><a class="link" href="#/pig/${esc(pig.id)}/photos">Open the full timeline</a></p>` : ''}
     </div>`;
   }
 
   if (tab === 'vet') {
-    body = `<div class="section" style="margin-top:8px">
+    body = `<div class="section mt-8">
       <div class="section-head"><h2>Vet &amp; costs</h2><button class="link" data-action="open-visit-form" data-pig="${esc(pig.id)}">Add visit</button></div>
       ${visits.length ? `<div class="card">
         <ul class="log-list">${visits.map((v) => `<li class="log-item visit-item">

@@ -60,4 +60,5 @@ export function previewAccent(hex, mode) {
   return api.customPalette(hex, mode);
 }
 
-export const contrast = api.contrast;
+/** WCAG contrast, from the palette module. Lazy so import order cannot bite. */
+export const contrast = (a, b) => globalThis.WHEEKLY_PALETTES.contrast(a, b);

@@ -43,7 +43,7 @@ export async function savePig(form) {
     };
     await db.put('pigs', pig);
     if (!existing) await extendDefaultsToPig(pig);
-    closeSheet();
+    closeSheet(true);
     toast(existing ? `${name} updated` : `${name} joined the herd`);
     if (location.hash.startsWith('#/weigh')) await refreshWeigh();
     else await refresh();
@@ -100,7 +100,7 @@ export async function deletePig(pigId) {
         s.tasks.put(t);
       });
     });
-    closeSheet();
+    closeSheet(true);
     toast(`${pig.name} removed`);
     location.hash = '#/pigs';
     await refresh();
@@ -142,7 +142,7 @@ export async function saveTask(form) {
       createdAt: existing ? existing.createdAt : new Date().toISOString(),
     };
     await db.put('tasks', task);
-    closeSheet();
+    closeSheet(true);
     toast(existing ? `“${name}” updated` : `“${name}” added`);
     await refresh();
     badge();
@@ -210,7 +210,7 @@ export async function careMenu(taskId, pigId) {
       <button type="button" class="menu-item" data-action="care-undo" data-task="${esc(taskId)}" data-pig="${esc(pigId || '')}">Undo last done</button>
       <button type="button" class="menu-item" data-action="edit-task" data-task="${esc(taskId)}">Edit this task…</button>
     </div>
-    <p class="tiny muted" style="margin:10px 0 0">${row && row.last ? `Last done ${esc(row.last.date)}` : 'No check-in yet'} · ${esc(everyLabel(task.every))}</p>`, task.name);
+    <p class="tiny muted mt-10">${row && row.last ? `Last done ${esc(row.last.date)}` : 'No check-in yet'} · ${esc(everyLabel(task.every))}</p>`, task.name);
 }
 
 function sheetHeadLocal(title) {
@@ -222,7 +222,7 @@ export async function careDateForm(taskId, pigId) {
   if (!task) return;
   openSheet(`${sheetHeadLocal('Done on another date')}
     <form data-form="care-date" data-id="${esc(taskId)}" data-pig="${esc(pigId || '')}" novalidate>
-      <p class="tiny muted" style="margin:0 0 10px">Which day did you do “${esc(task.name)}”?</p>
+      <p class="tiny muted mb-10">Which day did you do “${esc(task.name)}”?</p>
       <div class="field"><label for="care-date-input">Date</label>
         <input id="care-date-input" name="date" type="date" value="${todayISO()}" max="${todayISO()}" required></div>
       <div class="btn-row"><button class="btn block" type="submit">Save check-in</button></div>
@@ -234,7 +234,7 @@ export async function saveCareDate(form) {
   const taskId = String(form.dataset.id || '');
   const date = String(fd.get('date') || todayISO());
   const pigId = String(form.dataset.pig || '') || null;
-  closeSheet();
+  closeSheet(true);
   await completeCare(taskId, pigId, date);
 }
 
@@ -244,7 +244,7 @@ export async function toggleTaskPause(taskId) {
     if (!task) return;
     task.paused = !task.paused;
     await db.put('tasks', task);
-    closeSheet();
+    closeSheet(true);
     toast(task.paused ? `“${task.name}” paused` : `“${task.name}” resumed`);
     await refresh(); badge();
   }, 'Could not update that task');
@@ -256,7 +256,7 @@ export async function toggleTaskArchive(taskId) {
     if (!task) return;
     task.archivedAt = task.archivedAt ? null : new Date().toISOString();
     await db.put('tasks', task);
-    closeSheet();
+    closeSheet(true);
     toast(task.archivedAt ? `“${task.name}” archived` : `“${task.name}” is back`);
     await refresh(); badge();
   }, 'Could not archive that task');
@@ -281,7 +281,7 @@ export async function deleteTask(taskId) {
       s.tasks.delete(taskId);
       if (!keep) logs.forEach((l) => s.logs.delete(l.id));
     });
-    closeSheet();
+    closeSheet(true);
     toast(keep ? 'Task deleted, history kept' : 'Task deleted');
     await refresh(); badge();
   }, 'Could not delete that task');
@@ -330,7 +330,7 @@ export async function saveSymptom(form) {
         s.symptoms.put(entry);
         checkins.forEach((c) => s.photos.put(c));
       });
-      closeSheet();
+      closeSheet(true);
       toast('Symptom dossier saved');
       location.hash = `#/symptom/${entry.id}`;
       await refresh();
@@ -340,7 +340,7 @@ export async function saveSymptom(form) {
     existing.startDate = date;
     existing.date = date;
     await db.put('symptoms', existing);
-    closeSheet();
+    closeSheet(true);
     toast('Dossier updated');
     await refresh();
   }, 'Could not save that symptom');
@@ -370,7 +370,7 @@ export async function saveCheckin(form) {
       note: String(fd.get('note') || '').trim(),
       blob, createdAt: new Date().toISOString(),
     });
-    closeSheet();
+    closeSheet(true);
     toast('Check-in added');
     await refresh();
   }, 'Could not save that check-in');
@@ -420,7 +420,7 @@ export async function deleteSymptom(symptomId) {
       s.symptoms.delete(symptomId);
       photos.forEach((p) => s.photos.delete(p.id));
     });
-    closeSheet();
+    closeSheet(true);
     toast('Dossier deleted');
     location.hash = `#/pig/${symptom.pigId}/photos`;
     await refresh();
@@ -465,7 +465,7 @@ export async function saveVisit(form) {
       invoice: invoice || null,
       createdAt: existing ? existing.createdAt : new Date().toISOString(),
     });
-    closeSheet();
+    closeSheet(true);
     toast(existing ? 'Visit updated' : 'Vet visit saved');
     await refresh();
   }, 'Could not save that visit');
@@ -481,7 +481,7 @@ export async function deleteVisit(visitId, pigId) {
   if (!ok) return;
   await guarded(async () => {
     await db.del('visits', visitId);
-    closeSheet();
+    closeSheet(true);
     toast('Visit deleted');
     await refresh();
   }, 'Could not delete that visit');
@@ -568,7 +568,7 @@ export async function saveWeightEdit(form) {
     weight.grams = Math.round(grams);
     weight.at = at;
     await db.put('weights', weight);
-    closeSheet();
+    closeSheet(true);
     toast('Weigh-in updated');
     await refresh();
   }, 'Could not update that weigh-in');
@@ -586,7 +586,7 @@ export async function deleteWeight(weightId) {
     });
     if (!ok) return;
     await db.del('weights', weightId);
-    closeSheet();
+    closeSheet(true);
     toast('Weigh-in deleted');
     await refresh();
   }, 'Could not delete that weigh-in');

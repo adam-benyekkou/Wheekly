@@ -1,7 +1,7 @@
 /* Wheekly — main.js
    Boot, router and event wiring. */
 import { dbOpen, seedDefaults, careRows, getPigs } from './db.js';
-import { $, $$, icon, toast, closeSheet, revokeUrls, compressImage, blobURL, emit, on } from './ui.js';
+import { $, $$, icon, toast, closeSheet, trapSheetTab, revokeUrls, compressImage, blobURL, emit, on } from './ui.js';
 import { viewHome } from './views/home.js';
 import { viewPigs } from './views/pigs.js';
 import { viewPig } from './views/pig.js';
@@ -50,6 +50,11 @@ export async function route() {
   viewEl().innerHTML = html;
   $$('.tabbar a').forEach((a) => a.classList.toggle('active', a.dataset.tab === tab));
   window.scrollTo({ top: 0 });
+  /* Announce the new view and move the reading position to it. */
+  const headingEl = viewEl().querySelector('h1');
+  const announcer = document.getElementById('view-announcer');
+  if (announcer) announcer.textContent = headingEl ? headingEl.textContent.trim() : '';
+  viewEl().focus({ preventScroll: true });
   refreshBadge();
   if (parts[0] === 'weigh') {
     renderWeighToday();
@@ -179,6 +184,7 @@ document.addEventListener('input', (e) => {
 });
 
 document.addEventListener('keydown', (e) => {
+  if (trapSheetTab(e)) return;
   if (e.key === 'Escape') closeSheet();
   /* SVG points and other non-button controls with data-action answer Enter and Space. */
   if (e.key === 'Enter' || e.key === ' ') {
@@ -217,7 +223,7 @@ async function boot() {
     await seedDefaults();
   } catch (err) {
     console.error('IndexedDB unavailable', err);
-    viewEl().innerHTML = `<div class="empty" style="margin-top:20px"><span class="empty-art">${icon('alert')}</span>Wheekly can't open its local database. Private browsing or a storage-blocking setting may be the cause.</div>`;
+    viewEl().innerHTML = `<div class="empty mt-20"><span class="empty-art">${icon('alert')}</span>Wheekly can't open its local database. Private browsing or a storage-blocking setting may be the cause.</div>`;
     return;
   }
   if (navigator.storage && navigator.storage.persist) {

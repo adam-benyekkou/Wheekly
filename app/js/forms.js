@@ -6,7 +6,7 @@ import { sheetHead, icon, blobURL } from './ui.js';
 import { esc } from './text.js';
 import { todayISO, everyLabel, normalizeEvery, taskEvery } from './model.js';
 
-const optional = '<span class="muted" style="text-transform:none;letter-spacing:0">(optional)</span>';
+const optional = '<span class="muted label-plain">(optional)</span>';
 
 /* ------------------------------------------------------------------ */
 /* pig                                                                 */
@@ -66,10 +66,10 @@ export function taskFormHTML(task = null, pigs = []) {
       <select id="task-icon" name="icon">${ICON_CHOICES.map(([v, l]) => `<option value="${v}" ${((task && task.icon) || 'heart') === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
 
     <div class="field"><label>How often?</label>
-      <div class="field-row" style="display:flex;gap:8px;align-items:flex-end">
-        <div class="field" style="margin:0;flex:0 0 92px"><label for="task-n">Every</label>
-          <input id="task-n" name="n" type="number" inputmode="numeric" min="1" max="365" step="1" value="${ev.n}" style="width:100%"></div>
-        <div class="field" style="margin:0;flex:1"><label for="task-unit">Unit</label>
+      <div class="field-row m-0">
+        <div class="field m-0 every-n"><label for="task-n">Every</label>
+          <input class="w-full" id="task-n" name="n" type="number" inputmode="numeric" min="1" max="365" step="1" value="${ev.n}"></div>
+        <div class="field m-0 flex-1"><label for="task-unit">Unit</label>
           <select id="task-unit" name="unit">
             <option value="day" ${ev.unit === 'day' ? 'selected' : ''}>day(s)</option>
             <option value="week" ${ev.unit === 'week' ? 'selected' : ''}>week(s)</option>
@@ -104,7 +104,7 @@ export function taskFormHTML(task = null, pigs = []) {
   ${editing ? `<div class="btn-row"><button class="btn block ghost" type="button" data-action="toggle-task-pause" data-task="${esc(task.id)}">${task.paused ? 'Resume task' : 'Pause task'}</button></div>
   <div class="btn-row"><button class="btn block ghost" type="button" data-action="toggle-task-archive" data-task="${esc(task.id)}">${task.archivedAt ? 'Unarchive task' : 'Archive task'}</button></div>
   <div class="btn-row"><button class="btn block danger" type="button" data-action="delete-task" data-task="${esc(task.id)}">Delete task</button></div>
-  <p class="tiny muted" style="margin:10px 0 0">Archiving keeps the history and the PDF; deleting asks whether to keep the past check-ins.</p>` : ''}`;
+  <p class="tiny muted mt-10">Archiving keeps the history and the PDF; deleting asks whether to keep the past check-ins.</p>` : ''}`;
 }
 
 /* ------------------------------------------------------------------ */
@@ -122,10 +122,10 @@ export function symptomFormHTML(pigId, pigs, symptom = null) {
     <div class="field"><label for="sym-date">Day 0 — when did it start?</label>
       <input id="sym-date" name="date" type="date" value="${esc(symptom && symptom.startDate || todayISO())}" max="${todayISO()}" required></div>
     ${editing ? '' : `<div class="field"><label>First photo</label>
-      <label class="btn ghost sm file-btn" style="width:100%">Take or choose a photo
+      <label class="btn ghost sm file-btn w-full">Take or choose a photo
         <input type="file" name="photos" accept="image/*" multiple data-preview="sym-preview">
       </label>
-      <div class="thumb-grid" id="sym-preview" style="margin-top:8px"></div>
+      <div class="thumb-grid mt-8" id="sym-preview"></div>
       <div class="hint">Photos taken today; you can add dated check-ins later from the dossier.</div>
     </div>
     <div class="field"><label for="sym-note">Short note ${optional}</label>
@@ -141,10 +141,10 @@ export function checkinFormHTML(symptom) {
     <div class="field"><label for="ci-date">Date</label>
       <input id="ci-date" name="date" type="date" value="${todayISO()}" max="${todayISO()}" required></div>
     <div class="field"><label>Photo</label>
-      <label class="btn ghost sm file-btn" style="width:100%">Take or choose a photo
+      <label class="btn ghost sm file-btn w-full">Take or choose a photo
         <input type="file" name="photo" accept="image/*" data-preview="ci-preview" required>
       </label>
-      <div class="photo-preview" id="ci-preview" style="margin-top:10px;aspect-ratio:4/3">${icon('camera')}</div>
+      <div class="photo-preview mt-10 photo-preview-wide" id="ci-preview">${icon('camera')}</div>
     </div>
     <div class="field"><label for="ci-note">Short note ${optional}</label>
       <input id="ci-note" name="note" type="text" maxlength="160" placeholder="A little less red today…" autocomplete="off"></div>

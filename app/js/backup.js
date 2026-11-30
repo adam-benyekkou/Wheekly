@@ -45,6 +45,7 @@ export async function exportBackup() {
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  try { localStorage.setItem('wheekly.lastExport', new Date().toISOString()); } catch { /* storage blocked */ }
   toast('Backup downloaded');
 }
 

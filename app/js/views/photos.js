@@ -30,15 +30,15 @@ export async function viewPigPhotos(pigId) {
       <div class="thumb-grid">
         ${first ? `<span class="thumb"><img src="${blobURL(first.blob)}" alt=""><span class="thumb-date">Day 0 · ${esc(fmtShort(first.takenAt))}</span></span>` : ''}
         ${last && last !== first ? `<span class="thumb"><img src="${blobURL(last.blob)}" alt=""><span class="thumb-date">Latest · ${esc(fmtShort(last.takenAt))}</span></span>` : ''}
-        ${photos.length > 2 ? `<span class="thumb" style="display:grid;place-items:center;font-weight:900;color:var(--brown-soft);background:var(--cream-2)">+${photos.length - 2}</span>` : ''}
+        ${photos.length > 2 ? `<span class="thumb thumb-more">+${photos.length - 2}</span>` : ''}
       </div>
-      <p class="tiny muted" style="margin:8px 0 0">${plural(photos.length, 'photo', 'photos')}${days ? ' · ' + plural(days, 'day', 'days') + ' since Day 0' : ''} · started ${esc(fmtDate(e.startDate || e.date))}</p>
+      <p class="tiny muted mt-8">${plural(photos.length, 'photo', 'photos')}${days ? ' · ' + plural(days, 'day', 'days') + ' since Day 0' : ''} · started ${esc(fmtDate(e.startDate || e.date))}</p>
     </a>`);
   }
   return `<a class="link" href="#/pig/${esc(pig.id)}">← ${esc(pig.name)}</a>
     ${pageHead('Symptom timeline', `Photos of ${pig.name}`, 'One dossier per thing you noticed. Add a dated photo as it changes — comparison gets honest.')}
-    <div class="btn-row" style="margin:0 0 16px"><button class="btn block" data-action="open-symptom-form" data-pig="${esc(pig.id)}">${icon('camera')} New symptom dossier</button></div>
-    <div class="row-meta" style="display:flex;justify-content:space-between;align-items:center;margin:0 2px 10px">
+    <div class="btn-row mb-16"><button class="btn block" data-action="open-symptom-form" data-pig="${esc(pig.id)}">${icon('camera')} New symptom dossier</button></div>
+    <div class="row-meta row-meta">
       <span class="tiny muted">${plural(entries.length, 'dossier', 'dossiers')}</span>
       ${openCount ? `<span class="pill due">${openCount} open</span>` : (entries.length ? '<span class="pill soon">all resolved</span>' : '')}
     </div>
@@ -47,7 +47,7 @@ export async function viewPigPhotos(pigId) {
 
 export async function viewSymptom(id) {
   const entry = await db.get('symptoms', id);
-  if (!entry) return `<a class="link" href="#/pigs">← Pigs</a><div class="empty" style="margin-top:16px">That dossier is gone.</div>`;
+  if (!entry) return `<a class="link" href="#/pigs">← Pigs</a><div class="empty mt-16">That dossier is gone.</div>`;
   const pig = await db.get('pigs', entry.pigId);
   const photos = await checkinsFor(id);
   const first = photos[0], last = photos[photos.length - 1];
@@ -55,18 +55,18 @@ export async function viewSymptom(id) {
   const resolved = entry.status === 'resolved';
 
   const compare = photos.length >= 1 ? `<div class="card">
-      <div class="section-head" style="margin-bottom:0"><h2>Day 0 vs latest</h2>
+      <div class="section-head mb-0"><h2>Day 0 vs latest</h2>
         <span class="tiny muted">${photos.length > 1 ? plural(days, 'day', 'days') + ' apart' : 'first check-in'}</span></div>
       <div class="compare">
         <figure><div class="ph"><img src="${blobURL(first.blob)}" alt="Day 0 photo"></div><figcaption><b>Day 0</b>${esc(fmtDate(first.takenAt))}${first.note ? `<br><span class="tiny muted">${esc(first.note)}</span>` : ''}</figcaption></figure>
         ${last && last !== first ? `<figure><div class="ph"><img src="${blobURL(last.blob)}" alt="Latest photo"></div><figcaption><b>Latest · day ${days}</b>${esc(fmtDate(last.takenAt))}${last.note ? `<br><span class="tiny muted">${esc(last.note)}</span>` : ''}</figcaption></figure>` : ''}
       </div>
-      <p class="tiny muted" style="margin:0">Same lighting and angle make the difference readable. Bring these to a vet visit if you're unsure.</p>
+      <p class="tiny muted m-0">Same lighting and angle make the difference readable. Bring these to a vet visit if you're unsure.</p>
     </div>` : '';
 
   return `<a class="link" href="#/pig/${esc(entry.pigId)}/photos">← ${esc(pig ? pig.name : 'Pig')}'s timeline</a>
     ${pageHead(fmtDate(entry.startDate || entry.date), entry.title, pig ? `${pig.name} · ${resolved ? 'resolved' : 'open'}` : (resolved ? 'resolved' : 'open'))}
-    <div class="btn-row" style="margin:0 0 8px">
+    <div class="btn-row mb-8">
       <button class="btn sm" data-action="add-checkin" data-symptom="${esc(entry.id)}">${icon('camera')} Add check-in</button>
       <button class="btn ghost sm" data-action="edit-symptom" data-symptom="${esc(entry.id)}">${icon('edit')} Edit</button>
       <button class="btn ghost sm" data-action="toggle-symptom" data-symptom="${esc(entry.id)}">${resolved ? 'Reopen' : 'Mark resolved'}</button>
@@ -79,7 +79,7 @@ export async function viewSymptom(id) {
           <span class="thumb"><img src="${blobURL(p.blob)}" alt=""></span>
           <span class="grow"><b>${esc(fmtDate(p.takenAt))}</b>
             <span class="tiny muted">Day ${daysBetween(first.takenAt, p.takenAt)}</span>
-            ${p.note ? `<span class="tiny" style="display:block;margin-top:2px">${esc(p.note)}</span>` : ''}</span>
+            ${p.note ? `<span class="tiny block mt-2">${esc(p.note)}</span>` : ''}</span>
           <button class="icon-btn sm" type="button" data-action="delete-checkin" data-photo="${esc(p.id)}" data-symptom="${esc(entry.id)}" aria-label="Delete check-in of ${esc(fmtDate(p.takenAt))}">${icon('trash')}</button>
         </div>`).join('')}</div></div>` : '<div class="empty">No photos in this dossier.</div>'}
     </div>

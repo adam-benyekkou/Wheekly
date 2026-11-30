@@ -35,7 +35,15 @@ open it once and it keeps working offline.
   visit can be edited or deleted. The pig page totals the costs and exports a **PDF history**
   (profile, weights, care log, symptom dossiers, visits, total).
 - **Backup** — one JSON file with photos inside, v2 (and v1 backups are migrated on import). The
-  import is **all-or-nothing** and validated before anything is written.
+  import is **all-or-nothing** and validated before anything is written. The export records its
+  date, and the Today screen nudges you after 14 days without one.
+- **Appearance** — five soft palettes (Cream & rose, Sage, Lavender, Apricot, Dusk), a custom accent
+  colour, and follow-system light/dark. The choice is applied before the first paint and travels in
+  backups.
+- **Currency** — EUR by default on French browsers, USD otherwise; EUR/USD/GBP/CHF/CAD for vet costs
+  and the PDF. Dates do not change.
+- **Updates** — when a new service worker takes over, a quiet *Update available — reload* banner
+  appears instead of silently mixing two versions.
 
 ## Architecture
 
@@ -48,6 +56,10 @@ app/
 ├── vendor/
 │   └── jspdf.umd.min.js  jsPDF 2.5.1, bundled locally (no CDN at runtime)
 ├── js/
+│   ├── palettes.js       palette table + WCAG colour maths (plain script, runs before paint)
+│   ├── theme-boot.js     applies the saved theme before the first paint; follows the OS
+│   ├── theme.js          theme API for the UI (get/set/apply, custom accent)
+│   ├── prefs.js          small local preferences (currency)
 │   ├── model.js          pure functions: dates, due dates, labels, migration, validation, alerts
 │   ├── db.js             IndexedDB schema (v2), transactions, derived reads
 │   ├── backup.js         export / atomic validated import
@@ -128,6 +140,33 @@ serves same-origin assets cache-first with a quiet background refresh. Navigatio
 cached shell, so reloading with no connection opens the app with all your data, including PDF
 export. Bump `CACHE_VERSION` in `sw.js` whenever a cached file changes.
 
+## Themes and contrast
+
+Every colour in `app.css` comes from a palette token (`--bg`, `--surface`, `--text`,
+`--text-soft`, `--accent`, `--accent-soft`, `--ok`, `--warn`, `--danger`, …). No component
+paints with a hard-coded hex; a unit test fails the build if one appears outside `:root` and the
+palette previews.
+
+- `js/palettes.js` holds the palettes and the colour maths (`contrast`, `mix`, `ensureContrast`).
+  It is a plain script so `theme-boot.js` can apply it before the first paint without an inline
+  script (the CSP has no `unsafe-inline` for scripts).
+- `js/theme-boot.js` reads `localStorage.wheekly.theme`, resolves `system` through
+  `prefers-color-scheme`, writes the CSS variables on `<html>` and updates `<meta name="theme-color">`.
+- `js/theme.js` is the post-boot API; More → Appearance calls it.
+- A custom accent keeps its hue but is darkened/lightened until it reaches 4.5:1 on the current
+  background, and its soft tint and ink text are derived from it, so a very pale yellow is still
+  readable.
+
+### Adding a palette
+
+1. Add an entry to `PALETTES` in `js/palettes.js` with **every** token in `TOKENS` (including
+   `borderStrong` for control outlines and `shadow`/`overlay` as `r, g, b` strings).
+2. Add its id to `PALETTE_IDS` in `js/theme.js` and a label in `PALETTE_META` in
+   `js/views/settings.js`.
+3. Add four preview swatches (`.pv-<id> i`) in `app.css`.
+4. Run `node --test`: `tests/contrast.test.mjs` checks every text/background pair on every palette
+   at 4.5:1 (3:1 for control outlines) and will name any pair that fails.
+
 ## Tests
 
 ```bash
@@ -135,11 +174,21 @@ cd app
 node --test          # or: npm test
 ```
 
-Covers due dates (day / week / month, month ends, pause, startDate, no log), DST-safe day
-differences, v1 → v2 migration, the weight alert (single reading, same-day pair, > 14 day window,
-% vs grams), the 10 % weigh-in guard, id validation and the shape of an imported snapshot
-(including that `pigIds` is a real array). The browser flows (edit/delete, dossiers, backup
-round-trip, offline) are checked manually in Chromium at 390 px.
+44 tests, no browser needed:
+
+- `tests/model.test.mjs` — due dates (day / week / month, month ends, pause, startDate, no log),
+  DST-safe day differences, v1 → v2 migration, the weight alert (single reading, same-day pair,
+  > 14 day window, % vs grams), the 10 % weigh-in guard.
+- `tests/validation.test.mjs` — id validation and the shape of an imported snapshot (including
+  that `pigIds` is a real array).
+- `tests/contrast.test.mjs` — WCAG contrast for all five palettes and seven custom accents on light
+  and dark (text 4.5:1, UI 3:1).
+- `tests/theme.test.mjs` — no hard-coded colours in `app.css`, base 16 px / secondary ≥ 13 px /
+  tab labels ≥ 12 px, theme boot order, service-worker precache list.
+- `tests/currency.test.mjs` — EUR default for French locales, currency formatting and fallback.
+
+Browser flows (create/edit/delete, weigh with Undo, care tick without scroll jump, dossiers,
+backup round-trip, offline reload) are checked manually in Chromium at 390 and 360 px.
 
 ## Local development
 
