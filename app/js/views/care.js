@@ -36,7 +36,7 @@ export function careRowHTML(row) {
       </span>
     </button>
     <button class="check-btn" type="button" data-action="complete-care" data-task="${esc(row.task.id)}" data-pig="${esc(row.pigId || '')}" aria-label="Mark ${esc(row.task.name)} done today" title="Mark done today">${icon('check')}</button>
-    <button class="more-btn" type="button" data-action="care-menu" data-task="${esc(row.task.id)}" data-pig="${esc(row.pigId || '')}" aria-label="More options for ${esc(row.task.name)}">${icon('more')}</button>
+    <button class="more-btn" type="button" aria-haspopup="dialog" data-action="care-menu" data-task="${esc(row.task.id)}" data-pig="${esc(row.pigId || '')}" aria-label="More options for ${esc(row.task.name)}">${icon('more')}</button>
   </div>`;
 }
 
@@ -56,24 +56,22 @@ export async function viewCare() {
   const all = await careRows(true);
   const live = all.filter((r) => !r.task.archivedAt);
   const attention = live.filter((r) => r.state === 'overdue' || r.state === 'today');
-  const soon = live.filter((r) => r.state === 'upcoming' && r.delta <= 7);
-  const later = live.filter((r) => r.state === 'upcoming' && r.delta > 7);
+  const upcoming = live.filter((r) => r.state === 'upcoming');
   const paused = live.filter((r) => r.state === 'paused');
   const archived = all.filter((r) => r.task.archivedAt);
   const pigs = await getPigs();
+  const group = (label, rows, emptyHtml) => `<div class="care-group">
+      <h2>${label}${rows.length ? ` <span class="group-count">${rows.length}</span>` : ''}</h2>
+      ${rows.length ? rows.map(careRowHTML).join('') : emptyHtml || ''}
+    </div>`;
 
   return `${pageHead('Little routines', 'Care', 'Due and overdue, at a glance. No push notifications — just a list when you open it.')}
-    <div class="btn-row" style="margin:0 0 8px"><button class="btn ghost block" data-action="open-task-form">${icon('plus')} New care task</button></div>
+    <div class="btn-row care-new"><button class="btn ghost block" data-action="open-task-form">${icon('plus')} New care task</button></div>
 
-    <div class="care-group">
-      <h2>Needs attention</h2>
-      ${attention.length ? attention.map(careRowHTML).join('') : `<div class="empty" style="padding:20px"><span class="empty-art">${icon('leaf')}</span>All clear today.</div>`}
-    </div>
-
-    ${soon.length ? `<div class="care-group"><h2>Coming up</h2>${soon.map(careRowHTML).join('')}</div>` : ''}
-    ${later.length ? `<div class="care-group"><h2>Later</h2>${later.map(careRowHTML).join('')}</div>` : ''}
-    ${paused.length ? `<div class="care-group"><h2>Paused</h2>${paused.map(careRowHTML).join('')}</div>` : ''}
-    ${archived.length ? `<div class="care-group"><h2>Archived</h2>${archived.map(careRowHTML).join('')}</div>` : ''}
+    ${group('To do', attention, `<div class="empty calm-empty"><span class="empty-art">${icon('leaf')}</span>All clear today. Nothing is due.</div>`)}
+    ${upcoming.length ? group('Coming up', upcoming) : ''}
+    ${paused.length ? group('Paused', paused) : ''}
+    ${archived.length ? group('Archived', archived) : ''}
 
     ${!pigs.length ? `<p class="notice">Add a pig and the per-pig defaults (vitamin C, nail trim) will appear here.</p>` : ''}
     <p class="notice">Tap a task to edit it: frequency, which pigs it follows, pause, archive. The <b>⋯</b> menu logs a different day, skips one turn or undoes the last tick.</p>`;

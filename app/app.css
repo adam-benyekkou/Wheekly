@@ -267,6 +267,10 @@ main{padding:6px 20px 24px;outline:none}
 
 /* ---------- care ---------- */
 .care-group{margin:18px 0 0}
+.care-group:first-of-type{margin-top:8px}
+.care-new{margin:0 0 8px}
+.group-count{display:inline-grid;place-items:center;min-width:22px;height:22px;padding:0 6px;border-radius:100px;background:var(--bg-alt);color:var(--text-soft);font-size:.78rem;letter-spacing:0}
+.calm-empty{padding:20px;box-shadow:none}
 .care-group h2{font-size:.84rem;text-transform:uppercase;letter-spacing:.07em;color:var(--text-soft);margin:0 0 8px}
 .care-row{
   display:flex;align-items:center;gap:8px;background:var(--surface);border:1px solid var(--border);
@@ -279,7 +283,7 @@ main{padding:6px 20px 24px;outline:none}
 .care-row .grow{flex:1;min-width:0}
 .care-row b{display:block;font-size:.96rem}
 .care-row .meta{font-size:.82rem;color:var(--text-soft);font-weight:700}
-.due-line{display:block;font-size:.84rem;font-weight:900;color:var(--text-soft);margin-top:1px}
+.due-line{display:inline;font-size:.84rem;font-weight:900;color:var(--text-soft);margin-top:1px}
 .due-line.overdue{color:var(--danger-ink)}
 .due-line.today{color:var(--accent-soft-ink)}
 .due-line.upcoming{color:var(--ok-ink)}
