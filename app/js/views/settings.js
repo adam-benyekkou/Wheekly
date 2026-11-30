@@ -5,13 +5,14 @@ import { icon } from '../ui.js';
 import { plural, CURRENCIES } from '../model.js';
 import { getCurrency } from '../prefs.js';
 import { getTheme, paletteOf, resolveMode } from '../theme.js';
+import { APP_VERSION } from '../version.js';
 
 const PALETTE_META = {
   cream: 'Cream & rose',
   sage: 'Sage',
   lavender: 'Lavender',
   apricot: 'Apricot',
-  dusk: 'Dusk · warm dark',
+  dusk: 'Dusk',
 };
 
 function appearanceCard() {
@@ -19,8 +20,9 @@ function appearanceCard() {
   const mode = resolveMode(theme.mode);
   const active = paletteOf(theme, mode);
   const pv = (id) => `<button class="palette-card pv-${id}" type="button" data-action="set-palette" data-palette="${id}"
-      aria-pressed="${theme.palette === id}" aria-label="${esc(PALETTE_META[id])}">
-      <span class="palette-preview" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+      aria-pressed="${theme.palette === id}" aria-label="${esc(PALETTE_META[id])}${id === 'dusk' ? ', dark and warm' : ''}">
+      <span class="palette-check" aria-hidden="true">${icon('check')}</span>
+      <span class="palette-preview"><i role="img" aria-label="Background"></i><i role="img" aria-label="Surface"></i><i role="img" aria-label="Accent"></i></span>
       <b>${esc(PALETTE_META[id])}</b>
       <span>${id === 'dusk' ? 'Dark, warm' : 'Light'}</span>
     </button>`;
@@ -75,7 +77,6 @@ export async function viewSettings() {
       <button class="btn" data-action="export-backup">${icon('download')} Export backup</button>
       <button class="btn ghost" data-action="pick-import">${icon('upload')} Import</button>
     </div>
-    <input id="import-file" type="file" accept="application/json,.json" hidden>
     <p class="tiny muted mt-12">The backup is a single JSON file with your photos and your appearance choice inside. Keep it in Drive, iCloud or wherever you keep important things.</p>
   </div>
 
@@ -108,7 +109,7 @@ export async function viewSettings() {
 
   <div class="card flat card-tint">
     <h2 class="h-card">About Wheekly</h2>
-    <p class="tiny muted mb-6">MVP · version 0.2.0</p>
+    <p class="tiny muted mb-6">MVP · version ${APP_VERSION}</p>
     <p class="tiny muted">A calm log for guinea pig people. It records weight, care, photos and vet costs — it does not diagnose, triage or replace a vet. Google Drive sync is planned for phase 2; today your data stays in this browser.</p>
     <p class="tiny mt-8"><a class="link" href="../">← Back to the Wheekly page</a></p>
   </div>

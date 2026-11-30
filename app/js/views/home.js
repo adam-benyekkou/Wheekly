@@ -55,6 +55,7 @@ export async function viewHome() {
       <h2>Start with one small pig</h2>
       <p class="muted">A name and a photo is plenty. Everything you log after that stays on this device — no account, no cloud.</p>
       <button class="btn block" data-action="open-pig-form">${icon('plus')} Add your first pig</button>
+      <p class="tiny muted center mt-10"><button class="link-plain" type="button" data-action="pick-import">Restore from a backup</button></p>
       <p class="tiny muted center mt-14">Weigh-ins, care reminders, symptom photos and vet costs — in one quiet place.</p>
     </div>`;
   }
