@@ -1,0 +1,195 @@
+/* Wheekly — i18n layer
+   The dictionary must stay complete in both languages, every key used in the
+   app must exist, French plurals and formats must be right, and an old
+   English backup must read in French without touching what the person typed. */
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { dirname, join } from 'node:path';
+
+import { DICT } from '../js/i18n/dict.js';
+import { t, setLocale, getLocale, getLangPref, resolveLang, localeTag, keysOf } from '../js/i18n/index.js';
+import {
+  fmtDate, fmtShort, fmtGrams, fmtMoney, ageLabel,
+  taskTitle, migrateTaskNames, taskKeyForName, validateSnapshot,
+} from '../js/model.js';
+
+const here = dirname(fileURLToPath(import.meta.url));
+const appDir = join(here, '..');
+
+function jsFiles(dir) {
+  return readdirSync(dir).flatMap((name) => {
+    const full = join(dir, name);
+    if (statSync(full).isDirectory()) return jsFiles(full);
+    return name.endsWith('.js') ? [full] : [];
+  });
+}
+
+test('French and English expose exactly the same keys', () => {
+  const fr = keysOf('fr');
+  const en = keysOf('en');
+  assert.deepEqual([...en].sort(), [...fr].sort());
+  assert.ok(fr.length > 400, `${fr.length} keys`);
+});
+
+test('every dictionary entry is a non-empty string or a plural object', () => {
+  for (const lang of ['fr', 'en']) {
+    for (const [key, value] of Object.entries(DICT[lang])) {
+      if (typeof value === 'string') {
+        assert.ok(value.trim().length > 0, `${lang}:${key} is empty`);
+      } else {
+        assert.ok(value.one && value.other, `${lang}:${key} needs one/other`);
+      }
+    }
+  }
+});
+
+test('every literal t() key used in app/js exists in both languages', () => {
+  const used = new Set();
+  const literal = /\bt\(\s*'([a-zA-Z][\w.-]*)'/g;
+  for (const file of jsFiles(join(appDir, 'js'))) {
+    const code = readFileSync(file, 'utf8');
+    for (const match of code.matchAll(literal)) {
+      if (match[1].endsWith('.')) continue; /* prefix built at runtime (icon., settings.lang.) */
+      used.add(match[1]);
+    }
+  }
+  assert.ok(used.size > 40, `${used.size} literal keys used`);
+  const missing = [];
+  for (const key of used) {
+    if (DICT.fr[key] == null) missing.push(`fr:${key}`);
+    if (DICT.en[key] == null) missing.push(`en:${key}`);
+  }
+  assert.deepEqual(missing, []);
+});
+
+test('every data-i18n key in the static shell exists', () => {
+  const html = readFileSync(join(appDir, 'index.html'), 'utf8');
+  const keys = [...html.matchAll(/data-i18n(?:-aria)?="([\w.-]+)"/g)].map((m) => m[1]);
+  assert.ok(keys.length >= 8, `${keys.length} static keys`);
+  for (const key of keys) assert.ok(DICT.fr[key], `fr:${key}`);
+});
+
+test('French is the default, whatever the phone language is', () => {
+  assert.equal(getLangPref(), 'fr', 'no stored preference means French');
+  /* Node exposes an en-US navigator: "system" follows it, but the default
+     preference is French, so nothing ever starts English by accident. */
+  assert.equal(resolveLang('fr'), 'fr');
+  assert.equal(resolveLang('en'), 'en');
+  assert.match(resolveLang('system'), /^(fr|en)$/);
+  setLocale(null);
+  assert.equal(getLocale(), 'fr');
+  assert.equal(localeTag(), 'fr-FR');
+});
+
+test('a stored preference wins and en switches every label', () => {
+  setLocale('en');
+  assert.equal(getLocale(), 'en');
+  assert.equal(localeTag(), 'en-GB');
+  assert.equal(t('app.tab.pigs'), 'Pigs');
+  setLocale('fr');
+  assert.equal(t('app.tab.pigs'), 'Cochons');
+});
+
+test('French plurals: 0 and 1 singular, 2 and more plural', () => {
+  setLocale('fr');
+  assert.equal(t('care.days_late', { n: 0 }), '0 jour de retard');
+  assert.equal(t('care.days_late', { n: 1 }), '1 jour de retard');
+  assert.equal(t('care.days_late', { n: 2 }), '2 jours de retard');
+  assert.equal(t('care.days_late', { n: 12 }), '12 jours de retard');
+  assert.equal(t('every.n_week', { n: 1 }), 'chaque semaine');
+  assert.equal(t('every.n_week', { n: 4 }), 'toutes les 4 semaines');
+  assert.equal(t('age.months', { n: 1 }), '1 mois');
+  assert.equal(t('age.months', { n: 7 }), '7 mois');
+});
+
+test('English plurals keep their own rule: 0 is plural', () => {
+  setLocale('en');
+  assert.equal(t('care.days_late', { n: 0 }), '0 days late');
+  assert.equal(t('care.days_late', { n: 1 }), '1 day late');
+  assert.equal(t('care.days_late', { n: 3 }), '3 days late');
+  setLocale('fr');
+});
+
+test('placeholders fall back to the key rather than showing undefined', () => {
+  assert.equal(t('no.such.key.at.all'), 'no.such.key.at.all');
+  assert.equal(t('home.last_weighed', { n: 3 }), 'Pesé il y a 3 jours');
+});
+
+test('dates and grams follow the active language', () => {
+  setLocale('fr');
+  assert.match(fmtDate('2026-01-12'), /janv\./);
+  assert.match(fmtDate('2026-01-12'), /2026/);
+  assert.match(fmtShort('2026-01-12'), /^12 janv\.$/);
+  /* fr-FR groups thousands with a narrow no-break space. */
+  assert.equal(fmtGrams(1250), '1\u202F250');
+  assert.ok(fmtMoney(40, 'EUR').includes('€'));
+  assert.equal(ageLabel('2023-01-01', new Date(2026, 3, 1)), '3 ans 3 mois');
+
+  setLocale('en');
+  assert.match(fmtDate('2026-01-12'), /Jan/);
+  assert.equal(fmtGrams(1250), '1,250');
+  assert.ok(fmtMoney(40, 'USD').includes('$'));
+  assert.equal(ageLabel('2023-01-01', new Date(2026, 3, 1)), '3 y 3 mo');
+  setLocale('fr');
+});
+
+/* ------------------------------------------------------------------ */
+/* old backups: English default names, no stable key                   */
+/* ------------------------------------------------------------------ */
+const legacyBackupTasks = [
+  { id: 'task-vit', name: 'Vitamin C', icon: 'pill', every: { n: 1, unit: 'day' }, scope: 'pigs', pigIds: ['pig-0001'], startDate: '2026-11-01', paused: false, archivedAt: null, isDefault: true, createdAt: '2026-11-01T08:00:00.000Z' },
+  { id: 'task-nail', name: 'Nail trim', icon: 'scissors', every: { n: 4, unit: 'week' }, scope: 'pigs', pigIds: ['pig-0001'], startDate: '2026-11-01', paused: false, archivedAt: null, isDefault: true, createdAt: '2026-11-01T08:00:00.000Z' },
+  { id: 'task-cage', name: 'Cage clean', icon: 'basket', every: { n: 1, unit: 'week' }, scope: 'household', pigIds: [], startDate: '2026-11-01', paused: false, archivedAt: null, isDefault: true, createdAt: '2026-11-01T08:00:00.000Z' },
+  { id: 'task-own', name: 'Fresh hay', icon: 'leaf', every: { n: 1, unit: 'day' }, scope: 'pigs', pigIds: ['pig-0001'], startDate: '2026-11-01', paused: false, archivedAt: null, isDefault: false, createdAt: '2026-11-01T08:00:00.000Z' },
+];
+
+test('an English default task gets a stable key and reads in French', () => {
+  assert.equal(taskKeyForName('Vitamin C'), 'vitamin_c');
+  assert.equal(taskKeyForName('Nail trim'), 'nail_trim');
+  assert.equal(taskKeyForName('Fresh hay'), null);
+  const migrated = migrateTaskNames(legacyBackupTasks);
+  assert.equal(migrated[0].nameKey, 'vitamin_c');
+  assert.equal(migrated[1].nameKey, 'nail_trim');
+  assert.equal(migrated[2].nameKey, 'cage_clean');
+  assert.equal(migrated[3].nameKey, undefined, 'a custom task keeps its own name');
+  setLocale('fr');
+  assert.equal(taskTitle(migrated[0]), 'Vitamine C');
+  assert.equal(taskTitle(migrated[1]), 'Griffes');
+  assert.equal(taskTitle(migrated[2]), 'Litière');
+  assert.equal(taskTitle(migrated[3]), 'Fresh hay', 'user text is never translated');
+  setLocale('en');
+  assert.equal(taskTitle(migrated[0]), 'Vitamin C');
+  setLocale('fr');
+});
+
+test('the migration is non-destructive and idempotent', () => {
+  const migrated = migrateTaskNames(legacyBackupTasks);
+  assert.equal(migrated[0].name, 'Vitamin C', 'the stored name is kept for old builds');
+  assert.equal(migrateTaskNames(migrated), migrated, 'a second pass changes nothing');
+});
+
+test('a renamed default task is left exactly as typed', () => {
+  const renamed = [{ ...legacyBackupTasks[0], name: 'Vit C le matin' }];
+  const migrated = migrateTaskNames(renamed);
+  assert.equal(migrated[0].nameKey, undefined);
+  assert.equal(taskTitle(migrated[0]), 'Vit C le matin');
+});
+
+test('the migrated snapshot still validates as a v2 backup', () => {
+  const snapshot = {
+    pigs: [{ id: 'pig-0001', name: 'Choupi', photo: null, birthdate: '2024-02-01', notes: '', createdAt: '2026-01-01T09:00:00.000Z' }],
+    weights: [{ id: 'weight-0001', pigId: 'pig-0001', grams: 980, at: '2026-11-29', createdAt: '2026-11-29T09:00:00.000Z' }],
+    tasks: migrateTaskNames(legacyBackupTasks),
+    logs: [{ id: 'log-00001', taskId: 'task-vit', pigId: 'pig-0001', date: '2026-11-29', createdAt: '2026-11-29T09:00:00.000Z' }],
+    symptoms: [],
+    photos: [],
+    visits: [],
+  };
+  assert.deepEqual(validateSnapshot(snapshot), []);
+  /* Extra field survives a JSON round-trip: backups stay forward-compatible. */
+  const restored = JSON.parse(JSON.stringify(snapshot));
+  assert.equal(restored.tasks[0].nameKey, 'vitamin_c');
+  assert.equal(restored.tasks[0].name, 'Vitamin C');
+});

@@ -1,6 +1,10 @@
 /* Wheekly — model.js
-   Pure functions only: no DOM, no IndexedDB, no globals.
-   Everything here can (and is) tested with `node --test tests/model.test.mjs`. */
+   Pure functions only: no DOM, no IndexedDB, no globals beyond the active
+   language held by i18n (a module variable, never read from the page here).
+   Everything here can (and is) tested with `node --test tests/model.test.mjs`.
+   Labels and formats follow the active language; pass `lang` explicitly when
+   a caller needs one fixed language. */
+import { t, num, getLocale, localeTag } from './i18n/index.js';
 
 /** Unique id (crypto.randomUUID with a fallback). */
 export const uid = () =>
@@ -71,56 +75,56 @@ export function addFrequency(iso, every) {
 /* ------------------------------------------------------------------ */
 /* formatting                                                          */
 /* ------------------------------------------------------------------ */
-export function fmtDate(iso) {
+export function fmtDate(iso, lang = getLocale()) {
   if (!iso) return '—';
-  return parseISO(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+  return parseISO(iso).toLocaleDateString(localeTag(lang), { day: 'numeric', month: 'short', year: 'numeric' });
 }
 
-export function fmtShort(iso) {
+export function fmtShort(iso, lang = getLocale()) {
   if (!iso) return '—';
-  return parseISO(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+  return parseISO(iso).toLocaleDateString(localeTag(lang), { day: 'numeric', month: 'short' });
 }
 
-export function fmtGrams(g) {
-  return Math.round(g).toLocaleString('en-US');
+export function fmtGrams(g, lang = getLocale()) {
+  return num(Math.round(g), lang);
 }
 
 export const CURRENCIES = ['EUR', 'USD', 'GBP', 'CHF', 'CAD'];
 
-/** EUR for French browsers, USD otherwise. Pure; used when nothing is saved. */
+/** EUR for French, USD otherwise — follows the active language by default. */
 export function defaultCurrency(locale = '') {
-  return /^fr\b/i.test(String(locale)) ? 'EUR' : 'USD';
+  const tag = locale || localeTag();
+  return /^fr\b/i.test(String(tag)) ? 'EUR' : 'USD';
 }
 
-export function fmtMoney(n, currency = 'USD') {
+export function fmtMoney(n, currency = defaultCurrency(), lang = getLocale()) {
   const code = CURRENCIES.includes(currency) ? currency : 'USD';
-  return new Intl.NumberFormat('en-US', {
+  return new Intl.NumberFormat(localeTag(lang), {
     style: 'currency', currency: code,
     minimumFractionDigits: Number.isInteger(Number(n)) ? 0 : 2,
   }).format(Number(n) || 0);
 }
 
-export function ageLabel(birthdate, now = new Date()) {
+/** "2 ans 3 mois" / "2 y 3 mo"; null when there is no birthdate. */
+export function ageLabel(birthdate, now = new Date(), lang = getLocale()) {
   if (!birthdate) return null;
   const b = parseISO(birthdate);
   let months = (now.getFullYear() - b.getFullYear()) * 12 + (now.getMonth() - b.getMonth());
   if (now.getDate() < b.getDate()) months -= 1;
   if (months < 0) return null;
   const y = Math.floor(months / 12), m = months % 12;
-  if (y === 0) return `${m} mo`;
-  return m ? `${y} y ${m} mo` : `${y} y`;
+  if (y === 0) return t('age.months', { n: m }, lang);
+  const years = t('age.years', { n: y }, lang);
+  if (!m) return years;
+  return t('age.years_months', { years, months: t('age.months', { n: m }, lang) }, lang);
 }
 
-export function plural(n, one, many) {
-  return `${n} ${n === 1 ? one : many}`;
-}
-
-/** "every 4 weeks", "every day", "every 2 months" */
-export function everyLabel(every) {
+/** "tous les jours", "toutes les 4 semaines", "every 4 weeks" */
+export function everyLabel(every, lang = getLocale()) {
   const n = Math.max(1, Number(every && every.n) || 1);
-  const unit = (every && every.unit) || 'day';
-  if (n === 1) return unit === 'day' ? 'every day' : unit === 'week' ? 'every week' : 'every month';
-  return `every ${n} ${unit}s`;
+  const unit = ['day', 'week', 'month'].includes(every && every.unit) ? every.unit : 'day';
+  if (n === 1) return t(`every.${unit}`, {}, lang);
+  return t(`every.n_${unit}`, { n }, lang);
 }
 
 /* ------------------------------------------------------------------ */
@@ -129,7 +133,7 @@ export function everyLabel(every) {
 
 /** Pigs a task applies to. Household tasks return [null]. */
 export function taskTargets(task, pigs) {
-  if (task.scope === 'household') return [{ id: null, name: 'Household', createdAt: null }];
+  if (task.scope === 'household') return [{ id: null, name: t('care.household'), createdAt: null }];
   const ids = Array.isArray(task.pigIds) ? task.pigIds : [];
   const list = ids.length ? pigs.filter((p) => ids.includes(p.id)) : pigs;
   return list.map((p) => ({ id: p.id, name: p.name, createdAt: p.createdAt || null }));
@@ -193,18 +197,18 @@ export function computeCareRows({ tasks, pigs, logs, today = todayISO(), include
     }
   }
   const rank = { overdue: 0, today: 1, upcoming: 2, paused: 3 };
-  rows.sort((a, b) => (rank[a.state] - rank[b.state]) || a.delta - b.delta || String(a.task.name).localeCompare(String(b.task.name)));
+  rows.sort((a, b) => (rank[a.state] - rank[b.state]) || a.delta - b.delta || taskTitle(a.task).localeCompare(taskTitle(b.task)));
   return rows;
 }
 
-/** Human label for a care row ("3 days overdue", "Due today", …). */
-export function careLabel(row) {
-  if (row.state === 'paused') return 'Paused';
+/** Human label for a care row ("3 jours de retard", "À faire aujourd'hui", …). */
+export function careLabel(row, lang = getLocale()) {
+  if (row.state === 'paused') return t('care.paused_label', {}, lang);
   const n = Math.abs(row.delta);
-  if (row.state === 'overdue') return `${plural(n, 'day', 'days')} late`;
-  if (row.state === 'today') return 'Due today';
-  if (n === 1) return 'Due tomorrow';
-  return `Due in ${n} days`;
+  if (row.state === 'overdue') return t('care.days_late', { n }, lang);
+  if (row.state === 'today') return t('care.due_today', {}, lang);
+  if (n === 1) return t('care.due_tomorrow', {}, lang);
+  return t('care.due_in', { n }, lang);
 }
 
 /**
@@ -278,6 +282,59 @@ export function groupCareRows(rows = []) {
 }
 
 /* ------------------------------------------------------------------ */
+/* default task names — stable keys, never user data                   */
+/* ------------------------------------------------------------------ */
+
+/**
+ * The three seeded care tasks carry a stable `nameKey`; their display name is
+ * translated at render time. `name` stays in the record so old builds and old
+ * backups keep reading it, and a task the person renamed (nameKey cleared by
+ * saveTask) is shown exactly as typed.
+ */
+export const DEFAULT_TASK_KEYS = ['vitamin_c', 'nail_trim', 'cage_clean'];
+
+/** Every stored spelling of a default name, both languages, any past version. */
+export const DEFAULT_TASK_NAMES = {
+  vitamin_c: ['Vitamin C', 'Vitamine C'],
+  nail_trim: ['Nail trim', 'Couper les griffes', 'Griffes'],
+  cage_clean: ['Cage clean', 'Nettoyer la cage', 'Litière', 'Cage'],
+};
+
+/** Display name of a care task: translated default, or the user's own text. */
+export function taskTitle(task, lang = getLocale()) {
+  if (!task) return '';
+  if (task.nameKey && DEFAULT_TASK_KEYS.includes(task.nameKey)) return t(`task.${task.nameKey}`, {}, lang);
+  return task.name || '';
+}
+
+/** Stable key for a default task recognised by its stored name, else null. */
+export function taskKeyForName(name) {
+  const wanted = String(name || '').trim();
+  if (!wanted) return null;
+  for (const key of DEFAULT_TASK_KEYS) {
+    if (DEFAULT_TASK_NAMES[key].includes(wanted)) return key;
+  }
+  return null;
+}
+
+/**
+ * Non-destructive: add `nameKey` to seeded tasks that still carry a default
+ * name and have no key yet (databases and backups written before i18n). A
+ * renamed task is left alone, and `name` is never rewritten.
+ */
+export function migrateTaskNames(tasks = []) {
+  let changed = false;
+  const out = (tasks || []).map((task) => {
+    if (!task || task.nameKey) return task;
+    const key = task.isDefault ? taskKeyForName(task.name) : null;
+    if (!key) return task;
+    changed = true;
+    return { ...task, nameKey: key };
+  });
+  return changed ? out : tasks;
+}
+
+/* ------------------------------------------------------------------ */
 /* v1 → v2 data migration (pure, unit tested)                          */
 /* ------------------------------------------------------------------ */
 
@@ -297,9 +354,11 @@ export function taskV1ToV2(task, pigs = [], logs = [], today = todayISO()) {
     .filter(Boolean)
     .sort();
   const created = String(task.createdAt || '').slice(0, 10);
+  const nameKey = task.isDefault ? taskKeyForName(task.name) : null;
   return {
     id: task.id,
     name: task.name,
+    ...(nameKey ? { nameKey } : {}),
     icon: task.icon || (scope === 'household' ? 'home' : 'heart'),
     every: task.every && task.every.n ? task.every : everyFromDays(task.everyDays),
     scope,

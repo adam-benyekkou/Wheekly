@@ -3,13 +3,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { CURRENCIES, defaultCurrency, fmtMoney } from '../js/model.js';
 
-test('the default currency follows the browser locale, EUR for French', () => {
+test('the default currency follows the active language, EUR for French', () => {
   assert.equal(defaultCurrency('fr-FR'), 'EUR');
   assert.equal(defaultCurrency('fr'), 'EUR');
   assert.equal(defaultCurrency('en-US'), 'USD');
   assert.equal(defaultCurrency('de-DE'), 'USD');
-  assert.equal(defaultCurrency(''), 'USD');
-  assert.equal(defaultCurrency(undefined), 'USD');
+  /* No tag: the active language decides. French is the app default. */
+  assert.equal(defaultCurrency(''), 'EUR');
+  assert.equal(defaultCurrency(undefined), 'EUR');
 });
 
 test('fmtMoney uses the chosen currency and refuses unknown codes', () => {

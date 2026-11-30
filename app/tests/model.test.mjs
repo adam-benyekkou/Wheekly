@@ -102,7 +102,8 @@ test('paused tasks are parked, archived tasks disappear', () => {
   const paused = computeCareRows({ ...base, tasks: [task({ paused: true })] });
   assert.equal(paused.length, 1);
   assert.equal(paused[0].state, 'paused');
-  assert.equal(careLabel(paused[0]), 'Paused');
+  assert.equal(careLabel(paused[0], 'en'), 'Paused');
+  assert.equal(careLabel(paused[0]), 'En pause', 'French is the default language');
 
   const archived = computeCareRows({ ...base, tasks: [task({ archivedAt: '2026-11-20T10:00:00Z' })] });
   assert.equal(archived.length, 0);
@@ -131,12 +132,18 @@ test('one row per (task, pig) — no duplicates between careRows and tasksForPig
 });
 
 test('careLabel wording', () => {
-  assert.equal(careLabel({ state: 'overdue', delta: -3 }), '3 days late');
-  assert.equal(careLabel({ state: 'overdue', delta: -12 }), '12 days late');
-  assert.equal(careLabel({ state: 'overdue', delta: -1 }), '1 day late');
-  assert.equal(careLabel({ state: 'today', delta: 0 }), 'Due today');
-  assert.equal(careLabel({ state: 'upcoming', delta: 1 }), 'Due tomorrow');
-  assert.equal(careLabel({ state: 'upcoming', delta: 5 }), 'Due in 5 days');
+  assert.equal(careLabel({ state: 'overdue', delta: -3 }, 'en'), '3 days late');
+  assert.equal(careLabel({ state: 'overdue', delta: -12 }, 'en'), '12 days late');
+  assert.equal(careLabel({ state: 'overdue', delta: -1 }, 'en'), '1 day late');
+  assert.equal(careLabel({ state: 'today', delta: 0 }, 'en'), 'Due today');
+  assert.equal(careLabel({ state: 'upcoming', delta: 1 }, 'en'), 'Due tomorrow');
+  assert.equal(careLabel({ state: 'upcoming', delta: 5 }, 'en'), 'Due in 5 days');
+  /* French — the default: 0 and 1 take the singular form. */
+  assert.equal(careLabel({ state: 'overdue', delta: 0 }), '0 jour de retard');
+  assert.equal(careLabel({ state: 'overdue', delta: -1 }), '1 jour de retard');
+  assert.equal(careLabel({ state: 'overdue', delta: -3 }), '3 jours de retard');
+  assert.equal(careLabel({ state: 'today', delta: 0 }), 'À faire aujourd’hui');
+  assert.equal(careLabel({ state: 'upcoming', delta: 1 }), 'Demain');
 });
 
 /* ------------------------------------------------------------------ */
@@ -215,8 +222,10 @@ test('everyFromDays picks the natural unit', () => {
   assert.deepEqual(everyFromDays(28), { n: 4, unit: 'week' });
   assert.deepEqual(everyFromDays(30), { n: 1, unit: 'month' });
   assert.deepEqual(everyFromDays(90), { n: 3, unit: 'month' });
-  assert.equal(everyLabel(everyFromDays(28)), 'every 4 weeks');
-  assert.equal(everyLabel(everyFromDays(1)), 'every day');
+  assert.equal(everyLabel(everyFromDays(28), 'en'), 'every 4 weeks');
+  assert.equal(everyLabel(everyFromDays(1), 'en'), 'every day');
+  assert.equal(everyLabel(everyFromDays(28)), 'toutes les 4 semaines');
+  assert.equal(everyLabel(everyFromDays(1)), 'tous les jours');
 });
 
 test('v1 "pig" tasks become "pigs" tasks with every existing pig', () => {
@@ -360,7 +369,7 @@ test('several pigs on one task fold into one line with the worst state', () => {
   assert.deepEqual(g.pigNames, ['Choupi', 'Mochi', 'Pico'], 'names read alphabetically');
   assert.equal(g.state, 'overdue', 'the most late pig decides the line');
   assert.equal(g.delta, -12);
-  assert.equal(careLabel(g), '12 days late');
+  assert.equal(careLabel(g, 'en'), '12 days late');
   assert.deepEqual(g.due.map((r) => r.pigName).sort(), ['Choupi', 'Pico'], 'only due pigs are ticked by Done for all');
 });
 
