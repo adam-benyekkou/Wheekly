@@ -9,7 +9,11 @@ export const DB_VERSION = 2;
 
 /* v2 schema notes
    tasks  : {id, name, icon, every:{n,unit}, scope:'household'|'pigs', pigIds:[], startDate,
-             paused, archivedAt, isDefault, createdAt}
+             firstDue?, paused, archivedAt, isDefault, createdAt}
+            firstDue is the date chosen in "Première échéance" for the very
+            first occurrence; optional, so tasks and backups written before it
+            keep working (they fall back to startDate). Once a log exists the
+            anchor is spent and only the normal last-log + frequency rule runs.
    logs   : {id, taskId, pigId|null, date, createdAt, skipped?}
    symptoms: dossier {id, pigId, title, status:'open'|'resolved', startDate, date, resolvedAt, createdAt}
    photos : check-in {id, symptomId, takenAt, note, blob, createdAt}

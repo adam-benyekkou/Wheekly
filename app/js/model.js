@@ -119,12 +119,23 @@ export function ageLabel(birthdate, now = new Date(), lang = getLocale()) {
   return t('age.years_months', { years, months: t('age.months', { n: m }, lang) }, lang);
 }
 
-/** "tous les jours", "toutes les 4 semaines", "every 4 weeks" */
+/**
+ * "tous les 10 jours", "toutes les 3 semaines", "chaque jour" — the phrase
+ * reads inline after a name ("Choupi · tous les 10 jours"), so it stays
+ * lowercase. Use `everyTitle` where it starts a line.
+ */
 export function everyLabel(every, lang = getLocale()) {
   const n = Math.max(1, Number(every && every.n) || 1);
   const unit = ['day', 'week', 'month'].includes(every && every.unit) ? every.unit : 'day';
   if (n === 1) return t(`every.${unit}`, {}, lang);
   return t(`every.n_${unit}`, { n }, lang);
+}
+
+/** Same phrase with a capital letter: "Tous les 10 jours", "Chaque jour". */
+export function everyTitle(every, lang = getLocale()) {
+  const label = everyLabel(every, lang);
+  if (!label) return label;
+  return label.charAt(0).toLocaleUpperCase(localeTag(lang)) + label.slice(1);
 }
 
 /* ------------------------------------------------------------------ */
@@ -167,11 +178,17 @@ export function taskEvery(task) {
  * The single source of truth for "what is due" — used by care rows, the pig
  * page and the tab badge. No IndexedDB, no DOM.
  *
- * Due date = last log for that (task, pig) + frequency. Without a log the
- * anchor is max(task.startDate, pig creation date): a task created or a pig
- * added later never invents a "due today" pile-up, and a new pig never
- * inherits weeks of overdue reminders. Archived tasks are skipped; paused
- * tasks are returned with state 'paused' so views can park them.
+ * Due date = last log for that (task, pig) + frequency. Without a log:
+ *  - a task with `firstDue` (the date chosen in the form) is due on that date.
+ *    When it is today or in the past the row is "anchored": it shows as due
+ *    today, never as late, because this first occurrence has never been
+ *    missed — it is simply the starting point. Once it has been ticked, the
+ *    anchoring is spent and the normal rule below applies.
+ *  - otherwise the anchor is max(task.startDate, pig creation date): a task
+ *    created or a pig added later never invents a "due today" pile-up.
+ *
+ * Archived tasks are skipped; paused tasks are returned with state 'paused'
+ * so views can park them.
  */
 export function computeCareRows({ tasks, pigs, logs, today = todayISO(), includeArchived = false }) {
   const lastByKey = new Map();
@@ -185,14 +202,20 @@ export function computeCareRows({ tasks, pigs, logs, today = todayISO(), include
     if (task.archivedAt && !includeArchived) continue;
     for (const target of taskTargets(task, pigs || [])) {
       const last = lastByKey.get(task.id + '|' + (target.id || '-')) || null;
-      const anchor = (last && last.date) || careAnchor(task, target, today);
-      const due = addFrequency(anchor, taskEvery(task));
-      const delta = daysBetween(today, due);
+      const firstDue = !last && isValidISODate(task.firstDue) ? task.firstDue : null;
+      const due = last
+        ? addFrequency(last.date, taskEvery(task))
+        : (firstDue || addFrequency(careAnchor(task, target, today), taskEvery(task)));
+      let delta = daysBetween(today, due);
+      const anchored = !!firstDue && delta <= 0;
+      if (anchored) delta = 0;
       rows.push({
         task, pigId: target.id, pigName: target.name,
         last, due, delta,
-        state: task.paused ? 'paused' : dueState(delta),
+        state: task.paused ? 'paused' : (anchored ? 'today' : dueState(delta)),
         hasLog: !!last,
+        anchored,
+        firstDue,
       });
     }
   }
@@ -487,6 +510,17 @@ export function normalizeEvery(every) {
   return { n, unit };
 }
 
+/** Highest "tous les N" we accept: one year, so a typo never means decades. */
+export const MAX_EVERY_N = 365;
+
+/** Strict check of what the person typed: a whole number from 1 to 365. */
+export function isValidFrequencyInput(value) {
+  const raw = String(value == null ? '' : value).trim();
+  if (!raw) return false;
+  const n = Number(raw);
+  return Number.isInteger(n) && n >= 1 && n <= MAX_EVERY_N;
+}
+
 const isStr = (v, max = 2000) => typeof v === 'string' && v.length <= max;
 const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
 const isBlob = (v) => typeof Blob !== 'undefined' && v instanceof Blob;
@@ -530,6 +564,7 @@ export function validateSnapshot(snapshot = {}) {
     if (!['household', 'pigs'].includes(t.scope)) add('tasks', i, 'invalid_scope');
     if (!Array.isArray(t.pigIds) || t.pigIds.some((id) => !isValidId(id))) add('tasks', i, 'invalid_pig_ids');
     if (!isValidISODate(t.startDate)) add('tasks', i, 'invalid_start_date');
+    if (t.firstDue != null && !isValidISODate(t.firstDue)) add('tasks', i, 'invalid_first_due');
     if (!t.every || !['day', 'week', 'month'].includes(t.every.unit) || !isNum(t.every.n)) add('tasks', i, 'invalid_frequency');
   });
 

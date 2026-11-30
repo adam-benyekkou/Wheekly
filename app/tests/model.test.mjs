@@ -225,7 +225,7 @@ test('everyFromDays picks the natural unit', () => {
   assert.equal(everyLabel(everyFromDays(28), 'en'), 'every 4 weeks');
   assert.equal(everyLabel(everyFromDays(1), 'en'), 'every day');
   assert.equal(everyLabel(everyFromDays(28)), 'toutes les 4 semaines');
-  assert.equal(everyLabel(everyFromDays(1)), 'tous les jours');
+  assert.equal(everyLabel(everyFromDays(1)), 'chaque jour');
 });
 
 test('v1 "pig" tasks become "pigs" tasks with every existing pig', () => {
