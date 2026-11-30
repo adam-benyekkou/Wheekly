@@ -1,6 +1,6 @@
 /* Wheekly service worker — app shell offline after the first visit.
    Bump CACHE_VERSION when shipping changes to any cached file. */
-const CACHE_VERSION = 'wheekly-v1.1.0';
+const CACHE_VERSION = 'wheekly-v1.2.0';
 const RUNTIME_CACHE = 'wheekly-runtime-v1';
 const APP_SHELL = [
   './',
@@ -23,6 +23,7 @@ const APP_SHELL = [
   './js/views/care.js',
   './js/views/photos.js',
   './js/views/settings.js',
+  './vendor/jspdf.umd.min.js',
   './fonts/nunito-latin.woff2',
   './icons/icon-192.png',
   './icons/icon-512.png',

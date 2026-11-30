@@ -1,11 +1,13 @@
 /* Wheekly — pdf.js
-   Per-pig history PDF with jsPDF, plus a printable fallback. */
+   Per-pig history PDF with a locally bundled jsPDF, plus a printable fallback.
+   The library ships in app/vendor/ and is precached by the service worker, so
+   PDF export works offline and no third-party script is ever fetched. */
 import { db, weightsFor } from './db.js';
 import { esc } from './text.js';
 import { toast } from './ui.js';
 import { fmtDate, fmtGrams, fmtMoney, ageLabel, plural, todayISO } from './model.js';
 
-const JSPDF_URL = 'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js';
+const JSPDF_URL = new URL('../vendor/jspdf.umd.min.js', import.meta.url).href;
 let jspdfPromise = null;
 
 export function loadJsPDF() {

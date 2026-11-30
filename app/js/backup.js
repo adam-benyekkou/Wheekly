@@ -1,8 +1,21 @@
 /* Wheekly — backup.js
-   JSON backup: export, encoding/decoding of blobs, import. */
+   JSON backup: export, encoding/decoding of blobs, atomic import.
+
+   Import order matters and is deliberate:
+     1. read + parse the file,
+     2. decode every record in memory (blobs, nested arrays),
+     3. migrate a v1 backup to the v2 shape,
+     4. validate ids, dates, numbers and image types,
+     5. only then open ONE readwrite transaction across every store.
+   Any failure before step 5 leaves the existing log untouched; any failure
+   inside step 5 aborts the transaction, which rolls every store back. */
 import { db, STORES } from './db.js';
-import { todayISO, migrateV1Snapshot } from './model.js';
-import { toast } from './ui.js';
+import { todayISO, migrateV1Snapshot, validateSnapshot } from './model.js';
+import { toast, confirmSheet, guarded } from './ui.js';
+import { esc } from './text.js';
+
+const MAX_FILE_BYTES = 200 * 1024 * 1024;
+const ALLOWED_IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 
 export async function exportBackup() {
   const payload = { app: 'wheekly', version: 2, exportedAt: new Date().toISOString(), data: {} };
@@ -45,10 +58,22 @@ export function blobToDataURL(blob) {
   });
 }
 
+/** Blob from a data URL, refusing anything that is not a still image. */
 export function dataURLToBlob(dataUrl) {
-  const [meta, b64] = String(dataUrl).split(',');
-  const type = (meta.match(/data:([^;]+)/) || [])[1] || 'application/octet-stream';
-  const bin = atob(b64);
+  const text = String(dataUrl || '');
+  const comma = text.indexOf(',');
+  if (comma < 0) throw new Error('Malformed image data in the backup');
+  const meta = text.slice(0, comma);
+  const b64 = text.slice(comma + 1);
+  const type = (meta.match(/data:([^;]+)/) || [])[1] || '';
+  if (!ALLOWED_IMAGE_TYPES.has(type)) throw new Error(`Unsupported image type “${type || 'unknown'}” — only JPEG, PNG and WebP are accepted`);
+  if (Math.ceil((b64.length * 3) / 4) > 20 * 1024 * 1024) throw new Error('A photo in this backup is larger than 20 MB');
+  let bin;
+  try {
+    bin = atob(b64);
+  } catch {
+    throw new Error('A photo in this backup is not readable');
+  }
   const bytes = new Uint8Array(bin.length);
   for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
   return new Blob([bytes], { type });
@@ -69,33 +94,68 @@ export async function decodeRecord(record) {
   return record;
 }
 
+/** Decode + migrate + validate, in memory. Throws with a readable message. */
+export async function prepareImport(parsed) {
+  if (!parsed || typeof parsed !== 'object' || parsed.app !== 'wheekly' || !parsed.data || typeof parsed.data !== 'object') {
+    throw new Error('This file is not a Wheekly backup');
+  }
+  const decoded = {};
+  for (const name of Object.keys(STORES)) {
+    const rows = parsed.data[name];
+    if (rows == null) { decoded[name] = []; continue; }
+    if (!Array.isArray(rows)) throw new Error(`The “${name}” section of this backup is damaged`);
+    decoded[name] = await Promise.all(rows.map((row) => decodeRecord(row)));
+  }
+  const isV1 = !parsed.version || Number(parsed.version) < 2;
+  const snapshot = isV1 ? migrateV1Snapshot(decoded) : decoded;
+  const errors = validateSnapshot(snapshot);
+  if (errors.length) {
+    throw new Error(`This backup looks damaged (${errors.slice(0, 3).join('; ')}${errors.length > 3 ? `; +${errors.length - 3} more` : ''})`);
+  }
+  return { snapshot, isV1, version: isV1 ? 1 : 2 };
+}
+
 export async function importBackup(file) {
+  if (!file) return;
+  if (file.size > MAX_FILE_BYTES) { toast('That file is too large to be a Wheekly backup'); return; }
   let parsed;
   try {
     parsed = JSON.parse(await file.text());
   } catch {
-    toast('That file is not valid JSON'); return;
+    toast('That file is not valid JSON — nothing was changed');
+    return;
   }
-  if (!parsed || parsed.app !== 'wheekly' || !parsed.data) { toast('Not a Wheekly backup'); return; }
-  const counts = Object.entries(parsed.data).map(([k, v]) => `${v.length} ${k}`).join(', ');
-  if (!confirm(`Replace everything on this device with this backup?\n\n${counts}\n\nThis cannot be undone.`)) return;
+  let prepared;
   try {
-    // Decode everything first, then migrate v1 backups to the v2 shape.
-    const decoded = {};
-    for (const name of Object.keys(STORES)) {
-      decoded[name] = await Promise.all((parsed.data[name] || []).map(decodeRecord));
-    }
-    const isV1 = !parsed.version || Number(parsed.version) < 2;
-    const snapshot = isV1 ? migrateV1Snapshot(decoded) : decoded;
-    for (const name of Object.keys(STORES)) {
-      await db.clear(name);
-      const rows = snapshot[name] || [];
-      if (rows.length) await db.putMany(name, rows);
-    }
-    toast('Backup restored');
-    setTimeout(() => location.reload(), 600);
+    prepared = await prepareImport(parsed);
   } catch (err) {
-    console.error(err);
-    toast('Import failed — the backup may be damaged');
+    console.warn('Wheekly import refused:', err);
+    toast(`${err.message}. Nothing was changed.`);
+    return;
   }
+  const { snapshot, version } = prepared;
+  const counts = Object.entries(snapshot)
+    .map(([k, v]) => `${(v || []).length} ${k}`)
+    .filter((s) => !s.startsWith('0 '))
+    .join(', ') || 'nothing';
+  const ok = await confirmSheet({
+    title: `Restore this v${version} backup?`,
+    body: `<p>Everything on this device is replaced by this backup: ${esc(counts)}.</p>
+      <p class="tiny muted">The import is all-or-nothing: if anything fails, your current log stays exactly as it is.</p>`,
+    okLabel: 'Replace my log',
+    cancelLabel: 'Cancel',
+    danger: true,
+  });
+  if (!ok) return;
+  await guarded(async () => {
+    const names = Object.keys(STORES);
+    await db.transaction(names, 'readwrite', (s) => {
+      for (const name of names) {
+        s[name].clear();
+        for (const row of snapshot[name] || []) s[name].put(row);
+      }
+    });
+    toast(version === 1 ? 'v1 backup restored — everything converted' : 'Backup restored');
+    setTimeout(() => location.reload(), 700);
+  }, 'Import failed');
 }

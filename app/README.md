@@ -1,4 +1,4 @@
-# Wheekly — app (MVP)
+# Wheekly — app
 
 The working PWA lives at **https://adam-benyekkou.github.io/Wheekly/app/**.
 The marketing page stays at **https://adam-benyekkou.github.io/Wheekly/**.
@@ -8,87 +8,138 @@ open it once and it keeps working offline.
 
 ## What it does
 
-- **Pigs** — add any number of guinea pigs with a name, an optional profile photo (stored as a
-  compressed JPEG `Blob` in IndexedDB), birthday and notes. Each pig gets its own page with photo,
-  latest weight, appetite for history, care tasks, symptom photos and vet visits.
-- **Weigh-ins** — grams only, with a herd-friendly series flow: put a pig on the scale, type the
-  number, then tap *who it was*. The pig's page draws its last 8 weigh-ins as a small SVG trend line.
-  There is no breed/ideal-weight target: the trend is the point.
-- **Gentle weight alert** — if the latest weigh-in is at least **85 g lighter** than a weigh-in
-  **7 or more days earlier**, the app shows a soft heads-up (« gentle heads-up — consider a check-in
-  with your vet »). It never diagnoses, never tells you what to do beyond asking a vet.
-- **Care** — reminders with a **scope**: one per pig, or one shared for the household. Three defaults
-  are seeded on first run: vitamin C (daily, per pig), nail trim (every 4 weeks, per pig), cage clean
-  (weekly, household). Custom tasks take a name, frequency and scope. The Care screen lists what is
-  due and overdue, with a count badge on the tab. There are no push notifications by design.
-- **Symptom timeline** — per-pig entries with a title, date and one or more photos. The timeline view
-  builds a **Day 0 vs latest** side-by-side from the first and most recent photo, so a change is
-  visible without guesswork.
-- **Vet & costs** — visits with date, reason, treatment, cost and an optional invoice photo. The pig
-  page totals the costs and can export a **PDF history** (profile, weights, care log, symptom entries,
-  visits and total).
+- **Pigs** — add a pig with a name, an optional profile photo (a compressed JPEG `Blob` in
+  IndexedDB), birthday and notes. Every field can be edited later, and deleting a pig lists exactly
+  what goes with it (weigh-ins, visits, symptom dossiers, photos, care check-ins) before removing
+  it and its id from every care task.
+- **Weigh-ins** — grams only, herd flow: type the number, tap *who it was*. A toast offers **Undo**
+  for five seconds. If the number is more than **10 %** away from the last weigh-in, a guard asks
+  « That's X % off <pig>'s last weigh-in — check the scale. Save anyway? ». Each entry in a pig's
+  history can be edited or deleted.
+- **Gentle weight alert** — documented, bounded rule (see below): the app compares the latest
+  weigh-in with the most recent one **7 to 14 days older**, and only fires when the drop is
+  **≥ 85 g OR ≥ 7 %** of the reference weight. Two readings from the same day can never fire, and a
+  single isolated weigh-in never fires.
+- **Care** — every task has a name, an icon, a frequency (`n` + day/week/month), a scope
+  (**chosen pigs** or **household**), a **start date** and a pause flag. Tap a task to open its
+  sheet: edit, pick several pigs with chips, pause/resume, archive/unarchive, delete (with the
+  choice to keep or drop its history). The tick marks *today* and updates the row in place — no
+  scroll jump. The `⋯` menu offers **done on another date**, **skip this time** and **undo last**.
+  Three defaults are seeded on first run: vitamin C (daily, per pig), nail trim (every 4 weeks, per
+  pig), cage clean (weekly, household). No push notifications by design.
+- **Symptom dossiers** — one dossier per thing you noticed (title, status open/resolved, start
+  date), with **dated photo check-ins** added over time (photo + date + short note). The dossier
+  compares **Day 0 vs the latest check-in** and states the real number of days between them. Any
+  check-in can be deleted, the dossier can be resolved/reopened or deleted.
+- **Vet & costs** — visits with date, reason, treatment, cost and an optional invoice photo; each
+  visit can be edited or deleted. The pig page totals the costs and exports a **PDF history**
+  (profile, weights, care log, symptom dossiers, visits, total).
+- **Backup** — one JSON file with photos inside, v2 (and v1 backups are migrated on import). The
+  import is **all-or-nothing** and validated before anything is written.
 
 ## Architecture
 
 ```
 app/
-├── index.html            single document, hash router, bottom tab bar
+├── index.html            single document, hash router, bottom tab bar, CSP in a meta tag
 ├── app.css               all styles, mobile-first, palette shared with the landing page
-├── app.js                router + views + IndexedDB + charts + PDF (vanilla, ~1.4k lines)
-├── sw.js                 service worker: precache app shell, runtime cache for the CDN
+├── sw.js                 service worker: precaches every module + the local jsPDF
 ├── manifest.webmanifest  installable PWA manifest
-├── fonts/nunito-latin.woff2   self-hosted Nunito (latin subset), so typography works offline
+├── vendor/
+│   └── jspdf.umd.min.js  jsPDF 2.5.1, bundled locally (no CDN at runtime)
+├── js/
+│   ├── model.js          pure functions: dates, due dates, labels, migration, validation, alerts
+│   ├── db.js             IndexedDB schema (v2), transactions, derived reads
+│   ├── backup.js         export / atomic validated import
+│   ├── pdf.js            per-pig PDF (local jsPDF) + printable fallback
+│   ├── ui.js             DOM helpers, icons, sheets, toast, image compression, error reporting
+│   ├── forms.js          bottom-sheet markup (pig, task, symptom, check-in, weight, visit)
+│   ├── actions.js        every write; views stay read-only
+│   ├── main.js           boot, router, delegated events
+│   └── views/            home, pigs, pig, weigh, care, photos, settings
+├── tests/                node --test unit tests (model + backup validation)
+├── fonts/nunito-latin.woff2   self-hosted Nunito (latin subset)
 └── icons/                pig app icons (192 / 512 / maskable / apple-touch)
 ```
 
-- **Routing** is hash-based (`#/pig/:id`, `#/care`, …), so every route works from `index.html`
-  without server rewrites. GitHub Pages only has to serve static files.
-- **Storage** is IndexedDB (`wheekly`, version 1) with one object store per entity:
-  `pigs`, `weights`, `tasks`, `logs`, `symptoms`, `photos`, `visits`. Photos are real `Blob`s,
-  downscaled to ≤1200 px JPEG before saving. Nothing leaves the device.
-- **Backup** is a single JSON file: records are walked, blobs are base64-encoded, imported back into
-  the same stores after a confirmation. It is the only way data moves between devices today.
-- **Rendering** is plain template strings into `<main>`, with delegated click/submit handlers. No
-  virtual DOM, no dependency graph.
-- **Charts** are hand-written SVG: last 8 weigh-ins, smoothed path, area fill, first/last labels.
+- **No build step.** The files in `app/` are served as-is; ES modules load directly.
+- **Routing** is hash-based (`#/pig/:id`, `#/care`, `#/symptom/:id`, …), so GitHub Pages only has to
+  serve static files.
+- **`model.js` is pure** (no DOM, no IndexedDB) which is why due dates, migration, alerts and backup
+  validation are unit tested.
 
-### Data ownership & limits
+## Data model (IndexedDB `wheekly`, version 2)
 
-- Data is per-browser, per-device. Clearing site data deletes it; install the app and use
-  **More → Export backup** for anything you would miss.
-- Photos are compressed to keep IndexedDB small, not to be archival. There is no image editing.
-- The chart shows the last 8 weigh-ins (older ones remain in the history list and PDF).
-- The weight alert is deliberately conservative: it needs two weigh-ins at least 7 days apart and an
-  85 g drop. It is a nudge, not a screening tool.
-- **Google Drive sync is phase 2.** The MVP is deliberately local-only: no account, no server, no
-  telemetry.
+```
+pig      { id, name, photo: Blob|null, birthdate, notes, createdAt }
+weight   { id, pigId, grams, at, createdAt }
+task     { id, name, icon, every:{n, unit:'day'|'week'|'month'},
+           scope:'household'|'pigs', pigIds:[id…], startDate,
+           paused, archivedAt, isDefault, createdAt }
+log      { id, taskId, pigId|null, date, createdAt, skipped? }
+symptom  { id, pigId, title, status:'open'|'resolved', startDate, date,
+           resolvedAt, createdAt }          // a dossier
+photo    { id, symptomId, takenAt, note, blob, createdAt }   // a dated check-in
+visit    { id, pigId, date, reason, treatment, cost, invoice: Blob|null, createdAt }
+```
+
+**Due date rule** (`computeCareRows` in `model.js`): the next due date is the last log for that
+(task, pig) plus the frequency; without a log it is the anchor — `max(task.startDate, pig
+createdAt)` — so a task created today, or a pig added today, never invents a pile of overdue
+reminders. Household tasks produce one row with `pigId = null`.
+
+**v1 → v2 migration** runs inside `onupgradeneeded` (`db.js`) on the same pure code as a v1 backup
+import: `everyDays` becomes `every {n,unit}` (28 → 4 weeks, 30 → 1 month), `scope:'pig'` becomes
+`scope:'pigs'` with an explicit `pigIds` list, `startDate` comes from the oldest log (else the task
+creation date), and a v1 symptom entry becomes a dossier with one check-in per photo dated
+`takenAt`. `onversionchange` and `onblocked` are handled.
+
+**Weight alert rule** (documented at the top of `weightDropAlert`): a drop is reported only when
+there are at least two weigh-ins, the reference is **7–14 days** older than the latest one, and the
+loss is **≥ 85 g or ≥ 7 %** of the reference weight. The percentage matters: 85 g is 19 % of a
+450 g pig and 7 % of a 1.2 kg pig. It is a nudge to check with a vet, never a diagnosis.
+
+## Backup and import
+
+`exportBackup` walks every store and base64-encodes blobs. `importBackup`:
+
+1. parses the JSON and checks it is a Wheekly backup;
+2. decodes **every** record in memory (blobs, nested arrays);
+3. migrates a v1 backup to v2;
+4. validates ids (`/^[\w-]{8,64}$/`), dates, numbers, frequencies and image types
+   (`image/jpeg|png|webp` only) — a hostile or damaged file is refused with a clear message and
+   **nothing is written**;
+5. writes all stores in **one** readwrite transaction: any failure aborts it, so the previous log
+   stays intact.
+
+## Security / privacy
+
+- Everything is local: IndexedDB plus a service worker cache. No account, no server, no telemetry.
+- A `Content-Security-Policy` meta tag restricts the app to `'self'` for scripts, images to
+  `'self' blob: data:`, and allows inline styles (the templates use `style` attributes).
+- jsPDF is bundled in `app/vendor/` and precached: no third-party script is ever fetched, and PDF
+  export works offline.
+- Imported ids are validated and every id is HTML-escaped before it reaches an attribute.
 
 ## Offline / PWA
 
-`sw.js` precaches the shell (`index.html`, CSS, JS, manifest, font, icons) on install and serves
-same-origin assets cache-first with a quiet background refresh. Navigations fall back to the cached
-shell, so reloading with no connection still opens the app with all your data.
+`sw.js` precaches the shell (HTML, CSS, every module, jsPDF, manifest, font, icons) on install and
+serves same-origin assets cache-first with a quiet background refresh. Navigations fall back to the
+cached shell, so reloading with no connection opens the app with all your data, including PDF
+export. Bump `CACHE_VERSION` in `sw.js` whenever a cached file changes.
 
-The app was tested by stopping the local server and reloading a controlled page: the Today screen,
-pig pages and charts all render offline, and `document.fonts.check('16px Nunito')` stays true.
+## Tests
 
-## PDF export: the choice
+```bash
+cd app
+node --test          # or: npm test
+```
 
-The spec allowed either a CDN copy of jsPDF cached by the service worker, or a printable fallback.
-This implementation does **both**, in this order:
-
-1. Load `jspdf.umd.min.js` from cdnjs (`2.5.1`) on first use. The service worker stores the request
-   in `wheekly-runtime-v1`, so later exports — including fully offline ones — reuse the cached copy.
-2. If the script cannot be fetched (first run while offline, CDN blocked), the app opens a
-   print-formatted history page in a hidden iframe and calls `print()`. The PDF button never dead-ends.
-
-This was verified end to end: a PDF was generated online, then the server was stopped and the export
-was repeated from the service-worker cache.
-
-## Browser support
-
-Chromium, Firefox and Safari (iOS 16+) current versions. Requires IndexedDB, service workers and
-`createImageBitmap` (with a canvas fallback). Add to Home Screen gives a standalone window.
+Covers due dates (day / week / month, month ends, pause, startDate, no log), DST-safe day
+differences, v1 → v2 migration, the weight alert (single reading, same-day pair, > 14 day window,
+% vs grams), the 10 % weigh-in guard, id validation and the shape of an imported snapshot
+(including that `pigIds` is a real array). The browser flows (edit/delete, dossiers, backup
+round-trip, offline) are checked manually in Chromium at 390 px.
 
 ## Local development
 
@@ -100,11 +151,10 @@ python3 -m http.server 8099
 # http://127.0.0.1:8099/app/
 ```
 
-Service workers need `localhost` or HTTPS. When changing `app.css` / `app.js` / `index.html`, bump
-`CACHE_VERSION` in `sw.js` so installed clients pick up the new shell.
+Service workers need `localhost` or HTTPS.
 
 ## Scope guardrails
 
 Wheekly records; it does not triage. There is no medical decision tree, no food table, no dosage
-calculator and no diagnosis. The only health prompt is the gentle weight heads-up, worded to send the
-owner to a vet rather than to a conclusion.
+calculator and no diagnosis. The only health prompt is the gentle weight heads-up, worded to send
+the owner to a vet rather than to a conclusion.
