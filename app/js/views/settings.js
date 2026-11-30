@@ -5,7 +5,7 @@ import { icon } from '../ui.js';
 import { CURRENCIES } from '../model.js';
 import { getCurrency } from '../prefs.js';
 import { t, num, getLangPref, localeTag } from '../i18n/index.js';
-import { getTheme, paletteOf, resolveMode } from '../theme.js';
+import { getTheme, resolveMode } from '../theme.js';
 import { APP_VERSION } from '../version.js';
 
 const PALETTE_KEYS = {
@@ -19,7 +19,6 @@ const PALETTE_KEYS = {
 function appearanceCard() {
   const theme = getTheme();
   const mode = resolveMode(theme.mode);
-  const active = paletteOf(theme, mode);
   const pv = (id) => `<button class="palette-card pv-${id}" type="button" data-action="set-palette" data-palette="${id}"
       aria-pressed="${theme.palette === id}" aria-label="${esc(t(PALETTE_KEYS[id]) + (id === 'dusk' ? t('settings.palette.dark_warm') : ''))}">
       <span class="palette-check" aria-hidden="true">${icon('check')}</span>
@@ -28,7 +27,7 @@ function appearanceCard() {
       <span>${esc(t(id === 'dusk' ? 'settings.dark_warm' : 'settings.light'))}</span>
     </button>`;
   return `<div class="card">
-    <div class="section-head"><h2>${esc(t('settings.appearance'))}</h2><span class="pill">${esc(PALETTE_KEYS[theme.palette] ? t(PALETTE_KEYS[theme.palette]) : active.name)}</span></div>
+    <div class="section-head"><h2>${esc(t('settings.appearance'))}</h2><span class="pill">${esc(PALETTE_KEYS[theme.palette] ? t(PALETTE_KEYS[theme.palette]) : t('settings.palette.custom'))}</span></div>
     <p class="tiny muted">${esc(t('settings.appearance_body'))}</p>
     <div class="palette-grid" role="group" aria-label="${esc(t('settings.palette_group'))}">
       ${Object.keys(PALETTE_KEYS).map(pv).join('')}

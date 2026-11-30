@@ -232,7 +232,7 @@ export function alertBlock(alert, pigName, opts = {}) {
       ${opts.pigId ? `<a class="alert-link" href="#/pig/${esc(opts.pigId)}?tab=weight">${esc(t('alert.details'))}</a>` : ''}</div></div>`;
   }
   return `<div class="alert">${icon('alert')}<div><b>${esc(t('alert.title'))}</b>
-    ${esc(t('alert.body', { name: pigName, grams: fmtGrams(alert.delta), date: fmtDate(alert.from.at), days: t('care.days_late', { n: alert.days }) }))}</div></div>`;
+    ${esc(t('alert.body', { name: pigName, grams: fmtGrams(alert.delta), date: fmtDate(alert.from.at), days: t('alert.days_ago', { n: alert.days }) }))}</div></div>`;
 }
 
 /* ------------------------------------------------------------------ */

@@ -41,7 +41,7 @@ export async function exportBackup() {
   const blob = new Blob([JSON.stringify(payload)], { type: 'application/json' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
-  a.download = `wheekly-backup-${todayISO()}.json`;
+  a.download = `wheekly-sauvegarde-${todayISO()}.json`;
   document.body.appendChild(a);
   a.click();
   a.remove();
@@ -119,7 +119,7 @@ export async function prepareImport(parsed) {
   for (const name of Object.keys(STORES)) {
     const rows = parsed.data[name];
     if (rows == null) { decoded[name] = []; continue; }
-    if (!Array.isArray(rows)) throw new Error(t('backup.damaged_section', { name }));
+    if (!Array.isArray(rows)) throw new Error(t('backup.damaged_section', { name: t('backup.section.' + name) }));
     decoded[name] = await Promise.all(rows.map((row) => decodeRecord(row)));
   }
   const isV1 = !parsed.version || Number(parsed.version) < 2;
@@ -130,7 +130,7 @@ export async function prepareImport(parsed) {
   const errors = validateSnapshot(snapshot);
   if (errors.length) {
     throw new Error(t('backup.damaged', {
-      errors: `${errors.slice(0, 3).join('; ')}${errors.length > 3 ? `; +${errors.length - 3}` : ''}`,
+      errors: [errors.slice(0, 3).join('; '), errors.length > 3 ? t('backup.more_errors', { n: errors.length - 3 }) : ''].filter(Boolean).join('; '),
     }));
   }
   const settings = parsed.settings && typeof parsed.settings === 'object' ? parsed.settings : null;
@@ -157,8 +157,11 @@ export async function importBackup(file) {
   }
   const { snapshot, version, settings } = prepared;
   const counts = Object.entries(snapshot)
-    .map(([k, v]) => `${(v || []).length} ${t('backup.store.' + k)}`)
-    .filter((s) => !s.startsWith('0 '))
+    .filter(([, v]) => (v || []).length > 0)
+    .map(([k, v]) => {
+      const n = (v || []).length;
+      return t('backup.count', { n, store: t(`backup.${n === 1 ? 'one' : 'store'}.${k}`) });
+    })
     .join(', ') || t('backup.nothing');
   const ok = await confirmSheet({
     title: t('backup.restore_title', { version }),

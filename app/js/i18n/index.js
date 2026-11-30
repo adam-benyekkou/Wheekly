@@ -83,6 +83,8 @@ function rulesFor(lang) {
 }
 
 function pickPlural(entry, n, lang) {
+  /* French reads "aucun" for zero, not the singular the CLDR rule would pick. */
+  if (Number(n) === 0 && entry.zero != null) return entry.zero;
   const rules = rulesFor(lang);
   let category = 'other';
   if (rules) {
