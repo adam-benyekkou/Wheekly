@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Wheekly — the gentle weekly weigh-in for happy guinea pigs</title>
-<meta name="description" content="Wheekly is a weight and health log for guinea pigs. Log the weekly weigh-in, watch the trend, share the log with your family or pet-sitter, and export a tidy one-page PDF for your vet. Free during beta.">
+<meta name="description" content="Wheekly is a gentle health log for guinea pigs: a weekly weigh-in with each pig's own trend, care reminders, a symptom photo timeline, and vet visits with costs — export one tidy PDF. Your data stays on your phone. Free during beta.">
 <meta name="theme-color" content="#FDF7F0">
 <meta property="og:title" content="Wheekly — the gentle weekly weigh-in for happy guinea pigs">
 <meta property="og:description" content="A ten-second weigh-in, a chart that remembers, and a calm little log that keeps your pig in good shape for years. Wheekly — made with guinea pig people.">
@@ -178,6 +178,17 @@
   .card .ico svg{width:23px;height:23px;display:block}
   .card h3{margin-bottom:6px}
   .card p{margin:0;font-size:.94rem;color:var(--brown-soft)}
+  .card p.extra{
+    margin-top:10px;padding-top:10px;border-top:1px dashed var(--line);
+    font-size:.87rem;
+  }
+  .trust{
+    display:flex;align-items:center;gap:10px;
+    margin-top:20px;padding:13px 18px;
+    background:var(--white);border:1px dashed var(--line);border-radius:18px;
+    font-size:.88rem;font-weight:700;line-height:1.45;color:var(--brown-soft);
+  }
+  .trust svg{width:19px;height:19px;flex:0 0 auto;color:var(--ok)}
 
   /* ---------- pricing line ---------- */
   .price{padding:34px 0;text-align:center}
@@ -227,12 +238,12 @@
       <div>
         <span class="eyebrow">For guinea pig people</span>
         <h1>The little weekly weigh-in that keeps your pig thriving.</h1>
-        <p class="lede">Weigh your guinea pig in ten seconds. Wheekly remembers the numbers, draws the trend, and keeps the whole family in the loop — with a tidy one-page history whenever your vet would like one.</p>
+        <p class="lede">Weigh your guinea pig in ten seconds. Wheekly remembers the numbers and tells you what they mean for your pig — plus care reminders, photo timelines and a tidy record for the vet.</p>
         <div class="cta-row">
           <a class="btn" href="#join">Get early access</a>
           <a class="btn btn-ghost" href="#how">See how it works</a>
         </div>
-        <p class="micro">Android-first PWA · no install from the Play Store · works offline</p>
+        <p class="micro">Android-first PWA · no install from the Play Store · no account needed · works offline</p>
       </div>
 
       <div class="phone-stage">
@@ -250,7 +261,7 @@
             <div class="card-weight">
               <div class="w-label">Weight today</div>
               <div class="w-value">892<small>g</small></div>
-              <span class="trend">▲ Steady · within range</span>
+              <span class="trend">▲ Steady · her own trend</span>
 
               <div class="chart" aria-hidden="true">
                 <div class="bar" style="height:56%"><span>W8</span></div>
@@ -264,7 +275,7 @@
 
             <div class="s-row"><span class="dot"></span>Morning weigh-in<time>7:40</time></div>
             <div class="s-row"><span class="dot"></span>Hay refilled · 2 bowls<time>9:10</time></div>
-            <div class="s-row"><span class="dot"></span>Vet visit logged · nails<time>Mon</time></div>
+            <div class="s-row"><span class="dot"></span>Nail trim logged<time>Mon</time></div>
 
             <div class="s-foot">Share log with family →</div>
           </div>
@@ -276,7 +287,7 @@
   <!-- ENCOURAGEMENT -->
   <section class="prob band">
     <div class="wrap">
-      <p><strong>Guinea pigs tell you how they're doing through their health.</strong> And a weekly weigh-in is the kindest habit you can build together.</p>
+      <p><strong>Guinea pigs tell you how they're doing through their health.</strong> And a weekly weigh-in is the kindest habit you can build together — not to hit a target, just to know what the number means for your pig.</p>
       <div class="facts">
         <div class="fact"><b>·</b><span>Piggies are experts at looking perfectly fine — they put on a brave face for us. The scale is simply the first sign you can actually see, week after week.</span></div>
         <div class="fact"><b>·</b><span>One number a week keeps you close to your pig's rhythm, so little changes get noticed early, while they're still easy to handle.</span></div>
@@ -293,28 +304,34 @@
 
         <div class="card">
           <div class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 17 9 11 13 15 21 7"/><polyline points="15 7 21 7 21 13"/></svg></div>
-          <h3>Weight tracking with gentle trend alerts</h3>
-          <p>Log a weight in two taps. Wheekly draws the curve and gives you a friendly heads-up when the trend moves more than 5% — the perfect moment to check in with your vet.</p>
-        </div>
-
-        <div class="card">
-          <div class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.2"/><path d="M2.8 20a6.2 6.2 0 0 1 12.4 0"/><path d="M16.2 6.4a3.2 3.2 0 0 1 0 6.1"/><path d="M17.6 14.4a5.6 5.6 0 0 1 3.6 5.6"/></svg></div>
-          <h3>Multi-pig, shared family log</h3>
-          <p>Every pig gets its own page. Invite your partner, your kids, or the pet-sitter — everyone logs to the same history, so nobody double-feeds or misses a weigh-in.</p>
-        </div>
-
-        <div class="card">
-          <div class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><polyline points="14 3 14 8 19 8"/><line x1="9" y1="13" x2="15" y2="13"/><line x1="9" y1="17" x2="13" y2="17"/></svg></div>
-          <h3>Vet visits + one-tap PDF</h3>
-          <p>Keep a record of visits, medications and little notes. Export the whole history as a single tidy PDF your vet can read in thirty seconds — no scrolling through camera roll.</p>
+          <h3>Weekly weigh-in with individual trend</h3>
+          <p>Log a weight in seconds and the app draws each pig's own trend — no standard target weight, because what matters is what the number means for <em>your</em> pig. If a pig loses more than about 3&nbsp;oz (85&nbsp;g) in a week, you get a gentle heads-up.</p>
+          <p class="extra">Stress-free weighing: the bowl sits on the floor, so your pig hops in on its own — no lifting, no wrestling.</p>
         </div>
 
         <div class="card">
           <div class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg></div>
-          <h3>Feeding &amp; reminders</h3>
-          <p>Hay, veg, vitamin C, cage clean. Set the rhythm once per pig and get a quiet reminder — not a guilt-trip notification storm.</p>
+          <h3>Care reminders that come with defaults</h3>
+          <p>Nail trims, vitamin C, cage cleans — already set up for you, so the routine runs itself. If your pig needs something different, add your own care in a tap.</p>
         </div>
 
+        <div class="card">
+          <div class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5A2.5 2.5 0 0 1 5.5 6h1.2l1.1-1.7A1.5 1.5 0 0 1 9.1 3.6h5.8a1.5 1.5 0 0 1 1.3.7L17.3 6h1.2A2.5 2.5 0 0 1 21 8.5v9A2.5 2.5 0 0 1 18.5 20h-13A2.5 2.5 0 0 1 3 17.5z"/><circle cx="12" cy="13" r="3.6"/></svg></div>
+          <h3>Symptom photo timeline</h3>
+          <p>Photograph a lump, a spot or a scratch. Wheekly lays the photos out side by side, so you can compare over days and weeks and see whether it's actually changing.</p>
+        </div>
+
+        <div class="card">
+          <div class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><polyline points="14 3 14 8 19 8"/><line x1="9" y1="13" x2="15" y2="13"/><line x1="9" y1="17" x2="13" y2="17"/></svg></div>
+          <h3>Vet visits &amp; costs</h3>
+          <p>Log visits, treatments and bills per pig. When you need the whole picture, export one tidy PDF — everything in one place, easy to read in thirty seconds.</p>
+        </div>
+
+      </div>
+
+      <div class="trust">
+        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10.5" width="16" height="10" rx="2.4"/><path d="M8 10.5V7.8a4 4 0 0 1 8 0v2.7"/></svg>
+        <span>Your data stays on your phone — optional Google Drive backup. No account needed.</span>
       </div>
     </div>
   </section>
