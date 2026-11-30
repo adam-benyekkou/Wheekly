@@ -37,6 +37,18 @@
     return { theme: theme, mode: mode, dark: !!palette.dark, palette: palette };
   }
 
+  /* Density is applied with the palette, before the first paint, so a compact
+     screen never flashes its comfortable layout. */
+  function applyDensity() {
+    var value = 'comfortable';
+    try {
+      var saved = localStorage.getItem('wheekly.density');
+      if (saved === 'compact' || saved === 'comfortable') value = saved;
+    } catch (e) { /* storage blocked: comfortable */ }
+    root.setAttribute('data-density', value);
+  }
+
+  applyDensity();
   var applied = apply(read());
   globalThis.__WHEEKLY_THEME = applied;
 

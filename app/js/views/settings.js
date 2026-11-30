@@ -3,7 +3,7 @@ import { db } from '../db.js';
 import { esc } from '../text.js';
 import { icon } from '../ui.js';
 import { CURRENCIES } from '../model.js';
-import { getCurrency } from '../prefs.js';
+import { getCurrency, getDensity } from '../prefs.js';
 import { t, num, getLangPref, localeTag } from '../i18n/index.js';
 import { getTheme, resolveMode } from '../theme.js';
 import { APP_VERSION } from '../version.js';
@@ -61,6 +61,25 @@ function appearanceCard() {
   </div>`;
 }
 
+/** Comfortable / Compact — rhythm only, persisted before paint. */
+function densityCard() {
+  const density = getDensity();
+  const option = (value, label, sub, lines) => `<button class="density-card ${value}" type="button"
+      data-action="set-density" data-density="${value}" aria-pressed="${density === value}">
+      <span class="preview" aria-hidden="true">${'<i></i>'.repeat(lines)}</span>
+      <b>${esc(label)}</b>
+      <span>${esc(sub)}</span>
+    </button>`;
+  return `<div class="card">
+    <h2 class="h-card">${esc(t('settings.density'))}</h2>
+    <p class="tiny muted mb-8">${esc(t('settings.density_body'))}</p>
+    <div class="density-grid" role="group" aria-label="${esc(t('settings.density'))}">
+      ${option('comfortable', t('settings.density.comfortable'), t('settings.density.comfortable_sub'), 3)}
+      ${option('compact', t('settings.density.compact'), t('settings.density.compact_sub'), 4)}
+    </div>
+  </div>`;
+}
+
 /** French / English / follow the system — changes without a reload. */
 function languageCard() {
   const pref = getLangPref();
@@ -98,6 +117,8 @@ export async function viewSettings() {
   return `<div class="page-head"><div><h1>${esc(t('settings.title'))}</h1><p>${esc(t('settings.sub'))}</p></div></div>
 
   ${appearanceCard()}
+
+  ${densityCard()}
 
   ${languageCard()}
 

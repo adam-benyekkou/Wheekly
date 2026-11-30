@@ -15,7 +15,7 @@ import { exportBackup, importBackup } from './backup.js';
 import { exportPigPdf } from './pdf.js';
 import { reportError } from './ui.js';
 import { setTheme } from './theme.js';
-import { setCurrency } from './prefs.js';
+import { setCurrency, setDensity } from './prefs.js';
 import { t, setLang, applyLang, getLocale, localeTag } from './i18n/index.js';
 
 const viewEl = () => $('#view');
@@ -187,6 +187,7 @@ document.addEventListener('click', async (e) => {
       case 'reset-data': await actions.resetAll(); return;
       case 'set-palette': setTheme({ palette: id.palette }); await route(); return;
       case 'set-mode': setTheme({ mode: id.mode }); await route(); return;
+      case 'set-density': setDensity(id.density); await route(); return;
       case 'set-lang': {
         const lang = setLang(id.lang);
         applyStaticI18n();

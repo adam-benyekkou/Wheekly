@@ -14,6 +14,7 @@ import { todayISO, migrateV1Snapshot, validateSnapshot, migrateTaskNames } from 
 import { toast, confirmSheet, guarded } from './ui.js';
 import { esc } from './text.js';
 import { getTheme, setTheme } from './theme.js';
+import { getDensity, setDensity } from './prefs.js';
 import { t, setLang, getLangPref } from './i18n/index.js';
 
 const MAX_FILE_BYTES = 200 * 1024 * 1024;
@@ -21,7 +22,7 @@ const ALLOWED_IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 
 /** Local-only preferences that belong with the log. */
 export function readSettings() {
-  const out = { theme: getTheme(), lang: getLangPref() };
+  const out = { theme: getTheme(), lang: getLangPref(), density: getDensity() };
   try {
     out.currency = localStorage.getItem('wheekly.currency') || '';
     out.lastExport = localStorage.getItem('wheekly.lastExport') || '';
@@ -184,6 +185,7 @@ export async function importBackup(file) {
       try { setTheme(settings.theme); } catch { /* a damaged theme block never blocks the restore */ }
       try {
         if (typeof settings.currency === 'string' && settings.currency) localStorage.setItem('wheekly.currency', settings.currency);
+        if (typeof settings.density === 'string') setDensity(settings.density);
         if (typeof settings.lastExport === 'string') localStorage.setItem('wheekly.lastExport', settings.lastExport);
       } catch { /* storage blocked */ }
     }
