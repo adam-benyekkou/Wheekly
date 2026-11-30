@@ -45,7 +45,6 @@ export function careRowHTML(row, opts = {}) {
         <span class="meta">${esc(meta)}</span>
         ${statusHTML(row)}${showLast && row.last ? `<span class="tiny muted">${esc(t('care.last_done_short', { date: fmtShort(row.last.date) }))}</span>` : ''}
       </span>
-      <span class="care-chevron" aria-hidden="true">${icon('chevron')}</span>
     </button>
     <button class="check-btn" type="button" data-action="complete-care" data-task="${esc(row.task.id)}" data-pig="${esc(row.pigId || '')}" aria-label="${esc(t('care.mark_done_aria', { name: title }))}" title="${esc(t('care.mark_done_title'))}">${icon('check')}</button>
     ${compact ? '' : `<button class="more-btn" type="button" aria-haspopup="dialog" data-action="care-menu" data-task="${esc(row.task.id)}" data-pig="${esc(row.pigId || '')}" aria-label="${esc(t('care.more_aria', { name: title }))}">${icon('more')}</button>`}
@@ -67,16 +66,19 @@ export function careGroupHTML(group, opts = {}) {
   const id = `care-kids-${esc(task.id)}`;
   return `<div class="care-block" data-group-block="${esc(task.id)}">
     <div class="care-row care-group-row ${group.state === 'overdue' ? 'overdue' : ''}">
-      <button type="button" class="care-main" data-action="toggle-care-group" data-task="${esc(task.id)}"
-        aria-expanded="false" aria-controls="${id}" aria-label="${esc(t('care.show_pigs_aria', { name: title }))}">
-        <span class="grow">
-          <b>${esc(title)}</b>
-          <span class="meta care-names">${esc(`${names} · ${everyText(task)}`)}</span>
-          <span class="due-line ${group.state}">${esc(label)}</span>
-        </span>
-        <span class="care-chevron group-chevron" aria-hidden="true">${icon('chevron')}</span>
-      </button>
-      ${due.length ? `<button class="btn sm soft group-done" type="button" data-action="complete-care-group" data-task="${esc(task.id)}" aria-label="${esc(t('care.done_for_all_aria', { name: title, names }))}">${esc(t('care.done_for_all'))}</button>` : ''}
+      <span class="care-icon" aria-hidden="true">${icon(task.icon || 'heart')}</span>
+      <div class="care-body">
+        <button type="button" class="care-main" data-action="toggle-care-group" data-task="${esc(task.id)}"
+          aria-expanded="false" aria-controls="${id}" aria-label="${esc(t('care.show_pigs_aria', { name: title }))}">
+          <span class="grow">
+            <b>${esc(title)}</b>
+            <span class="meta care-names">${esc(`${names} · ${everyText(task)}`)}</span>
+            <span class="due-line ${group.state}">${esc(label)}</span>
+          </span>
+          <span class="care-chevron group-chevron" aria-hidden="true">${icon('chevron')}</span>
+        </button>
+        ${due.length ? `<button class="btn soft sm group-done" type="button" data-action="complete-care-group" data-task="${esc(task.id)}" aria-label="${esc(t('care.done_for_all_aria', { name: title, names }))}">${esc(t('care.done_for_all'))}</button>` : ''}
+      </div>
     </div>
     <div class="care-children" id="${id}" hidden>
       ${group.rows.map((row) => careRowHTML(row, opts)).join('')}
