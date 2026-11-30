@@ -293,6 +293,19 @@ main{padding:6px 20px 24px;outline:none}
 .care-row .grow .tiny{font-weight:700}
 .care-row .grow .tiny.muted{white-space:nowrap}
 
+/* A per-pig task shared by several pigs: one line, fold-out children. */
+.care-block{margin-bottom:9px}
+.care-block > .care-row{margin-bottom:0}
+.care-group-row{padding:10px 10px 10px 14px}
+.care-group-row .care-main{gap:10px;align-items:center;padding-left:2px}
+.care-names{white-space:normal;font-weight:800}
+.group-done{flex:0 0 auto;padding:8px 11px;font-size:.82rem;min-height:48px}
+.care-children{margin:6px 0 0 14px;padding-left:10px;border-left:2px solid var(--border);display:flex;flex-direction:column;gap:6px}
+.care-children[hidden]{display:none}
+.care-children .care-row{margin-bottom:0;background:var(--surface-alt)}
+.care-chevron.group-chevron{transition:transform .16s var(--ease)}
+.care-block.open .group-chevron{transform:rotate(90deg)}
+
 .pill{display:inline-block;font-size:.78rem;font-weight:900;letter-spacing:.04em;text-transform:uppercase;padding:3px 9px;border-radius:100px;background:var(--bg-alt);color:var(--text-soft);white-space:nowrap}
 .pill.due{background:var(--accent-soft);color:var(--accent-soft-ink)}
 .pill.over{background:var(--warn-soft);color:var(--warn-ink)}

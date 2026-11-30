@@ -3,13 +3,13 @@
    Each public action is wrapped by `guarded`, so a failed IndexedDB write
    (quota, blocked transaction) always ends in one clear toast instead of a
    silent no-op. */
-import { db, getPigs, seedDefaults, STORES, careRowFor } from './db.js';
+import { db, getPigs, seedDefaults, STORES, careRowFor, careRows } from './db.js';
 import { esc } from './text.js';
 import { toast, openSheet, closeSheet, compressImage, emit, uid, confirmSheet, guarded } from './ui.js';
 import { pigFormHTML, taskFormHTML, symptomFormHTML, checkinFormHTML, visitFormHTML, weightFormHTML } from './forms.js';
-import { todayISO, normalizeEvery, isValidISODate, isValidId, everyLabel, fmtDate, weightGuard } from './model.js';
+import { todayISO, normalizeEvery, isValidISODate, isValidId, everyLabel, fmtDate, weightGuard, plural } from './model.js';
 import { renderWeighFeedback, renderWeighToday, refreshWeigh } from './views/weigh.js';
-import { updateCareRowEl } from './views/care.js';
+import { updateCareRowEl, refreshCare } from './views/care.js';
 
 export const refresh = () => emit('wheekly:refresh');
 const badge = () => emit('wheekly:badge');
@@ -161,6 +161,7 @@ async function logCare(taskId, pigId, date, skipped = false) {
     });
     const row = await careRowFor(taskId, pigId || null);
     if (row) updateCareRowEl(row);
+    await refreshCare(taskId);
     badge();
     return { task, row, date: when };
   }, 'Could not save that check-in');
@@ -175,6 +176,36 @@ export async function completeCare(taskId, pigId, date = todayISO()) {
     timeout: 5000,
     onAction: () => undoLast(taskId, pigId),
   });
+}
+
+export async function completeCareGroup(taskId) {
+  await guarded(async () => {
+    const task = await db.get('tasks', taskId);
+    if (!task) return;
+    const rows = (await careRows(true)).filter((r) => r.task.id === taskId
+      && (r.state === 'overdue' || r.state === 'today'));
+    if (!rows.length) { toast('Nothing is due for this task'); return; }
+    const created = [];
+    for (const row of rows) {
+      const log = { id: uid(), taskId, pigId: row.pigId || null, date: todayISO(), createdAt: new Date().toISOString() };
+      await db.put('logs', log);
+      created.push(log.id);
+    }
+    await refreshCare(taskId);
+    badge();
+    toast(`${task.name} — done for ${plural(rows.length, 'pig', 'pigs')}`, {
+      action: 'Undo',
+      timeout: 5000,
+      onAction: async () => {
+        await guarded(async () => {
+          for (const id of created) await db.del('logs', id);
+          await refreshCare(taskId);
+          badge();
+          toast('Check-ins undone');
+        }, 'Could not undo those check-ins');
+      },
+    });
+  }, 'Could not save those check-ins');
 }
 
 export async function skipCare(taskId, pigId) {

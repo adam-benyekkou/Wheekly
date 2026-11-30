@@ -108,6 +108,17 @@ document.addEventListener('click', async (e) => {
         await actions.completeCare(id.task, id.pig || null);
         return;
       }
+      case 'complete-care-group': await actions.completeCareGroup(id.task); return;
+      case 'toggle-care-group': {
+        const block = target.closest('[data-group-block]');
+        const kids = block && block.querySelector('.care-children');
+        if (!kids) return;
+        const open = kids.hidden;
+        kids.hidden = !open;
+        block.classList.toggle('open', open);
+        target.setAttribute('aria-expanded', String(open));
+        return;
+      }
       case 'open-symptom-form': await actions.openSymptomForm(id.pig || ''); return;
       case 'edit-symptom': await actions.editSymptom(id.symptom); return;
       case 'add-checkin': await actions.openCheckinForm(id.symptom); return;

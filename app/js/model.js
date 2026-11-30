@@ -208,7 +208,7 @@ export function careLabel(row) {
 }
 
 /**
- * The one definition of "to do now": care rows that are overdue or due today,
+ * One definition of "to do now": care rows that are overdue or due today,
  * on a live (not archived) and not paused task. Weigh-ins are deliberately
  * excluded — they have their own label on the home screen and never inflate
  * the Care badge. Shared by the tab badge, the home counter and the Care list.
@@ -216,6 +216,65 @@ export function careLabel(row) {
 export function todoCount(rows = []) {
   return (rows || []).filter((r) => r && r.task && !r.task.archivedAt
     && r.state !== 'paused' && (r.state === 'overdue' || r.state === 'today')).length;
+}
+
+/* ------------------------------------------------------------------ */
+/* care grouping (one line for a task shared by several pigs)          */
+/* ------------------------------------------------------------------ */
+
+const STATE_RANK = { overdue: 0, today: 1, upcoming: 2, paused: 3 };
+
+/** Most pressing state of a set of rows; `delta` is the most negative one. */
+export function aggregateCareState(rows = []) {
+  if (!rows.length) return { state: 'upcoming', delta: 0 };
+  const order = rows.slice().sort((a, b) => (STATE_RANK[a.state] - STATE_RANK[b.state]) || a.delta - b.delta);
+  const first = order[0];
+  return { state: first.state, delta: first.delta };
+}
+
+/**
+ * Fold the per-pig rows of one task into a single line when that task follows
+ * several pigs. Household tasks, single-pig tasks, paused tasks and archived
+ * tasks stay individual lines, so pausing one hidden pig never hides the rest.
+ *
+ * Each group keeps the row order of computeCareRows, the aggregate state of
+ * its most pressing pig, and the rows still due (used by "Done for all").
+ */
+export function groupCareRows(rows = []) {
+  const groups = [];
+  const byTask = new Map();
+  for (const row of rows || []) {
+    if (!row || !row.task) continue;
+    const groupable = row.task.scope === 'pigs' && row.pigId != null
+      && row.state !== 'paused' && !row.task.archivedAt;
+    if (!groupable) {
+      groups.push({ task: row.task, rows: [row], state: row.state, delta: row.delta, shared: false });
+      continue;
+    }
+    let group = byTask.get(row.task.id);
+    if (!group) {
+      group = { task: row.task, rows: [], shared: false };
+      byTask.set(row.task.id, group);
+      groups.push(group);
+    }
+    group.rows.push(row);
+  }
+  for (const group of groups) {
+    if (group.state) {
+      group.pigIds = group.rows.map((r) => r.pigId);
+      group.pigNames = group.rows.map((r) => r.pigName);
+      group.due = group.rows.filter((r) => r.state === 'overdue' || r.state === 'today');
+      continue;
+    }
+    group.shared = group.rows.length > 1;
+    const aggregate = aggregateCareState(group.rows);
+    group.state = aggregate.state;
+    group.delta = aggregate.delta;
+    group.pigIds = group.rows.map((r) => r.pigId);
+    group.pigNames = group.rows.map((r) => r.pigName).sort((a, b) => a.localeCompare(b));
+    group.due = group.rows.filter((r) => r.state === 'overdue' || r.state === 'today');
+  }
+  return groups;
 }
 
 /* ------------------------------------------------------------------ */

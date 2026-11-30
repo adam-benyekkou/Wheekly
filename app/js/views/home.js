@@ -4,8 +4,8 @@
 import { getPigs, careRows, weightsFor } from '../db.js';
 import { esc } from '../text.js';
 import { icon, pigAvatar, pageHead, alertBlock } from '../ui.js';
-import { weightSummary, weightDropAlert, fmtGrams, fmtShort, daysBetween, todayISO, plural, todoCount } from '../model.js';
-import { careRowHTML } from './care.js';
+import { weightSummary, weightDropAlert, fmtGrams, fmtShort, daysBetween, todayISO, plural, todoCount, groupCareRows } from '../model.js';
+import { careGroupHTML } from './care.js';
 
 const WEIGH_AFTER_DAYS = 7;
 const BACKUP_AFTER_DAYS = 14;
@@ -60,7 +60,8 @@ export async function viewHome() {
   }
 
   const rows = await careRows();
-  const attention = rows.filter((r) => r.state === 'overdue' || r.state === 'today');
+  const groups = groupCareRows(rows.filter((r) => !r.task.archivedAt));
+  const attention = groups.filter((g) => g.state === 'overdue' || g.state === 'today');
   const alerts = [];
   const weighDue = [];
 
@@ -82,7 +83,7 @@ export async function viewHome() {
   const shownWeigh = weighDue.slice(0, 3);
 
   const todo = [];
-  if (shownCare.length) todo.push(...shownCare.map((row) => careRowHTML(row, { compact: true, showLast: false })));
+  if (shownCare.length) todo.push(...shownCare.map((group) => careGroupHTML(group, { compact: true, showLast: false })));
   if (shownWeigh.length) todo.push(...shownWeigh.map(({ pig, days, never }) => weighRowHTML(pig, days, never)));
   const hidden = attention.length - shownCare.length;
 

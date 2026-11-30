@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import {
   addDays, addMonths, addFrequency, daysBetween, everyFromDays, taskV1ToV2, migrateV1Snapshot,
   computeCareRows, careLabel, weightDropAlert, weightGuard, weightSummary, everyLabel, todoCount,
+  groupCareRows, aggregateCareState,
 } from '../js/model.js';
 
 /* ------------------------------------------------------------------ */
@@ -325,4 +326,86 @@ test('todoCount ignores paused, archived and upcoming rows', () => {
 test('todoCount is empty for no pigs and never counts weigh-ins', () => {
   assert.equal(todoCount([]), 0);
   assert.equal(todoCount(computeCareRows({ tasks: [], pigs: [], logs: [], today: '2026-11-30' })), 0);
+});
+
+/* ------------------------------------------------------------------ */
+/* groupCareRows — one line per shared per-pig task                    */
+/* ------------------------------------------------------------------ */
+const PIGS3 = [
+  { id: 'p1', name: 'Choupi', createdAt: '2026-10-01' },
+  { id: 'p2', name: 'Pico', createdAt: '2026-10-01' },
+  { id: 'p3', name: 'Mochi', createdAt: '2026-10-01' },
+];
+const TODAY = '2026-11-30';
+
+test('one pig means no group: the line stays a plain row', () => {
+  const tasks = [{ id: 'solo', name: 'Ear check', scope: 'pigs', pigIds: ['p1'], every: { n: 7, unit: 'day' }, startDate: '2026-11-30', paused: false, archivedAt: null }];
+  const rows = computeCareRows({ tasks, pigs: PIGS3, logs: [], today: TODAY });
+  const groups = groupCareRows(rows);
+  assert.equal(groups.length, 1);
+  assert.equal(groups[0].shared, false);
+  assert.equal(groups[0].rows.length, 1);
+});
+
+test('several pigs on one task fold into one line with the worst state', () => {
+  const tasks = [{ id: 'vit', name: 'Vitamin C', scope: 'pigs', pigIds: ['p1', 'p2', 'p3'], every: { n: 1, unit: 'day' }, startDate: '2026-11-17', paused: false, archivedAt: null }];
+  const logs = [
+    { id: 'a', taskId: 'vit', pigId: 'p1', date: '2026-11-29' }, // due today
+    { id: 'b', taskId: 'vit', pigId: 'p3', date: '2026-11-30' }, // ahead: due tomorrow
+  ];
+  const groups = groupCareRows(computeCareRows({ tasks, pigs: PIGS3, logs, today: TODAY }));
+  assert.equal(groups.length, 1);
+  const [g] = groups;
+  assert.equal(g.shared, true);
+  assert.deepEqual(g.pigNames, ['Choupi', 'Mochi', 'Pico'], 'names read alphabetically');
+  assert.equal(g.state, 'overdue', 'the most late pig decides the line');
+  assert.equal(g.delta, -12);
+  assert.equal(careLabel(g), '12 days late');
+  assert.deepEqual(g.due.map((r) => r.pigName).sort(), ['Choupi', 'Pico'], 'only due pigs are ticked by Done for all');
+});
+
+test('some pigs up to date, some late: the group still reads late', () => {
+  const tasks = [{ id: 'nail', name: 'Nail trim', scope: 'pigs', pigIds: ['p1', 'p2'], every: { n: 1, unit: 'week' }, startDate: '2026-11-01', paused: false, archivedAt: null }];
+  const logs = [
+    { id: 'a', taskId: 'nail', pigId: 'p1', date: '2026-11-30' }, // due in 7 days
+  ];
+  const [g] = groupCareRows(computeCareRows({ tasks, pigs: PIGS3, logs, today: TODAY }));
+  assert.equal(g.shared, true);
+  assert.equal(g.state, 'overdue');
+  assert.equal(g.rows.length, 2);
+  assert.equal(g.due.length, 1);
+});
+
+test('paused and archived per-pig tasks are never folded together', () => {
+  const tasks = [
+    { id: 'pause', name: 'Paused task', scope: 'pigs', pigIds: ['p1', 'p2'], every: { n: 1, unit: 'day' }, startDate: '2026-11-20', paused: true, archivedAt: null },
+    { id: 'arch', name: 'Old task', scope: 'pigs', pigIds: ['p1', 'p2'], every: { n: 1, unit: 'day' }, startDate: '2026-11-20', paused: false, archivedAt: '2026-11-25T10:00:00.000Z' },
+  ];
+  const rows = computeCareRows({ tasks, pigs: PIGS3, logs: [], today: TODAY, includeArchived: true });
+  const groups = groupCareRows(rows);
+  assert.equal(groups.filter((g) => g.task.id === 'pause').length, 2);
+  assert.equal(groups.filter((g) => g.task.id === 'arch').length, 2);
+  assert.ok(groups.every((g) => g.shared === false));
+});
+
+test('a mixed scope keeps household lines plain and groups only per-pig tasks', () => {
+  const tasks = [
+    { id: 'house', name: 'Cage clean', scope: 'household', pigIds: [], every: { n: 1, unit: 'week' }, startDate: '2026-11-20', paused: false, archivedAt: null },
+    { id: 'pigs', name: 'Vitamin C', scope: 'pigs', pigIds: ['p1', 'p2'], every: { n: 1, unit: 'day' }, startDate: '2026-11-20', paused: false, archivedAt: null },
+  ];
+  const groups = groupCareRows(computeCareRows({ tasks, pigs: PIGS3, logs: [], today: TODAY }));
+  assert.equal(groups.length, 2);
+  const house = groups.find((g) => g.task.id === 'house');
+  const perPig = groups.find((g) => g.task.id === 'pigs');
+  assert.equal(house.shared, false);
+  assert.equal(house.rows.length, 1);
+  assert.equal(perPig.shared, true);
+  assert.equal(perPig.rows.length, 2);
+});
+
+test('aggregateCareState prefers overdue, then today, then the nearest upcoming', () => {
+  assert.equal(aggregateCareState([{ state: 'upcoming', delta: 4 }, { state: 'today', delta: 0 }]).state, 'today');
+  assert.equal(aggregateCareState([{ state: 'upcoming', delta: 4 }, { state: 'upcoming', delta: 2 }]).delta, 2);
+  assert.equal(aggregateCareState([{ state: 'overdue', delta: -2 }, { state: 'overdue', delta: -9 }]).delta, -9);
+  assert.equal(aggregateCareState([]).state, 'upcoming');
 });
