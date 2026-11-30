@@ -4,7 +4,7 @@
 import { getPigs, careRows, weightsFor } from '../db.js';
 import { esc } from '../text.js';
 import { icon, pigAvatar, pageHead, alertBlock } from '../ui.js';
-import { weightSummary, weightDropAlert, fmtGrams, fmtShort, daysBetween, todayISO, plural } from '../model.js';
+import { weightSummary, weightDropAlert, fmtGrams, fmtShort, daysBetween, todayISO, plural, todoCount } from '../model.js';
 import { careRowHTML } from './care.js';
 
 const WEIGH_AFTER_DAYS = 7;
@@ -77,14 +77,14 @@ export async function viewHome() {
   }
   weighDue.sort((a, b) => b.days - a.days);
 
-  const todoCount = attention.length + weighDue.length;
+  const careTodo = todoCount(rows);
   const shownCare = attention.slice(0, 4);
   const shownWeigh = weighDue.slice(0, 3);
 
   const todo = [];
   if (shownCare.length) todo.push(...shownCare.map((row) => careRowHTML(row, { compact: true, showLast: false })));
   if (shownWeigh.length) todo.push(...shownWeigh.map(({ pig, days, never }) => weighRowHTML(pig, days, never)));
-  const hidden = todoCount - todo.length;
+  const hidden = attention.length - shownCare.length;
 
   return `${pageHead(greet, 'Today', dateLine)}
 
@@ -92,7 +92,7 @@ export async function viewHome() {
 
   <div class="section mt-18">
     <div class="section-head">
-      <h2>To do now${todoCount ? ` <span class="count-dot">${todoCount}</span>` : ''}</h2>
+      <h2>To do now${careTodo ? ` <span class="count-dot">${careTodo}</span>` : ''}</h2>
       ${attention.length ? '<a href="#/care">All care</a>' : ''}
     </div>
     ${todo.length

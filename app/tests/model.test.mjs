@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   addDays, addMonths, addFrequency, daysBetween, everyFromDays, taskV1ToV2, migrateV1Snapshot,
-  computeCareRows, careLabel, weightDropAlert, weightGuard, weightSummary, everyLabel,
+  computeCareRows, careLabel, weightDropAlert, weightGuard, weightSummary, everyLabel, todoCount,
 } from '../js/model.js';
 
 /* ------------------------------------------------------------------ */
@@ -286,4 +286,43 @@ test('migrateV1Snapshot does not invent pigs or tasks', () => {
   assert.deepEqual(v2.pigs, []);
   assert.deepEqual(v2.tasks, []);
   assert.deepEqual(v2.photos, []);
+});
+
+/* ------------------------------------------------------------------ */
+/* todoCount — the single "to do now" definition                        */
+/* ------------------------------------------------------------------ */
+test('todoCount counts overdue and due-today rows only', () => {
+  const pigs = [
+    { id: 'p1', name: 'A', createdAt: '2026-11-01' },
+    { id: 'p2', name: 'B', createdAt: '2026-11-01' },
+  ];
+  const tasks = [
+    { id: 't1', name: 'Vitamin C', scope: 'pigs', pigIds: ['p1', 'p2'], every: { n: 1, unit: 'day' }, startDate: '2026-11-29', paused: false, archivedAt: null },
+  ];
+  const rows = computeCareRows({ tasks, pigs, logs: [], today: '2026-11-30' });
+  // Both pigs are due today (anchor = start date, due = start + 1 day).
+  assert.equal(todoCount(rows), 2);
+});
+
+test('todoCount ignores paused, archived and upcoming rows', () => {
+  const base = { scope: 'pigs', pigIds: ['p1'], every: { n: 1, unit: 'day' }, startDate: '2026-11-25' };
+  const pigs = [{ id: 'p1', name: 'A', createdAt: '2026-11-01' }];
+  const tasks = [
+    { ...base, id: 'due', name: 'Due today', paused: false, archivedAt: null },
+    { ...base, id: 'paused', name: 'Paused', paused: true, archivedAt: null },
+    { ...base, id: 'archived', name: 'Archived', paused: false, archivedAt: '2026-11-28T10:00:00.000Z' },
+    { ...base, id: 'upcoming', name: 'Upcoming', paused: false, archivedAt: null, startDate: '2026-11-30' },
+  ];
+  const logs = [
+    { id: 'l1', taskId: 'due', pigId: 'p1', date: '2026-11-29' },
+    { id: 'l2', taskId: 'paused', pigId: 'p1', date: '2026-11-29' },
+    { id: 'l3', taskId: 'archived', pigId: 'p1', date: '2026-11-29' },
+  ];
+  const rows = computeCareRows({ tasks, pigs, logs, today: '2026-11-30', includeArchived: true });
+  assert.equal(todoCount(rows), 1, 'only the live, unpaused, due row counts');
+});
+
+test('todoCount is empty for no pigs and never counts weigh-ins', () => {
+  assert.equal(todoCount([]), 0);
+  assert.equal(todoCount(computeCareRows({ tasks: [], pigs: [], logs: [], today: '2026-11-30' })), 0);
 });

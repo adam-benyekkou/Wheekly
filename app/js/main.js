@@ -1,6 +1,7 @@
 /* Wheekly — main.js
    Boot, router and event wiring. */
 import { dbOpen, seedDefaults, careRows, getPigs } from './db.js';
+import { todoCount } from './model.js';
 import { $, $$, icon, toast, closeSheet, trapSheetTab, revokeUrls, compressImage, blobURL, emit, on } from './ui.js';
 import { viewHome } from './views/home.js';
 import { viewPigs } from './views/pigs.js';
@@ -70,7 +71,7 @@ export async function refreshBadge() {
     const pigs = await getPigs();
     if (!pigs.length) { badge.hidden = true; return; }
     const rows = await careRows();
-    const n = rows.filter((r) => r.state === 'overdue' || r.state === 'today').length;
+    const n = todoCount(rows);
     badge.textContent = n > 9 ? '9+' : String(n);
     badge.hidden = n === 0;
   } catch { badge.hidden = true; }

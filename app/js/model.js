@@ -207,6 +207,17 @@ export function careLabel(row) {
   return `Due in ${n} days`;
 }
 
+/**
+ * The one definition of "to do now": care rows that are overdue or due today,
+ * on a live (not archived) and not paused task. Weigh-ins are deliberately
+ * excluded — they have their own label on the home screen and never inflate
+ * the Care badge. Shared by the tab badge, the home counter and the Care list.
+ */
+export function todoCount(rows = []) {
+  return (rows || []).filter((r) => r && r.task && !r.task.archivedAt
+    && r.state !== 'paused' && (r.state === 'overdue' || r.state === 'today')).length;
+}
+
 /* ------------------------------------------------------------------ */
 /* v1 → v2 data migration (pure, unit tested)                          */
 /* ------------------------------------------------------------------ */
