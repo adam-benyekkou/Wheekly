@@ -98,20 +98,20 @@ export async function viewPig(id) {
                <div class="weight-sub">${deltaChip(sum.delta)} <span class="tiny muted">${esc(fmtDate(latest.at))}</span></div>`
             : `<div class="big-value empty-value">No weigh-in yet</div><p class="tiny muted">The first number starts the line.</p>`}
         </div>
-        <a class="btn soft sm" href="#/weigh?pig=${esc(pig.id)}">${icon('scale')} Weigh</a>
       </div>
-      ${pts.length ? `<p class="tiny muted chart-hint">Tap a point to fix or delete that weigh-in.</p>${weightChart(pts, { interactive: true })}` : weightChart([])}
+      ${pts.length ? `<p class="tiny muted chart-hint">Tap a point to edit or delete that weigh-in.</p>${weightChart(pts, { interactive: true })}` : weightChart([])}
       ${alertBlock(alert, pig.name)}
     </div>
 
     <div class="section">
       <div class="section-head"><h2>History</h2><span class="tiny muted">${plural(pts.length, 'entry', 'entries')}</span></div>
       ${pts.length ? `<div class="card"><ul class="log-list">
-        ${[...pts].reverse().slice(0, 20).map((p) => `<li class="log-item">
-          <span class="when"><b>${esc(fmtDate(p.at))}</b><span>${p.at === todayISO() ? 'today' : 'weigh-in'}</span></span>
-          <span class="val">${fmtGrams(p.grams)} g</span>
-          <button class="icon-btn sm" type="button" data-action="edit-weight" data-weight="${esc(p.id)}" aria-label="Edit weigh-in of ${esc(fmtDate(p.at))}">${icon('edit')}</button>
-          <button class="icon-btn sm" type="button" data-action="delete-weight" data-weight="${esc(p.id)}" aria-label="Delete weigh-in of ${esc(fmtDate(p.at))}">${icon('trash')}</button>
+        ${[...pts].reverse().slice(0, 20).map((p) => `<li>
+          <button class="log-item log-item-btn" type="button" data-action="edit-weight" data-weight="${esc(p.id)}" aria-label="Edit weigh-in of ${esc(fmtDate(p.at))}">
+            <span class="when"><b>${esc(fmtDate(p.at))}</b><span>${p.at === todayISO() ? 'today' : 'weigh-in'}</span></span>
+            <span class="val">${fmtGrams(p.grams)} g</span>
+            <span class="care-chevron" aria-hidden="true">${icon('chevron')}</span>
+          </button>
         </li>`).join('')}
       </ul></div>` : ''}
     </div>`;
@@ -148,12 +148,13 @@ export async function viewPig(id) {
     body = `<div class="section mt-8">
       <div class="section-head"><h2>Vet &amp; costs</h2><button class="link" data-action="open-visit-form" data-pig="${esc(pig.id)}">Add visit</button></div>
       ${visits.length ? `<div class="card">
-        <ul class="log-list">${visits.map((v) => `<li class="log-item visit-item">
-          <span class="when"><b>${esc(v.reason || 'Visit')}</b><span>${esc(fmtDate(v.date))}${v.treatment ? ' · ' + esc(v.treatment) : ''}</span>
-          ${v.invoice ? `<a class="invoice-thumb" href="${blobURL(v.invoice)}" target="_blank" rel="noopener"><img src="${blobURL(v.invoice)}" alt="Invoice"><span>invoice</span></a>` : ''}</span>
-          <span class="val">${money(v.cost)}</span>
-          <button class="icon-btn sm" type="button" data-action="edit-visit" data-visit="${esc(v.id)}" aria-label="Edit visit">${icon('edit')}</button>
-          <button class="icon-btn sm" type="button" data-action="delete-visit" data-visit="${esc(v.id)}" aria-label="Delete visit">${icon('trash')}</button>
+        <ul class="log-list">${visits.map((v) => `<li class="visit-li">
+          <button class="log-item log-item-btn visit-item" type="button" data-action="edit-visit" data-visit="${esc(v.id)}" aria-label="Edit visit: ${esc(v.reason || 'Visit')}">
+            <span class="when"><b>${esc(v.reason || 'Visit')}</b><span>${esc(fmtDate(v.date))}${v.treatment ? ' · ' + esc(v.treatment) : ''}</span></span>
+            <span class="val">${money(v.cost)}</span>
+            <span class="care-chevron" aria-hidden="true">${icon('chevron')}</span>
+          </button>
+          ${v.invoice ? `<a class="invoice-thumb" href="${blobURL(v.invoice)}" target="_blank" rel="noopener"><img src="${blobURL(v.invoice)}" alt="Invoice"><span>invoice</span></a>` : ''}
         </li>`).join('')}</ul>
         <div class="total-box"><span>Total vet costs</span><b>${money(total)}</b></div>
       </div>` : `<div class="empty"><span class="empty-art">${icon('receipt')}</span>No visits logged. Hopefully it stays that way.</div>`}
