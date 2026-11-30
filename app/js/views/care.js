@@ -71,7 +71,7 @@ export function careGroupHTML(group, opts = {}) {
         aria-expanded="false" aria-controls="${id}" aria-label="${esc(t('care.show_pigs_aria', { name: title }))}">
         <span class="grow">
           <b>${esc(title)}</b>
-          <span class="meta care-names">${esc(names)}</span>
+          <span class="meta care-names">${esc(`${names} · ${everyText(task)}`)}</span>
           <span class="due-line ${group.state}">${esc(label)}</span>
         </span>
         <span class="care-chevron group-chevron" aria-hidden="true">${icon('chevron')}</span>

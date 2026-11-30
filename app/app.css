@@ -298,9 +298,9 @@ main{padding:6px 20px 24px;outline:none}
 .care-row .grow{flex:1;min-width:0}
 .care-row b{display:block;font-size:.96rem}
 .care-row .meta{display:block;font-size:.875rem;color:var(--text-soft);font-weight:700;overflow-wrap:anywhere}
-.due-line{display:block;font-size:.875rem;font-weight:900;color:var(--text-soft);margin-top:1px;white-space:nowrap}
+.due-line{display:block;font-size:.875rem;font-weight:900;color:var(--text-soft);margin-top:1px}
 /* "12 days late" — warm amber, never red. Red is kept for the weight alert. */
-.due-line.overdue{display:block;width:fit-content;margin-top:3px;padding:1px 9px;border-radius:100px;background:var(--warn-soft);color:var(--warn-ink);font-size:.82rem;font-weight:800}
+.due-line.overdue{display:block;width:fit-content;margin-top:3px;padding:1px 9px;border-radius:100px;background:var(--warn-soft);color:var(--warn-ink);font-size:.82rem;font-weight:800;white-space:nowrap}
 .due-line.today{color:var(--accent-soft-ink)}
 .due-line.upcoming{color:var(--ok-ink)}
 .care-row .grow .tiny{font-weight:700}
