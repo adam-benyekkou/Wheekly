@@ -183,7 +183,6 @@ export function weightChart(points, opts = {}) {
       line += ` C${mx.toFixed(1)},${y0.toFixed(1)} ${mx.toFixed(1)},${y1.toFixed(1)} ${x1.toFixed(1)},${y1.toFixed(1)}`;
     }
   }
-  const area = `${line} L${xy[xy.length - 1][0].toFixed(1)},${H - B} L${xy[0][0].toFixed(1)},${H - B} Z`;
   const dots = xy.map(([cx, cy], i) => {
     const p = pts[i];
     const last = i === xy.length - 1;
@@ -202,11 +201,7 @@ export function weightChart(points, opts = {}) {
        <text x="${W - R}" y="${H - 8}" text-anchor="end">${esc(fmtShort(last.at))}</text>`
     : `<text x="${W / 2}" y="${H - 8}" text-anchor="middle">${esc(fmtShort(last.at))}</text>`;
   return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(t('chart.trend_aria', { points: pts.map((p) => t('chart.point', { grams: fmtGrams(p.grams), date: fmtShort(p.at) })).join(', ') }))}">
-    <defs><linearGradient id="wgrad" x1="0" y1="0" x2="0" y2="1">
-      <stop class="wgrad-top" offset="0%"/><stop class="wgrad-bottom" offset="100%"/>
-    </linearGradient></defs>
     <path class="grid" d="M${L},${H - B} H${W - R}"/>
-    <path class="area" d="${area}"/>
     <path class="line" d="${line}"/>
     ${dots}${firstVal}${lastVal}
     ${dateLabels}

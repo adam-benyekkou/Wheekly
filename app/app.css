@@ -325,11 +325,6 @@ main{padding:var(--s3) var(--pad) 0;outline:none}
 .chart .line{fill:none;stroke:var(--accent);stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
 .chart .dot{fill:var(--bg);stroke:var(--accent);stroke-width:2}
 .chart .dot.last{fill:var(--accent)}
-/* the area fill is removed in the next increment; kept here until ui.js stops
-   emitting it, so the SVG never falls back to a black fill */
-.chart .area{fill:url(#wgrad)}
-.chart .wgrad-top{stop-color:var(--accent);stop-opacity:.2}
-.chart .wgrad-bottom{stop-color:var(--accent);stop-opacity:0}
 .chart .point-label{font-size:12px;font-weight:700;fill:var(--text)}
 .chart text{font-family:inherit;font-size:12px;font-weight:600;fill:var(--text-soft);letter-spacing:.02em}
 .chart-point{cursor:pointer;outline:none}
@@ -721,6 +716,9 @@ hr.sep{border:0;border-top:1px solid var(--rule);margin:var(--s4) 0}
 .seg-badge{display:none}
 
 .weight-card{background:transparent;border:0;padding:0}
+.weight-section{margin-top:var(--s5)}
+.weight-section .big-value{margin-top:2px}
+.meta-line{display:flex;align-items:center;gap:var(--s3);margin-top:var(--s1);font-size:var(--fs-meta);color:var(--text-soft);flex-wrap:wrap}
 .weight-head{display:flex;align-items:flex-start;justify-content:space-between;gap:var(--s3)}
 .weight-sub{display:flex;align-items:center;gap:var(--s2);flex-wrap:wrap;margin-top:var(--s2)}
 .cap{font-size:var(--fs-label);letter-spacing:.1em;text-transform:uppercase;color:var(--text-soft);font-weight:700}

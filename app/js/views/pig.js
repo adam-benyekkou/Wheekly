@@ -4,7 +4,7 @@ import { db, weightsFor, tasksForPig, careRows } from '../db.js';
 import { esc } from '../text.js';
 import { icon, pigAvatar, blobURL, deltaChip, weightChart, alertBlock } from '../ui.js';
 import {
-  weightSummary, weightDropAlert, fmtGrams, fmtDate, fmtMoney, ageLabel, todayISO, daysBetween, taskTitle,
+  weightSummary, weightDropAlert, fmtGrams, fmtDate, fmtShort, fmtMoney, ageLabel, todayISO, daysBetween, taskTitle,
 } from '../model.js';
 import { t } from '../i18n/index.js';
 import { careRowHTML } from './care.js';
@@ -72,49 +72,44 @@ export async function viewPig(id) {
     ${pigAvatar(pig, 'xl')}
     <div class="pig-hero-main">
       <h1>${esc(pig.name)}</h1>
-      <div class="meta">${esc(age || t('pig.age_unknown'))}${pig.birthdate ? ' · ' + esc(t('pig.born', { date: fmtDate(pig.birthdate) })) : ''}</div>
-      <div class="hero-actions">
-        <a class="btn sm soft" href="#/weigh?pig=${esc(pig.id)}">${icon('scale')} ${esc(t('pig.weigh'))}</a>
-        <button class="btn ghost sm" type="button" data-action="edit-pig" data-pig="${esc(pig.id)}">${icon('edit')} ${esc(t('pig.edit'))}</button>
-      </div>
+      <p class="meta">${esc(age || t('pig.age_unknown'))}${pig.birthdate ? ' · ' + esc(t('pig.born', { date: fmtDate(pig.birthdate) })) : ''}</p>
     </div>
   </div>
-  ${pig.notes ? `<p class="pig-notes">${esc(pig.notes)}</p>` : ''}`;
+  <div class="hero-actions">
+    <a class="btn" href="#/weigh?pig=${esc(pig.id)}">${esc(t('pig.weigh'))}</a>
+    <button class="btn ghost" type="button" data-action="edit-pig" data-pig="${esc(pig.id)}">${esc(t('pig.edit'))}</button>
+  </div>
+  ${pig.notes ? `<p class="pig-notes mt-16">${esc(pig.notes)}</p>` : ''}`;
 
-  const segs = `<nav class="segments" role="tablist" aria-label="${esc(t('app.nav_main'))}">
-    ${SEGMENTS.map(([key, labelKey, ic]) => `<a class="seg" role="tab" href="#/pig/${esc(pig.id)}?tab=${key}"
-      aria-selected="${tab === key}" ${tab === key ? 'aria-current="page"' : ''}>${icon(ic)}<span>${esc(t(labelKey))}</span>
-      ${key === 'care' && due.length ? `<span class="seg-badge">${due.length}</span>` : ''}</a>`).join('')}
+  const segs = `<nav class="tabs" role="tablist" aria-label="${esc(t('app.nav_main'))}">
+    ${SEGMENTS.map(([key, labelKey]) => `<a role="tab" href="#/pig/${esc(pig.id)}?tab=${key}"
+      aria-selected="${tab === key}" ${tab === key ? 'aria-current="page"' : ''}>${esc(t(labelKey))}${key === 'care' && due.length ? ` <span class="group-count">${due.length}</span>` : ''}</a>`).join('')}
   </nav>`;
 
   let body = '';
 
   if (tab === 'weight') {
     const latest = sum.latest;
-    body = `<div class="card weight-card">
-      <div class="weight-head">
-        <div>
-          ${latest
-            ? `<div class="big-value">${fmtGrams(latest.grams)}<small>g</small></div>
-               <div class="weight-sub">${deltaChip(sum.delta)} <span class="tiny muted">${esc(fmtDate(latest.at))}</span></div>`
-            : `<div class="big-value empty-value">${esc(t('pig.no_weigh'))}</div><p class="tiny muted">${esc(t('pig.first_number'))}</p>`}
-        </div>
-      </div>
-      ${pts.length ? `<p class="tiny muted chart-hint">${esc(t('pig.tap_point'))}</p>${weightChart(pts, { interactive: true })}` : weightChart([])}
+    body = `<section class="weight-section">
+      <p class="cap">${esc(t('pig.latest'))}</p>
+      ${latest
+        ? `<div class="big-value">${fmtGrams(latest.grams)}<small>g</small></div>
+           <div class="meta-line">${deltaChip(sum.delta)} <span class="tiny muted">${esc(t('pig.since', { date: fmtShort(latest.at) }))}</span></div>`
+        : `<div class="big-value empty-value">${esc(t('pig.no_weigh'))}</div><p class="tiny muted">${esc(t('pig.first_number'))}</p>`}
+      ${pts.length ? weightChart(pts, { interactive: true }) : weightChart([])}
+      ${pts.length ? `<p class="tiny muted chart-hint">${esc(t('pig.tap_point'))}</p>` : ''}
       ${alertBlock(alert, pig.name)}
-    </div>
+    </section>
 
     <div class="section">
       <div class="section-head"><h2>${esc(t('pig.history'))}</h2><span class="tiny muted">${esc(t('pig.entry_count', { n: pts.length }))}</span></div>
-      ${pts.length ? `<div class="card"><ul class="log-list">
-        ${[...pts].reverse().slice(0, 20).map((p) => `<li>
-          <button class="log-item log-item-btn" type="button" data-action="edit-weight" data-weight="${esc(p.id)}" aria-label="${esc(t('pig.edit_weight_aria', { date: fmtDate(p.at) }))}">
-            <span class="when"><b>${esc(fmtDate(p.at))}</b><span>${esc(t(p.at === todayISO() ? 'pig.today' : 'pig.weigh_in'))}</span></span>
+      ${pts.length ? `<div class="rows">
+        ${[...pts].reverse().slice(0, 20).map((p) => `<button class="row" type="button" data-action="edit-weight" data-weight="${esc(p.id)}" aria-label="${esc(t('pig.edit_weight_aria', { date: fmtDate(p.at) }))}">
+            <span class="grow"><b>${esc(fmtDate(p.at))}</b><span class="meta">${esc(t(p.at === todayISO() ? 'pig.today' : 'pig.weigh_in'))}</span></span>
             <span class="val">${fmtGrams(p.grams)} g</span>
             <span class="care-chevron" aria-hidden="true">${icon('chevron')}</span>
-          </button>
-        </li>`).join('')}
-      </ul></div>` : ''}
+          </button>`).join('')}
+      </div>` : ''}
     </div>`;
   }
 
