@@ -1,7 +1,7 @@
 /* Wheekly — main.js
    Boot, router and event wiring. */
 import { dbOpen, seedDefaults, careRows, getPigs } from './db.js';
-import { todoCount, everyTitle, isValidFrequencyInput } from './model.js';
+import { everyTitle, isValidFrequencyInput, groupCareRows, attentionGroups } from './model.js';
 import { $, $$, icon, toast, closeSheet, trapSheetTab, revokeUrls, compressImage, blobURL, emit, on } from './ui.js';
 import { viewHome } from './views/home.js';
 import { viewPigs } from './views/pigs.js';
@@ -16,7 +16,7 @@ import { exportPigPdf } from './pdf.js';
 import { reportError } from './ui.js';
 import { setTheme } from './theme.js';
 import { setCurrency } from './prefs.js';
-import { t, setLang, applyLang, getLocale } from './i18n/index.js';
+import { t, setLang, applyLang, getLocale, localeTag } from './i18n/index.js';
 
 const viewEl = () => $('#view');
 
@@ -69,6 +69,10 @@ export async function route() {
     html = `<div class="empty"><span class="empty-art">${icon('alert')}</span>${t('app.load_error')}<br><small>${String(err.message || err).replace(/[<>&]/g, '')}</small></div>`;
   }
   viewEl().innerHTML = html;
+  const dateEl = $('#topbar-date');
+  if (dateEl) {
+    dateEl.textContent = new Date().toLocaleDateString(localeTag(), { weekday: 'short', day: 'numeric', month: 'short' });
+  }
   $$('.tabbar a').forEach((a) => a.classList.toggle('active', a.dataset.tab === tab));
   window.scrollTo({ top: 0 });
   /* Announce the new view and move the reading position to it. */
@@ -92,7 +96,10 @@ export async function refreshBadge() {
     const pigs = await getPigs();
     if (!pigs.length) { badge.hidden = true; return; }
     const rows = await careRows();
-    const n = todoCount(rows);
+    /* One unit everywhere: the badge counts care *groups* (one line each),
+       exactly like Today's counter, never the per-pig rows. */
+    const groups = attentionGroups(groupCareRows(rows.filter((r) => !r.task.archivedAt)));
+    const n = groups.length;
     badge.textContent = n > 9 ? '9+' : String(n);
     badge.hidden = n === 0;
   } catch { badge.hidden = true; }

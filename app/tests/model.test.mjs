@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import {
   addDays, addMonths, addFrequency, daysBetween, everyFromDays, taskV1ToV2, migrateV1Snapshot,
   computeCareRows, careLabel, weightDropAlert, weightGuard, weightSummary, everyLabel, todoCount,
-  groupCareRows, aggregateCareState,
+  groupCareRows, aggregateCareState, nextCareGroup, everyDays,
 } from '../js/model.js';
 
 /* ------------------------------------------------------------------ */
@@ -417,4 +417,47 @@ test('aggregateCareState prefers overdue, then today, then the nearest upcoming'
   assert.equal(aggregateCareState([{ state: 'upcoming', delta: 4 }, { state: 'upcoming', delta: 2 }]).delta, 2);
   assert.equal(aggregateCareState([{ state: 'overdue', delta: -2 }, { state: 'overdue', delta: -9 }]).delta, -9);
   assert.equal(aggregateCareState([]).state, 'upcoming');
+});
+
+/* ------------------------------------------------------------------ */
+/* nextCareGroup — the one thing Today opens on                        */
+/* ------------------------------------------------------------------ */
+const G = (id, state, delta, every, name = id) => ({
+  task: { id, name, every, archivedAt: null, paused: false },
+  state, delta, rows: [], pigIds: [], pigNames: [], due: [],
+});
+
+test('nextCareGroup returns null when nothing is due', () => {
+  assert.equal(nextCareGroup([]), null);
+  assert.equal(nextCareGroup([G('a', 'upcoming', 6, { n: 1, unit: 'week' })]), null);
+  const paused = G('b', 'paused', -30, { n: 1, unit: 'day' });
+  const archived = G('c', 'overdue', -30, { n: 1, unit: 'day' });
+  archived.task.archivedAt = '2026-01-01';
+  assert.equal(nextCareGroup([paused, archived]), null);
+});
+
+test('nextCareGroup picks the oldest overdue group', () => {
+  const groups = [
+    G('nails', 'overdue', -4, { n: 4, unit: 'week' }),
+    G('cage', 'overdue', -9, { n: 1, unit: 'week' }),
+    G('vitc', 'today', 0, { n: 1, unit: 'day' }),
+  ];
+  assert.equal(nextCareGroup(groups).task.id, 'cage');
+});
+
+test('nextCareGroup falls back to the most frequent thing due today', () => {
+  const groups = [
+    G('monthly', 'today', 0, { n: 1, unit: 'month' }),
+    G('daily', 'today', 0, { n: 1, unit: 'day' }),
+    G('weekly', 'today', 0, { n: 1, unit: 'week' }),
+  ];
+  assert.equal(nextCareGroup(groups).task.id, 'daily');
+  assert.equal(everyDays({ every: { n: 3, unit: 'week' } }), 21);
+});
+
+test('nextCareGroup is deterministic on a tie', () => {
+  const a = G('b-task', 'overdue', -5, { n: 1, unit: 'week' }, 'B');
+  const b = G('a-task', 'overdue', -5, { n: 1, unit: 'week' }, 'A');
+  assert.equal(nextCareGroup([a, b]).task.id, 'a-task');
+  assert.equal(nextCareGroup([b, a]).task.id, 'a-task');
 });

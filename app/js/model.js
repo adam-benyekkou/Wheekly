@@ -246,6 +246,42 @@ export function todoCount(rows = []) {
 }
 
 /* ------------------------------------------------------------------ */
+/* the one thing to do next                                            */
+/* ------------------------------------------------------------------ */
+
+/** Rough length of one frequency step in days — only used to rank "today". */
+export function everyDays(task) {
+  const e = taskEvery(task);
+  const n = Math.max(1, Number(e.n) || 1);
+  if (e.unit === 'week') return n * 7;
+  if (e.unit === 'month') return n * 30;
+  return n;
+}
+
+/**
+ * The single action Today opens on. Pure and deterministic:
+ *   1. the oldest overdue group (most negative delta);
+ *   2. otherwise the most frequent group due today (smallest step);
+ *   3. otherwise null.
+ * Ties break on the translated title so two renders never disagree.
+ */
+export function nextCareGroup(groups = []) {
+  const live = (groups || []).filter((g) => g && g.task && !g.task.archivedAt && g.state !== 'paused');
+  const rank = (a, b) => taskTitle(a.task).localeCompare(taskTitle(b.task));
+  const overdue = live.filter((g) => g.state === 'overdue').sort((a, b) => (a.delta - b.delta) || rank(a, b));
+  if (overdue.length) return overdue[0];
+  const dueToday = live.filter((g) => g.state === 'today');
+  if (!dueToday.length) return null;
+  return dueToday.sort((a, b) => (everyDays(a.task) - everyDays(b.task)) || rank(a, b))[0];
+}
+
+/** Groups in "what to do now", in display order, hero included. */
+export function attentionGroups(groups = []) {
+  return (groups || []).filter((g) => g && g.task && g.state !== 'paused' && !g.task.archivedAt
+    && (g.state === 'overdue' || g.state === 'today'));
+}
+
+/* ------------------------------------------------------------------ */
 /* care grouping (one line for a task shared by several pigs)          */
 /* ------------------------------------------------------------------ */
 

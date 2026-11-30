@@ -4,7 +4,7 @@
    single-pig tasks stay plain rows. */
 import { careRows, getPigs } from '../db.js';
 import { esc } from '../text.js';
-import { icon } from '../ui.js';
+import { icon, emit } from '../ui.js';
 import { careLabel, everyLabel, fmtShort, groupCareRows, taskEvery, taskTitle } from '../model.js';
 import { t } from '../i18n/index.js';
 
@@ -121,6 +121,13 @@ async function currentGroups() {
  * the group block that was tapped.
  */
 export async function refreshCare(taskId) {
+  /* Today is composed around the next action: a check there changes the
+     headline itself, so the whole view is rebuilt instead of patching a row. */
+  if (!document.getElementById('care-todo') && !document.querySelector('[data-group-block]')
+    && document.querySelector('#view .next-title')) {
+    emit('wheekly:refresh');
+    return;
+  }
   const groups = await currentGroups();
   const todoBox = document.getElementById('care-todo');
   const upcomingBox = document.getElementById('care-upcoming');

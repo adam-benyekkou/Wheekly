@@ -1,12 +1,16 @@
 /* Wheekly — views/home.js
-   "What do I do right now?" in that order: weight alerts, what is due,
-   the herd, and a gentle backup nudge. Nothing else competes for the top. */
+   "What do I do right now?" answered by the screen itself: the headline is the
+   next care task, the button under it is the gesture, and everything else —
+   the other tasks, the herd, a weight note — sits behind it in hairlines. */
 import { getPigs, careRows, weightsFor } from '../db.js';
 import { esc } from '../text.js';
-import { icon, pigAvatar, pageHead, alertBlock } from '../ui.js';
-import { weightSummary, weightDropAlert, fmtGrams, daysBetween, todayISO, todoCount, groupCareRows } from '../model.js';
+import { icon, pigAvatar } from '../ui.js';
+import {
+  weightSummary, weightDropAlert, fmtGrams, fmtDate, fmtShort, daysBetween, todayISO,
+  groupCareRows, nextCareGroup, attentionGroups, careLabel, taskTitle,
+} from '../model.js';
 import { t, localeTag } from '../i18n/index.js';
-import { careGroupHTML } from './care.js';
+import { everyText } from './care.js';
 
 const WEIGH_AFTER_DAYS = 7;
 const BACKUP_AFTER_DAYS = 14;
@@ -15,23 +19,12 @@ export function lastExportISO() {
   try { return localStorage.getItem('wheekly.lastExport') || ''; } catch { return ''; }
 }
 
-function weighRowHTML(pig, days, never) {
-  const when = never
-    ? t('home.no_weigh')
-    : t('home.last_weighed', { n: days });
-  return `<div class="care-row weigh-due">
-    <span class="care-icon" aria-hidden="true">${icon('scale')}</span>
-    <span class="grow"><b>${esc(pig.name)}</b><span class="meta">${esc(when)}</span></span>
-    <a class="btn sm soft" href="#/weigh?pig=${esc(pig.id)}">${esc(t('pig.weigh'))}</a>
-  </div>`;
-}
-
 function backupNudge(pigs) {
   const last = lastExportISO();
   const since = last ? String(last).slice(0, 10) : (pigs[0] ? String(pigs[0].createdAt).slice(0, 10) : todayISO());
   const days = daysBetween(since, todayISO());
   if (days < BACKUP_AFTER_DAYS) return '';
-  return `<div class="card backup-nudge">
+  return `<div class="card backup-nudge mt-26">
     <div class="card-row">
       <span class="empty-art" aria-hidden="true">${icon('download')}</span>
       <div class="grow">
@@ -43,17 +36,91 @@ function backupNudge(pigs) {
   </div>`;
 }
 
+/** Who a care group is for, and how often — one meta line. */
+function groupMeta(group) {
+  const names = group.shared
+    ? group.pigNames.join(', ')
+    : (group.rows[0] && group.rows[0].pigId == null ? t('care.household') : (group.rows[0] ? group.rows[0].pigName : ''));
+  return `${names} · ${everyText(group.task)}`;
+}
+
+function lastDoneOf(group) {
+  const dates = (group.rows || []).map((r) => r.last && r.last.date).filter(Boolean).sort();
+  return dates.length ? dates[dates.length - 1] : null;
+}
+
+/** The one action Today opens on: a care task, or a weigh-in. */
+function heroCare(group) {
+  const title = taskTitle(group.task);
+  const last = lastDoneOf(group);
+  const late = group.state === 'overdue';
+  const why = late
+    ? `<p class="next-why">${esc(t('home.next_last', { date: fmtShort(last).replace(/\.$/, '') }))} <span class="late">${esc(careLabel({ state: group.state, delta: group.delta }))}.</span></p>`
+    : `<p class="next-why">${esc(last ? t('home.next_last', { date: fmtShort(last).replace(/\.$/, '') }) : t('home.next_never'))} ${esc(t('home.next_today'))}</p>`;
+  const action = group.shared
+    ? `<button class="btn block" type="button" data-action="complete-care-group" data-task="${esc(group.task.id)}">${esc(t('home.done_all'))}</button>`
+    : `<button class="btn block" type="button" data-action="complete-care" data-task="${esc(group.task.id)}" data-pig="${esc((group.rows[0] && group.rows[0].pigId) || '')}">${esc(t('home.done_one'))}</button>`;
+  return `<h1 class="next-title">${esc(title)}</h1>
+    <p class="next-meta">${esc(groupMeta(group))}</p>
+    ${why}
+    <div class="next-action">${action}</div>
+    <div class="next-under"><a class="link-plain" href="#/care">${esc(t('home.one_at_a_time'))}</a></div>`;
+}
+
+function heroWeigh(pig, days, never) {
+  const meta = never ? t('home.no_weigh') : t('home.last_weighed', { n: days });
+  return `<h1 class="next-title">${esc(t('home.weigh_hero', { name: pig.name }))}</h1>
+    <p class="next-meta">${esc(meta)}</p>
+    <div class="next-action"><a class="btn block" href="#/weigh?pig=${esc(pig.id)}">${esc(t('pig.weigh'))}</a></div>`;
+}
+
+/** A hairline "Then" row: the whole line opens the task, the circle ticks it. */
+function thenRowCare(group) {
+  const title = taskTitle(group.task);
+  const state = careLabel({ state: group.state, delta: group.delta });
+  const cls = group.state === 'overdue' ? 'late' : 'now';
+  const main = group.shared
+    ? `<button class="care-main" type="button" data-action="toggle-care-group" data-task="${esc(group.task.id)}"
+         aria-expanded="false" aria-controls="care-kids-${esc(group.task.id)}" aria-label="${esc(t('care.show_pigs_aria', { name: title }))}">
+        <span class="grow"><b>${esc(title)}</b><span class="meta">${esc(groupMeta(group))}</span><span class="meta ${cls}">${esc(state)}</span></span>
+      </button>
+      <button class="check-btn" type="button" data-action="complete-care-group" data-task="${esc(group.task.id)}" aria-label="${esc(t('care.done_for_all_aria', { name: title, names: group.pigNames.join(', ') }))}">${icon('check')}</button>`
+    : `<button class="care-main" type="button" data-action="edit-task" data-task="${esc(group.task.id)}" aria-label="${esc(t('care.open_aria', { name: title }))}">
+        <span class="grow"><b>${esc(title)}</b><span class="meta">${esc(groupMeta(group))}</span><span class="meta ${cls}">${esc(state)}</span></span>
+      </button>
+      <button class="check-btn" type="button" data-action="complete-care" data-task="${esc(group.task.id)}" data-pig="${esc((group.rows[0] && group.rows[0].pigId) || '')}" aria-label="${esc(t('care.mark_done_aria', { name: title }))}">${icon('check')}</button>`;
+  return `<div class="row">${main}</div>`;
+}
+
+function thenRowWeigh(pig, days, never) {
+  return `<a class="row" href="#/weigh?pig=${esc(pig.id)}">
+    <span class="grow"><b>${esc(t('home.weigh_hero', { name: pig.name }))}</b>
+      <span class="meta">${esc(never ? t('home.no_weigh') : t('home.last_weighed', { n: days }))}</span></span>
+    <span class="check-btn" aria-hidden="true">${icon('scale')}</span>
+  </a>`;
+}
+
+function pigCard(pig) {
+  const grams = pig._grams ? `${fmtGrams(pig._grams)} g` : '—';
+  const delta = pig._delta;
+  const deltaLine = delta == null || delta === 0
+    ? ''
+    : `<span class="delta-line${delta < 0 ? ' down' : ''}">${delta < 0 ? '−' : '+'}${fmtGrams(Math.abs(delta))} g</span>`;
+  return `<a class="pig-card" href="#/pig/${esc(pig.id)}">
+    ${pigAvatar(pig, 'md')}
+    <span><b>${esc(pig.name)}</b><span class="grams">${esc(grams)}</span>${deltaLine}</span>
+  </a>`;
+}
+
 export async function viewHome() {
   const pigs = await getPigs();
-  const hour = new Date().getHours();
-  const greet = hour < 12 ? t('home.morning') : hour < 18 ? t('home.afternoon') : t('home.evening');
   const dateLine = new Date().toLocaleDateString(localeTag(), { weekday: 'long', day: 'numeric', month: 'long' });
 
   if (!pigs.length) {
-    return `${pageHead(greet, dateLine)}
-    <div class="card start-card">
+    return `<h1>${esc(t('home.start_title'))}</h1>
+    <p class="next-meta">${esc(dateLine)}</p>
+    <div class="card start-card mt-16">
       <div class="empty-art big" aria-hidden="true">${icon('pig')}</div>
-      <h2>${esc(t('home.start_title'))}</h2>
       <p class="muted">${esc(t('home.start_body'))}</p>
       <button class="btn block" data-action="open-pig-form">${icon('plus')} ${esc(t('home.add_first_pig'))}</button>
       <p class="tiny muted center mt-10"><button class="link-plain" type="button" data-action="pick-import">${esc(t('home.restore'))}</button></p>
@@ -63,10 +130,11 @@ export async function viewHome() {
 
   const rows = await careRows();
   const groups = groupCareRows(rows.filter((r) => !r.task.archivedAt));
-  const attention = groups.filter((g) => g.state === 'overdue' || g.state === 'today');
+  const attention = attentionGroups(groups);
+  const heroCareGroup = nextCareGroup(groups);
+
   const alerts = [];
   const weighDue = [];
-
   for (const pig of pigs) {
     const pts = await weightsFor(pig.id);
     const alert = weightDropAlert(pts);
@@ -76,46 +144,54 @@ export async function viewHome() {
     const days = daysBetween(since, todayISO());
     pig._lastAt = sum.latest ? sum.latest.at : null;
     pig._grams = sum.latest ? sum.latest.grams : null;
+    pig._delta = sum.delta;
     if (days >= WEIGH_AFTER_DAYS) weighDue.push({ pig, days, never: !sum.latest });
   }
   weighDue.sort((a, b) => b.days - a.days);
 
-  const careTodo = todoCount(rows);
-  const shownCare = attention.slice(0, 4);
-  const shownWeigh = weighDue.slice(0, 3);
+  /* The headline: care first, then a due weigh-in, then calm. */
+  const heroIsCare = !!heroCareGroup;
+  const heroWeighPig = !heroIsCare && weighDue.length ? weighDue[0] : null;
+  const hero = heroIsCare
+    ? heroCare(heroCareGroup)
+    : heroWeighPig
+      ? heroWeigh(heroWeighPig.pig, heroWeighPig.days, heroWeighPig.never)
+      : '';
 
-  const todo = [];
-  if (shownCare.length) todo.push(...shownCare.map((group) => careGroupHTML(group, { compact: true, showLast: false })));
-  if (shownWeigh.length) todo.push(...shownWeigh.map(({ pig, days, never }) => weighRowHTML(pig, days, never)));
-  const hidden = attention.length - shownCare.length;
+  /* "Then": everything else that is due, three rows at most. */
+  const thenCare = attention.filter((g) => g !== heroCareGroup);
+  const thenWeigh = weighDue.filter((w) => !heroWeighPig || w.pig.id !== heroWeighPig.pig.id);
+  const thenItems = [
+    ...thenCare.map((g) => thenRowCare(g)),
+    ...thenWeigh.map((w) => thenRowWeigh(w.pig, w.days, w.never)),
+  ];
+  const shownThen = thenItems.slice(0, 3);
+  const hidden = thenItems.length - shownThen.length;
 
-  return `${pageHead(greet, dateLine)}
 
-  ${alerts.map(({ pig, alert }) => alertBlock(alert, pig.name, { compact: true, pigId: pig.id })).join('')}
+  const emptyCalm = !hero && !thenItems.length;
 
-  <div class="section mt-18">
-    <div class="section-head">
-      <h2>${esc(t('home.todo'))}${careTodo ? ` <span class="count-dot">${careTodo}</span>` : ''}</h2>
-      ${attention.length ? `<a href="#/care">${esc(t('home.all_care'))}</a>` : ''}
-    </div>
-    ${todo.length
-      ? `${todo.join('')}${hidden > 0 ? `<p class="tiny muted more-line">${esc(t('home.more_in_care', { n: hidden }))}</p>` : ''}`
-      : `<div class="card calm-card">
-          <span class="empty-art" aria-hidden="true">${icon('leaf')}</span>
-          <div>
-            <b>${esc(t('home.nothing_title'))}</b>
-            <p class="tiny muted mt-2">${esc(t('home.nothing_body'))}</p>
-          </div>
-        </div>`}
-  </div>
+  return `${hero}
+
+  ${alerts.map(({ pig, alert }) => `<p class="alert-note">${esc(t('alert.compact_name', { name: pig.name, grams: fmtGrams(alert.delta) }))}${esc(t('alert.compact_tail', { date: fmtShort(alert.from.at) }))} <a class="alert-link" href="#/pig/${esc(pig.id)}?tab=weight">${esc(t('home.alert_link'))}</a></p>`).join('')}
+
+  ${emptyCalm ? `<div class="card calm-card mt-26">
+      <span class="empty-art" aria-hidden="true">${icon('leaf')}</span>
+      <div><b>${esc(t('home.nothing_title'))}</b><p class="tiny muted mt-2">${esc(t('home.nothing_body'))}</p></div>
+    </div>` : ''}
+
+  ${shownThen.length ? `<div class="section">
+    <div class="section-head"><h2>${esc(t('home.then'))}</h2><a href="#/care">${esc(t('home.all_care'))}</a></div>
+    <div class="rows">${shownThen.join('')}</div>
+    ${hidden > 0 ? `<p class="more-line tiny muted">${esc(t('home.more_in_care', { n: hidden }))}</p>` : ''}
+  </div>` : ''}
 
   <div class="section">
     <div class="section-head"><h2>${esc(t('home.herd'))}</h2><a href="#/pigs">${esc(t('home.manage'))}</a></div>
-    <div class="pig-strip">
-      ${pigs.map((p) => `<a class="pig-chip" href="#/pig/${esc(p.id)}">${pigAvatar(p)}<span>${esc(p.name)}</span></a>`).join('')}
-      <a class="pig-chip add-chip" href="#/pigs" data-action="open-pig-form"><span class="avatar" aria-hidden="true">+</span><span>${esc(t('home.add_pig'))}</span></a>
+    <div class="rail">
+      ${pigs.map(pigCard).join('')}
+      <a class="pig-card add-chip" href="#/pigs" data-action="open-pig-form"><span class="avatar" aria-hidden="true">+</span><span>${esc(t('home.add_pig'))}</span></a>
     </div>
-    <p class="tiny muted strip-note">${pigs.map((p) => `${esc(p.name)}${p._grams ? ' ' + fmtGrams(p._grams) + ' g' : ''}`).join(' · ')}</p>
   </div>
 
   ${backupNudge(pigs)}`;

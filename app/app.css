@@ -271,7 +271,7 @@ main{padding:var(--s3) var(--pad) 0;outline:none}
 .rail{display:flex;gap:var(--s2);overflow-x:auto;padding:2px 0 var(--s2);scrollbar-width:none;margin:0 calc(var(--pad) * -1);padding-left:var(--pad);padding-right:var(--pad)}
 .rail::-webkit-scrollbar{display:none}
 .pig-card{
-  flex:0 0 auto;width:108px;min-height:132px;padding:var(--s3);border-radius:var(--r-md);
+  flex:0 0 auto;width:108px;min-height:118px;padding:var(--s2) var(--s3) var(--s3);border-radius:var(--r-md);
   background:var(--surface);border:1px solid var(--border);text-decoration:none;
   display:flex;flex-direction:column;justify-content:space-between;
 }
@@ -476,7 +476,7 @@ main{padding:var(--s3) var(--pad) 0;outline:none}
   transition:background-color var(--dur) var(--ease),border-color var(--dur) var(--ease);
 }
 .check-btn:hover{border-color:var(--ok);background:var(--ok-soft)}
-.check-btn svg{width:20px;height:20px;fill:none;stroke:var(--ok);stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;opacity:.45;transition:opacity var(--dur) var(--ease)}
+.check-btn svg{width:20px;height:20px;fill:none;stroke:var(--ok);stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;opacity:.55;transition:opacity var(--dur) var(--ease)}
 .check-btn:hover svg{opacity:1}
 .check-btn.done{border-color:var(--ok);background:var(--ok-soft)}
 .check-btn.done svg{opacity:1}
@@ -758,7 +758,7 @@ hr.sep{border:0;border-top:1px solid var(--rule);margin:var(--s4) 0}
 .next-why .late{font-weight:700;color:var(--warn-ink)}
 .next-action{margin-top:var(--s5)}
 .next-action .btn{width:100%}
-.next-under{display:flex;justify-content:center;margin-top:var(--s3)}
+.next-under{display:flex;justify-content:center;margin-top:var(--s1)}
 .rows{border-top:1px solid var(--rule)}
 .row{
   display:flex;align-items:center;gap:var(--s3);min-height:var(--row);
