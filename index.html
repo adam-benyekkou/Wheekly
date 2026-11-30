@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wheekly — the gentle weekly weigh-in for happy guinea pigs</title>
+<meta name="description" content="Wheekly is a weight and health log for guinea pigs. Log the weekly weigh-in, watch the trend, share the log with your family or pet-sitter, and export a tidy one-page PDF for your vet. Free during beta.">
+<meta name="theme-color" content="#FDF7F0">
+<meta property="og:title" content="Wheekly — the gentle weekly weigh-in for happy guinea pigs">
+<meta property="og:description" content="A ten-second weigh-in, a chart that remembers, and a calm little log that keeps your pig in good shape for years. Wheekly — made with guinea pig people.">
+<meta property="og:type" content="website">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --cream:#FDF7F0;
+    --cream-2:#F7EDE2;
+    --rose:#F3D3D0;
+    --rose-deep:#D98C8C;
+    --brown:#5C4033;
+    --brown-soft:#8A6F60;
+    --ink:#3E2C24;
+    --white:#FFFDFB;
+    --ok:#7E9C7B;
+    --line:#EADCCF;
+    --radius:22px;
+    --shadow:0 10px 30px rgba(92,64,51,.08);
+  }
+  *{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%}
+  body{
+    margin:0;
+    background:var(--cream);
+    color:var(--ink);
+    font-family:'Nunito',ui-rounded,'Segoe UI',system-ui,-apple-system,sans-serif;
+    font-size:17px;
+    line-height:1.65;
+    -webkit-font-smoothing:antialiased;
+  }
+  img,svg{max-width:100%}
+  .wrap{width:100%;max-width:1060px;margin:0 auto;padding:0 22px}
+  .narrow{max-width:700px}
+  h1,h2,h3{margin:0 0 .4em;line-height:1.15;letter-spacing:-.02em;font-weight:900}
+  h1{font-size:clamp(2.1rem,7vw,3.5rem)}
+  h2{font-size:clamp(1.5rem,4.6vw,2.15rem)}
+  h3{font-size:1.08rem;letter-spacing:-.01em}
+  p{margin:0 0 1em}
+  a{color:inherit}
+
+  /* ---------- header ---------- */
+  header{padding:18px 0}
+  .nav{display:flex;align-items:center;justify-content:space-between;gap:16px}
+  .brand{display:flex;align-items:center;gap:9px;font-weight:900;font-size:1.22rem;letter-spacing:-.02em;text-decoration:none}
+  .brand-mark{
+    width:31px;height:31px;flex:0 0 auto;border-radius:50% 50% 46% 46%;
+    background:var(--rose);position:relative;
+    box-shadow:inset 0 -2px 0 rgba(92,64,51,.08);
+  }
+  .brand-mark::before,.brand-mark::after{
+    content:"";position:absolute;top:8px;width:6px;height:6px;border-radius:50%;background:var(--brown)
+  }
+  .brand-mark::before{left:8px}
+  .brand-mark::after{right:8px}
+  .nav-link{font-weight:700;color:var(--brown-soft);text-decoration:none;font-size:.95rem}
+  .nav-link:hover{color:var(--brown)}
+
+  /* ---------- hero ---------- */
+  .hero{padding:26px 0 10px;position:relative;overflow:hidden}
+  .hero-grid{display:grid;gap:38px;align-items:center}
+  .eyebrow{
+    display:inline-block;background:var(--rose);color:#7A4A4A;
+    font-weight:800;font-size:.78rem;letter-spacing:.06em;text-transform:uppercase;
+    padding:6px 13px;border-radius:100px;margin-bottom:18px;
+  }
+  .hero p.lede{font-size:clamp(1.02rem,2.6vw,1.16rem);color:var(--brown-soft);max-width:33ch}
+  .cta-row{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-top:6px}
+  .btn{
+    display:inline-block;border:0;cursor:pointer;text-decoration:none;
+    font-family:inherit;font-weight:800;font-size:1rem;
+    padding:14px 26px;border-radius:100px;
+    background:var(--brown);color:var(--white);
+    box-shadow:0 6px 0 #4A3227;
+    transition:transform .12s ease, box-shadow .12s ease;
+  }
+  .btn:hover{transform:translateY(2px);box-shadow:0 4px 0 #4A3227}
+  .btn:active{transform:translateY(5px);box-shadow:0 1px 0 #4A3227}
+  .btn-ghost{background:transparent;color:var(--brown);box-shadow:none;border:2px solid var(--line);padding:12px 22px}
+  .btn-ghost:hover{background:var(--cream-2);transform:none;box-shadow:none}
+  .micro{font-size:.85rem;color:var(--brown-soft);margin:14px 0 0}
+
+  /* ---------- phone mockup (pure CSS) ---------- */
+  .phone-stage{display:flex;justify-content:center;position:relative;padding-top:34px}
+  .wheek-bubble{
+    position:absolute;top:-30px;left:50%;transform:translateX(-58%) rotate(-6deg);
+    background:var(--white);border:2px solid var(--line);border-radius:16px;
+    padding:5px 12px;font-weight:900;font-size:.9rem;color:var(--rose-deep);
+    box-shadow:var(--shadow);z-index:2;white-space:nowrap;
+  }
+  .wheek-bubble::after{
+    content:"";position:absolute;bottom:-9px;left:52%;width:12px;height:12px;
+    background:var(--white);border-right:2px solid var(--line);border-bottom:2px solid var(--line);
+    transform:rotate(45deg);
+  }
+  .phone{
+    width:290px;max-width:100%;
+    background:#2F221C;
+    border-radius:38px;
+    padding:9px;
+    box-shadow:0 18px 40px rgba(92,64,51,.13), 0 2px 0 rgba(255,255,255,.35) inset;
+  }
+  .screen{
+    background:var(--white);border-radius:30px;overflow:hidden;
+    padding:16px 15px 18px;
+  }
+  .s-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}
+  .s-title{font-weight:900;font-size:1.02rem;letter-spacing:-.02em}
+  .s-sub{font-size:.72rem;color:var(--brown-soft);font-weight:700}
+  .avatar{
+    width:32px;height:32px;border-radius:50%;background:var(--rose);color:#6E4242;
+    display:grid;place-items:center;
+  }
+  .avatar svg{width:17px;height:17px;display:block}
+  .card-weight{
+    background:var(--cream-2);border-radius:16px;padding:13px 14px 10px;
+  }
+  .w-label{font-size:.7rem;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:var(--brown-soft)}
+  .w-value{font-size:1.85rem;font-weight:900;letter-spacing:-.03em;line-height:1.1;margin:1px 0 2px}
+  .w-value small{font-size:.85rem;font-weight:800;color:var(--brown-soft);margin-left:3px}
+  .trend{
+    display:inline-flex;align-items:center;gap:5px;
+    background:rgba(126,156,123,.16);color:#5C7A59;
+    font-size:.72rem;font-weight:800;padding:3px 9px;border-radius:100px;
+  }
+  .chart{
+    display:flex;align-items:flex-end;gap:6px;height:64px;
+    margin:14px 2px 6px;border-bottom:1.5px solid #E3D3C4;
+  }
+  .bar{flex:1;background:var(--rose);border-radius:6px 6px 3px 3px;position:relative}
+  .bar.on{background:var(--rose-deep)}
+  .bar span{
+    position:absolute;bottom:-16px;left:0;right:0;text-align:center;
+    font-size:.56rem;font-weight:800;color:#B9A697;
+  }
+  .s-row{
+    display:flex;align-items:center;gap:9px;
+    padding:9px 2px;border-bottom:1px solid var(--line);
+    font-size:.8rem;font-weight:700;
+  }
+  .s-row:last-of-type{border-bottom:0;padding-bottom:0}
+  .dot{width:7px;height:7px;border-radius:50%;background:var(--ok);flex:0 0 auto}
+  .s-row time{margin-left:auto;color:#B9A697;font-weight:700}
+  .s-foot{
+    margin-top:12px;background:var(--brown);color:var(--white);
+    text-align:center;font-size:.78rem;font-weight:800;
+    padding:10px;border-radius:12px;
+  }
+
+  /* ---------- sections ---------- */
+  section{padding:56px 0}
+  .band{background:var(--cream-2)}
+  .prob{border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+  .prob p{font-size:clamp(1.08rem,3vw,1.3rem);color:var(--brown);max-width:34ch;font-weight:700}
+  .prob p strong{background:linear-gradient(transparent 62%,var(--rose) 62%);padding:0 2px}
+  .facts{display:grid;gap:10px;margin-top:22px;max-width:560px}
+  .fact{display:flex;gap:10px;font-size:.94rem;color:var(--brown-soft);font-weight:600}
+  .fact b{color:var(--brown);font-weight:800}
+
+  .cards{display:grid;gap:16px;margin-top:30px}
+  .card{
+    background:var(--white);border:1px solid var(--line);border-radius:var(--radius);
+    padding:24px 22px;box-shadow:var(--shadow);
+  }
+  .card .ico{
+    width:44px;height:44px;border-radius:14px;background:var(--rose);color:#6E4242;
+    display:grid;place-items:center;margin-bottom:14px;
+  }
+  .card .ico svg{width:23px;height:23px;display:block}
+  .card h3{margin-bottom:6px}
+  .card p{margin:0;font-size:.94rem;color:var(--brown-soft)}
+
+  /* ---------- pricing line ---------- */
+  .price{padding:34px 0;text-align:center}
+  .price-inner{
+    display:inline-block;background:var(--rose);color:#6E4242;
+    padding:16px 26px;border-radius:100px;font-weight:800;
+    font-size:clamp(.95rem,2.6vw,1.05rem);
+  }
+  .price-inner b{font-weight:900}
+
+  /* ---------- waitlist ---------- */
+  .wl{text-align:center}
+  .wl h2{max-width:20ch;margin-left:auto;margin-right:auto}
+  .wl p.sub{color:var(--brown-soft);max-width:42ch;margin:0 auto 26px}
+  form{
+    display:flex;flex-wrap:wrap;gap:10px;justify-content:center;
+    max-width:480px;margin:0 auto;
+  }
+  input[type=email]{
+    flex:1 1 240px;min-width:0;font-family:inherit;font-size:1rem;
+    padding:15px 18px;border-radius:100px;border:2px solid var(--line);
+    background:var(--white);color:var(--ink);
+  }
+  input[type=email]::placeholder{color:#B9A697}
+  input[type=email]:focus{outline:none;border-color:var(--rose-deep)}
+  form .btn{flex:0 0 auto}
+  .alt{margin:18px 0 0;font-size:.92rem;color:var(--brown-soft)}
+  .alt a{color:var(--rose-deep);font-weight:800}
+
+  footer{
+    padding:26px 0 40px;border-top:1px solid var(--line);
+    font-size:.85rem;color:var(--brown-soft);
+  }
+  .foot{display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;align-items:center}
+
+  @media(min-width:800px){
+    body{font-size:18px}
+    header{padding:26px 0}
+    .hero{padding:40px 0 20px}
+    .hero-grid{grid-template-columns:1.05fr .95fr;gap:56px}
+    section{padding:84px 0}
+    .cards{grid-template-columns:1fr 1fr;gap:20px}
+    .phone{width:320px}
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap nav">
+    <a class="brand" href="#top"><span class="brand-mark" aria-hidden="true"></span>Wheekly</a>
+    <a class="nav-link" href="#waitlist">Join the beta →</a>
+  </div>
+</header>
+
+<main id="top">
+
+  <!-- HERO -->
+  <section class="hero">
+    <div class="wrap hero-grid">
+      <div>
+        <span class="eyebrow">For guinea pig people</span>
+        <h1>The little weekly weigh-in that keeps your pig thriving.</h1>
+        <p class="lede">Weigh your guinea pig in ten seconds. Wheekly remembers the numbers, draws the trend, and keeps the whole family in the loop — with a tidy one-page history whenever your vet would like one.</p>
+        <div class="cta-row">
+          <a class="btn" href="#waitlist">Get early access</a>
+          <a class="btn btn-ghost" href="#how">See how it works</a>
+        </div>
+        <p class="micro">Android-first PWA · no install from the Play Store · works offline</p>
+      </div>
+
+      <div class="phone-stage">
+        <div class="wheek-bubble">wheek!</div>
+        <div class="phone" role="img" aria-label="Wheekly app screen showing a guinea pig's weight trend, currently steady at 892 grams">
+          <div class="screen">
+            <div class="s-top">
+              <div>
+                <div class="s-title">Mochi</div>
+                <div class="s-sub">Week 12 · female · 1y 4m</div>
+              </div>
+              <div class="avatar" aria-hidden="true">M</div>
+            </div>
+
+            <div class="card-weight">
+              <div class="w-label">Weight today</div>
+              <div class="w-value">892<small>g</small></div>
+              <span class="trend">▲ Steady · within range</span>
+
+              <div class="chart" aria-hidden="true">
+                <div class="bar" style="height:56%"><span>W8</span></div>
+                <div class="bar" style="height:64%"><span>W9</span></div>
+                <div class="bar" style="height:60%"><span>W10</span></div>
+                <div class="bar" style="height:71%"><span>W11</span></div>
+                <div class="bar on" style="height:78%"><span>W12</span></div>
+              </div>
+              <div style="height:10px"></div>
+            </div>
+
+            <div class="s-row"><span class="dot"></span>Morning weigh-in<time>7:40</time></div>
+            <div class="s-row"><span class="dot"></span>Hay refilled · 2 bowls<time>9:10</time></div>
+            <div class="s-row"><span class="dot"></span>Vet visit logged · nails<time>Mon</time></div>
+
+            <div class="s-foot">Share log with family →</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ENCOURAGEMENT -->
+  <section class="prob band">
+    <div class="wrap">
+      <p><strong>Guinea pigs tell you how they're doing through their health.</strong> And a weekly weigh-in is the kindest habit you can build together.</p>
+      <div class="facts">
+        <div class="fact"><b>·</b><span>Piggies are experts at looking perfectly fine — they put on a brave face for us. The scale is simply the first sign you can actually see, week after week.</span></div>
+        <div class="fact"><b>·</b><span>One number a week keeps you close to your pig's rhythm, so little changes get noticed early, while they're still easy to handle.</span></div>
+        <div class="fact"><b>·</b><span>It takes ten seconds and becomes a sweet little ritual — most pigs learn to expect the scale, especially when a treat follows.</span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- FEATURES -->
+  <section id="how">
+    <div class="wrap">
+      <h2>Small app. Four things it does well.</h2>
+      <div class="cards">
+
+        <div class="card">
+          <div class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 17 9 11 13 15 21 7"/><polyline points="15 7 21 7 21 13"/></svg></div>
+          <h3>Weight tracking with gentle trend alerts</h3>
+          <p>Log a weight in two taps. Wheekly draws the curve and gives you a friendly heads-up when the trend moves more than 5% — the perfect moment to check in with your vet.</p>
+        </div>
+
+        <div class="card">
+          <div class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.2"/><path d="M2.8 20a6.2 6.2 0 0 1 12.4 0"/><path d="M16.2 6.4a3.2 3.2 0 0 1 0 6.1"/><path d="M17.6 14.4a5.6 5.6 0 0 1 3.6 5.6"/></svg></div>
+          <h3>Multi-pig, shared family log</h3>
+          <p>Every pig gets its own page. Invite your partner, your kids, or the pet-sitter — everyone logs to the same history, so nobody double-feeds or misses a weigh-in.</p>
+        </div>
+
+        <div class="card">
+          <div class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><polyline points="14 3 14 8 19 8"/><line x1="9" y1="13" x2="15" y2="13"/><line x1="9" y1="17" x2="13" y2="17"/></svg></div>
+          <h3>Vet visits + one-tap PDF</h3>
+          <p>Keep a record of visits, medications and little notes. Export the whole history as a single tidy PDF your vet can read in thirty seconds — no scrolling through camera roll.</p>
+        </div>
+
+        <div class="card">
+          <div class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg></div>
+          <h3>Feeding &amp; reminders</h3>
+          <p>Hay, veg, vitamin C, cage clean. Set the rhythm once per pig and get a quiet reminder — not a guilt-trip notification storm.</p>
+        </div>
+
+      </div>
+    </div>
+  </section>
+
+  <!-- PRICE -->
+  <div class="price">
+    <div class="wrap">
+      <div class="price-inner">Free during beta. <b>3€/year</b> after — about the price of a good bag of treats.</div>
+    </div>
+  </div>
+
+  <!-- WAITLIST -->
+  <section class="wl band" id="waitlist">
+    <div class="wrap narrow">
+      <h2>Want in on the beta?</h2>
+      <p class="sub">Leave your email and we'll send one message when the Android build is ready. No newsletter, no spam, no pig facts you didn't ask for.</p>
+
+      <!-- Replace YOUR_FORM_ID below with your real Formspree form ID (e.g. action="https://formspree.io/f/xbjnqkdo") -->
+      <form action="https://formspree.io/f/YOUR_FORM_ID" method="POST">
+        <input type="email" name="email" placeholder="you@example.com" aria-label="Your email address" required>
+        <input type="hidden" name="_subject" value="Wheekly beta signup">
+        <button class="btn" type="submit">Join the waitlist</button>
+      </form>
+
+      <p class="alt">Or ping us on <a href="https://www.reddit.com/r/guineapigs/" rel="noopener">r/guineapigs</a> — we're there most days.</p>
+    </div>
+  </section>
+
+</main>
+
+<footer>
+  <div class="wrap foot">
+    <span>© 2026 Wheekly · made by guinea pig people</span>
+    <span>wheek wheek.</span>
+  </div>
+</footer>
+
+</body>
+</html>
