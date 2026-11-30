@@ -21,7 +21,7 @@ export async function viewPig(id) {
   const sum = weightSummary(pts);
   const alert = weightDropAlert(pts);
   const age = ageLabel(pig.birthdate);
-  const due = tasks.filter((t) => t.state !== 'upcoming');
+  const due = tasks.filter((t) => t.state === 'overdue' || t.state === 'today');
   const total = visits.reduce((acc, v) => acc + (Number(v.cost) || 0), 0);
   symptoms.sort((a, b) => String(b.date).localeCompare(String(a.date)));
   visits.sort((a, b) => String(b.date).localeCompare(String(a.date)));

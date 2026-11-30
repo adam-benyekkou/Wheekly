@@ -4,7 +4,7 @@ import { db, getPigs, seedDefaults, STORES } from './db.js';
 import { esc } from './text.js';
 import { toast, openSheet, closeSheet, compressImage, emit, uid, confirmSheet } from './ui.js';
 import { pigFormHTML, taskFormHTML, symptomFormHTML, visitFormHTML } from './forms.js';
-import { todayISO } from './model.js';
+import { todayISO, everyFromDays } from './model.js';
 import { renderWeighFeedback, renderWeighToday, refreshWeigh } from './views/weigh.js';
 
 export const refresh = () => emit('wheekly:refresh');
@@ -32,6 +32,7 @@ export async function savePig(form) {
       createdAt: new Date().toISOString(),
     };
     await db.put('pigs', pig);
+    await extendDefaultsToPig(pig);
     closeSheet();
     toast(`${name} joined the herd`);
     if (location.hash.startsWith('#/weigh')) await refreshWeigh();
@@ -41,6 +42,14 @@ export async function savePig(form) {
     toast('Could not save that pig');
     btn.disabled = false; btn.textContent = 'Add pig';
   }
+}
+
+/** The three defaults follow every new pig (custom tasks keep their own scope). */
+async function extendDefaultsToPig(pig) {
+  const tasks = await db.all('tasks');
+  const touched = tasks.filter((t) => t.isDefault && t.scope === 'pigs' && !t.archivedAt && !(t.pigIds || []).includes(pig.id));
+  touched.forEach((t) => { t.pigIds = [...(t.pigIds || []), pig.id]; });
+  if (touched.length) await db.putMany('tasks', touched);
 }
 
 /* ------------------------------------------------------------------ */
@@ -66,11 +75,15 @@ export async function saveTask(form) {
   const name = String(fd.get('name') || '').trim();
   if (!name) { toast('Name the task first'); return; }
   const everyDays = Number(fd.get('everyDays')) || 7;
-  const scope = fd.get('scope') === 'household' ? 'household' : 'pig';
+  const scope = fd.get('scope') === 'household' ? 'household' : 'pigs';
+  const pigs = await getPigs();
   await db.put('tasks', {
-    id: uid(), name, everyDays, scope,
+    id: uid(), name,
     icon: scope === 'household' ? 'home' : 'heart',
-    createdAt: new Date().toISOString(),
+    every: everyFromDays(everyDays), scope,
+    pigIds: scope === 'pigs' ? pigs.map((p) => p.id) : [],
+    startDate: todayISO(), paused: false, archivedAt: null,
+    isDefault: false, createdAt: new Date().toISOString(),
   });
   closeSheet();
   toast(`“${name}” added`);

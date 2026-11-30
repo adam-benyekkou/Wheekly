@@ -1,11 +1,11 @@
 /* Wheekly — backup.js
    JSON backup: export, encoding/decoding of blobs, import. */
 import { db, STORES } from './db.js';
-import { todayISO } from './model.js';
+import { todayISO, migrateV1Snapshot } from './model.js';
 import { toast } from './ui.js';
 
 export async function exportBackup() {
-  const payload = { app: 'wheekly', version: 1, exportedAt: new Date().toISOString(), data: {} };
+  const payload = { app: 'wheekly', version: 2, exportedAt: new Date().toISOString(), data: {} };
   for (const name of Object.keys(STORES)) {
     const rows = await db.all(name);
     payload.data[name] = await Promise.all(rows.map((row) => encodeRecord(row)));
@@ -80,9 +80,16 @@ export async function importBackup(file) {
   const counts = Object.entries(parsed.data).map(([k, v]) => `${v.length} ${k}`).join(', ');
   if (!confirm(`Replace everything on this device with this backup?\n\n${counts}\n\nThis cannot be undone.`)) return;
   try {
+    // Decode everything first, then migrate v1 backups to the v2 shape.
+    const decoded = {};
+    for (const name of Object.keys(STORES)) {
+      decoded[name] = await Promise.all((parsed.data[name] || []).map(decodeRecord));
+    }
+    const isV1 = !parsed.version || Number(parsed.version) < 2;
+    const snapshot = isV1 ? migrateV1Snapshot(decoded) : decoded;
     for (const name of Object.keys(STORES)) {
       await db.clear(name);
-      const rows = await Promise.all((parsed.data[name] || []).map(decodeRecord));
+      const rows = snapshot[name] || [];
       if (rows.length) await db.putMany(name, rows);
     }
     toast('Backup restored');

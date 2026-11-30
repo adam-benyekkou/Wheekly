@@ -58,7 +58,7 @@ export async function refreshBadge() {
     const pigs = await getPigs();
     if (!pigs.length) { badge.hidden = true; return; }
     const rows = await careRows();
-    const n = rows.filter((r) => r.state !== 'upcoming' && r.state !== 'paused').length;
+    const n = rows.filter((r) => r.state === 'overdue' || r.state === 'today').length;
     badge.textContent = n > 9 ? '9+' : String(n);
     badge.hidden = n === 0;
   } catch { badge.hidden = true; }

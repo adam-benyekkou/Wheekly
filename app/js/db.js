@@ -1,11 +1,18 @@
 /* Wheekly — db.js
-   IndexedDB access, schema and query helpers. All data stays on this device. */
-import { uid, todayISO } from './model.js';
-import { computeCareRows } from './model.js';
+   IndexedDB access, schema and migrations. All data stays on this device. */
+import { uid, todayISO, migrateV1Snapshot, computeCareRows } from './model.js';
+import { toast } from './ui.js';
 
 export const DB_NAME = 'wheekly';
-export const DB_VERSION = 1;
+export const DB_VERSION = 2;
 
+/* v2 schema notes
+   tasks  : {id, name, icon, every:{n,unit}, scope:'household'|'pigs', pigIds:[], startDate,
+             paused, archivedAt, isDefault, createdAt}
+   logs   : {id, taskId, pigId|null, date, createdAt, skipped?}
+   symptoms: dossier {id, pigId, title, status:'open'|'resolved', startDate, date, resolvedAt, createdAt}
+   photos : check-in {id, symptomId, takenAt, note, blob, createdAt}
+*/
 export const STORES = {
   pigs: { keyPath: 'id', indexes: [['createdAt']] },
   weights: { keyPath: 'id', indexes: [['pigId'], ['at']] },
@@ -18,25 +25,82 @@ export const STORES = {
 
 let dbPromise = null;
 
+function createSchema(idb) {
+  for (const [name, def] of Object.entries(STORES)) {
+    if (idb.objectStoreNames.contains(name)) continue;
+    const store = idb.createObjectStore(name, { keyPath: def.keyPath });
+    for (const idx of def.indexes) store.createIndex(idx[0], idx[0]);
+  }
+}
+
+const reqP = (request) => new Promise((resolve, reject) => {
+  request.onsuccess = () => resolve(request.result);
+  request.onerror = () => reject(request.error);
+});
+
+/**
+ * v1 → v2: rewrite tasks (everyDays → every, scope 'pig' → 'pigs' + pigIds,
+ * startDate anchor), turn symptom entries into dossiers and photos into
+ * dated check-ins. Runs inside the version-change transaction.
+ */
+async function migrateV1(idb, tx) {
+  if (!idb.objectStoreNames.contains('tasks')) return;
+  const tasks = await reqP(tx.objectStore('tasks').getAll());
+  const pigs = await reqP(tx.objectStore('pigs').getAll());
+  const logs = await reqP(tx.objectStore('logs').getAll());
+  const symptoms = idb.objectStoreNames.contains('symptoms') ? await reqP(tx.objectStore('symptoms').getAll()) : [];
+  const photos = idb.objectStoreNames.contains('photos') ? await reqP(tx.objectStore('photos').getAll()) : [];
+
+  const next = migrateV1Snapshot({ pigs, tasks, logs, symptoms, photos });
+
+  const tStore = tx.objectStore('tasks');
+  for (const t of next.tasks) tStore.put(t);
+  if (idb.objectStoreNames.contains('symptoms')) {
+    const sStore = tx.objectStore('symptoms');
+    for (const s of next.symptoms) sStore.put(s);
+  }
+  if (idb.objectStoreNames.contains('photos')) {
+    const pStore = tx.objectStore('photos');
+    for (const c of next.photos) pStore.put(c);
+  }
+}
+
 export function dbOpen() {
   if (dbPromise) return dbPromise;
   dbPromise = new Promise((resolve, reject) => {
     const req = indexedDB.open(DB_NAME, DB_VERSION);
-    req.onupgradeneeded = () => {
+    req.onupgradeneeded = (event) => {
       const idb = req.result;
-      for (const [name, def] of Object.entries(STORES)) {
-        if (idb.objectStoreNames.contains(name)) continue;
-        const store = idb.createObjectStore(name, { keyPath: def.keyPath });
-        for (const idx of def.indexes) store.createIndex(idx[0], idx[0]);
+      const tx = req.transaction;
+      const oldVersion = event.oldVersion || 0;
+      createSchema(idb);
+      if (oldVersion >= 1 && oldVersion < 2) {
+        migrateV1(idb, tx).catch((err) => {
+          console.error('Wheekly: migration v1 → v2 failed', err);
+          try { tx.abort(); } catch {}
+        });
       }
     };
-    req.onsuccess = () => resolve(req.result);
+    req.onsuccess = () => {
+      const idb = req.result;
+      idb.onversionchange = () => {
+        idb.close();
+        dbPromise = null;
+        toast('Wheekly was updated in another tab — reload to keep your log in sync.');
+      };
+      idb.onclose = () => { dbPromise = null; };
+      resolve(idb);
+    };
     req.onerror = () => reject(req.error);
+    req.onblocked = () => {
+      toast('Close Wheekly in your other tabs, then reload to finish updating.');
+    };
   });
   return dbPromise;
 }
 
-function withStore(name, mode, fn) {
+/** Run `fn(store)` inside one transaction; optional multi-store support. */
+export function withStore(name, mode, fn) {
   return dbOpen().then((idb) => new Promise((resolve, reject) => {
     const tx = idb.transaction(name, mode);
     const store = tx.objectStore(name);
@@ -62,16 +126,38 @@ export const db = {
   del: (name, id) => withStore(name, 'readwrite', (s) => { s.delete(id); }),
   clear: (name) => withStore(name, 'readwrite', (s) => { s.clear(); }),
   byIndex: (name, index, value) => withStore(name, 'readonly', (s) => reqVal(s.index(index).getAll(value))),
+
+  /**
+   * One transaction across several stores. `work` receives {storeName: store}.
+   * The whole transaction is committed only if `work` resolves; any throw
+   * aborts it, so a failed import leaves the previous data untouched.
+   */
+  transaction: (names, mode, work) => dbOpen().then((idb) => new Promise((resolve, reject) => {
+    let tx;
+    try { tx = idb.transaction(names, mode); } catch (err) { reject(err); return; }
+    const stores = {};
+    for (const name of names) stores[name] = tx.objectStore(name);
+    tx.oncomplete = () => resolve(true);
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error || new Error('Transaction aborted'));
+    Promise.resolve()
+      .then(() => work(stores, tx))
+      .catch((err) => {
+        try { tx.abort(); } catch {}
+        reject(err);
+      });
+  })),
 };
 
 export async function seedDefaults() {
   const tasks = await db.all('tasks');
   if (tasks.length) return;
   const now = new Date().toISOString();
+  const base = { scope: 'pigs', pigIds: [], startDate: todayISO(), paused: false, archivedAt: null, isDefault: true, createdAt: now };
   await db.putMany('tasks', [
-    { id: uid(), name: 'Vitamin C', everyDays: 1, scope: 'pig', icon: 'pill', isDefault: true, createdAt: now },
-    { id: uid(), name: 'Nail trim', everyDays: 28, scope: 'pig', icon: 'scissors', isDefault: true, createdAt: now },
-    { id: uid(), name: 'Cage clean', everyDays: 7, scope: 'household', icon: 'basket', isDefault: true, createdAt: now },
+    { id: uid(), name: 'Vitamin C', every: { n: 1, unit: 'day' }, icon: 'pill', ...base },
+    { id: uid(), name: 'Nail trim', every: { n: 4, unit: 'week' }, icon: 'scissors', ...base },
+    { id: uid(), name: 'Cage clean', every: { n: 1, unit: 'week' }, icon: 'basket', ...base, scope: 'household' },
   ]);
 }
 

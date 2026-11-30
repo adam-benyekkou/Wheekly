@@ -1,0 +1,287 @@
+/* Unit tests for app/js/model.js — run with `node --test app/tests/` */
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  addDays, addMonths, addFrequency, daysBetween, everyFromDays, taskV1ToV2, migrateV1Snapshot,
+  computeCareRows, careLabel, weightDropAlert, weightGuard, weightSummary, everyLabel,
+} from '../js/model.js';
+
+/* ------------------------------------------------------------------ */
+/* dates                                                               */
+/* ------------------------------------------------------------------ */
+test('addDays crosses months and years', () => {
+  assert.equal(addDays('2026-01-31', 1), '2026-02-01');
+  assert.equal(addDays('2026-12-31', 1), '2027-01-01');
+  assert.equal(addDays('2026-03-28', 8), '2026-04-05');
+});
+
+test('addMonths clamps to the end of the month', () => {
+  assert.equal(addMonths('2026-01-31', 1), '2026-02-28');
+  assert.equal(addMonths('2024-01-31', 1), '2024-02-29');
+  assert.equal(addMonths('2026-03-31', 1), '2026-04-30');
+  assert.equal(addMonths('2026-05-15', 12), '2027-05-15');
+  assert.equal(addMonths('2026-08-31', 6), '2027-02-28');
+});
+
+test('addFrequency handles days, weeks and calendar months', () => {
+  assert.equal(addFrequency('2026-11-30', { n: 1, unit: 'day' }), '2026-12-01');
+  assert.equal(addFrequency('2026-11-30', { n: 4, unit: 'week' }), '2026-12-28');
+  assert.equal(addFrequency('2026-01-31', { n: 1, unit: 'month' }), '2026-02-28');
+  assert.equal(addFrequency('2026-11-30', { n: 3, unit: 'month' }), '2027-02-28');
+});
+
+test('daysBetween is exact across DST changes', () => {
+  // Europe/Paris springs forward on 2026-03-29 and falls back on 2026-10-25.
+  assert.equal(daysBetween('2026-03-28', '2026-03-30'), 2);
+  assert.equal(daysBetween('2026-10-24', '2026-10-26'), 2);
+  assert.equal(daysBetween('2026-11-30', '2026-11-23'), -7);
+  assert.equal(daysBetween('2026-11-30', '2026-11-30'), 0);
+});
+
+/* ------------------------------------------------------------------ */
+/* care schedule                                                       */
+/* ------------------------------------------------------------------ */
+const pig = (id, createdAt = '2026-01-01T09:00:00.000Z') => ({ id, name: id, createdAt });
+const task = (over = {}) => ({
+  id: 'task-1', name: 'Vitamin C', icon: 'pill',
+  every: { n: 1, unit: 'day' }, scope: 'pigs', pigIds: ['p1'],
+  startDate: '2026-11-01', paused: false, archivedAt: null, isDefault: true,
+  createdAt: '2026-11-01T08:00:00.000Z', ...over,
+});
+
+test('no log: due = startDate + frequency, never "due today" by default', () => {
+  const rows = computeCareRows({
+    tasks: [task({ every: { n: 4, unit: 'week' }, startDate: '2026-11-01' })],
+    pigs: [pig('p1')], logs: [], today: '2026-11-02',
+  });
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].due, '2026-11-29');
+  assert.equal(rows[0].state, 'upcoming');
+  assert.equal(rows[0].delta, 27);
+});
+
+test('a pig added later is anchored on its own creation date', () => {
+  const rows = computeCareRows({
+    tasks: [task({ every: { n: 1, unit: 'week' }, pigIds: ['p1', 'p2'] })],
+    pigs: [pig('p1', '2026-01-01T09:00:00.000Z'), pig('p2', '2026-11-29T10:00:00.000Z')],
+    logs: [], today: '2026-11-30',
+  });
+  const p2 = rows.find((r) => r.pigId === 'p2');
+  assert.equal(p2.due, '2026-12-06');
+  assert.equal(p2.state, 'upcoming');
+});
+
+test('last log + frequency drives the next due date', () => {
+  const rows = computeCareRows({
+    tasks: [task({ every: { n: 2, unit: 'week' } })],
+    pigs: [pig('p1')],
+    logs: [
+      { id: 'l1', taskId: 'task-1', pigId: 'p1', date: '2026-11-10' },
+      { id: 'l2', taskId: 'task-1', pigId: 'p1', date: '2026-11-20' },
+    ],
+    today: '2026-11-30',
+  });
+  assert.equal(rows[0].last.date, '2026-11-20');
+  assert.equal(rows[0].due, '2026-12-04');
+  assert.equal(rows[0].state, 'upcoming');
+});
+
+test('overdue / today / upcoming states', () => {
+  const logs = (date) => [{ id: 'l', taskId: 'task-1', pigId: 'p1', date }];
+  const state = (date, today) => computeCareRows({
+    tasks: [task()], pigs: [pig('p1')], logs: logs(date), today,
+  })[0].state;
+  assert.equal(state('2026-11-20', '2026-11-30'), 'overdue');
+  assert.equal(state('2026-11-29', '2026-11-30'), 'today');
+  assert.equal(state('2026-11-30', '2026-11-30'), 'upcoming');
+});
+
+test('paused tasks are parked, archived tasks disappear', () => {
+  const base = { pigs: [pig('p1')], logs: [], today: '2026-11-30' };
+  const paused = computeCareRows({ ...base, tasks: [task({ paused: true })] });
+  assert.equal(paused.length, 1);
+  assert.equal(paused[0].state, 'paused');
+  assert.equal(careLabel(paused[0]), 'Paused');
+
+  const archived = computeCareRows({ ...base, tasks: [task({ archivedAt: '2026-11-20T10:00:00Z' })] });
+  assert.equal(archived.length, 0);
+});
+
+test('scope: household is one row, pigs scope follows pigIds', () => {
+  const rows = computeCareRows({
+    tasks: [
+      task({ id: 'h', scope: 'household', pigIds: [] }),
+      task({ id: 'p', scope: 'pigs', pigIds: ['p2'] }),
+    ],
+    pigs: [pig('p1'), pig('p2')], logs: [], today: '2026-11-30',
+  });
+  assert.equal(rows.filter((r) => r.task.id === 'h').length, 1);
+  assert.equal(rows.filter((r) => r.task.id === 'h')[0].pigId, null);
+  assert.deepEqual(rows.filter((r) => r.task.id === 'p').map((r) => r.pigId), ['p2']);
+});
+
+test('one row per (task, pig) — no duplicates between careRows and tasksForPig', () => {
+  const rows = computeCareRows({
+    tasks: [task({ pigIds: ['p1', 'p2'] })],
+    pigs: [pig('p1'), pig('p2'), pig('p3')], logs: [], today: '2026-11-30',
+  });
+  assert.equal(rows.length, 2);
+  assert.deepEqual([...new Set(rows.map((r) => `${r.task.id}|${r.pigId}`))].length, 2);
+});
+
+test('careLabel wording', () => {
+  assert.equal(careLabel({ state: 'overdue', delta: -3 }), '3 days overdue');
+  assert.equal(careLabel({ state: 'today', delta: 0 }), 'Due today');
+  assert.equal(careLabel({ state: 'upcoming', delta: 1 }), 'Due tomorrow');
+  assert.equal(careLabel({ state: 'upcoming', delta: 5 }), 'Due in 5 days');
+});
+
+/* ------------------------------------------------------------------ */
+/* weight alert                                                        */
+/* ------------------------------------------------------------------ */
+const pt = (at, grams) => ({ id: at + grams, at, grams });
+
+test('no alert from a single weigh-in', () => {
+  assert.equal(weightDropAlert([pt('2026-11-30', 500)]), null);
+  assert.equal(weightDropAlert([]), null);
+});
+
+test('two weigh-ins on the same day never alert', () => {
+  assert.equal(weightDropAlert([pt('2026-11-30', 600), pt('2026-11-30', 500)]), null);
+});
+
+test('alert window is 7 to 14 days', () => {
+  // 6 days: too short to be a trend
+  assert.equal(weightDropAlert([pt('2026-11-24', 600), pt('2026-11-30', 500)]), null);
+  // 7 days: fires
+  assert.ok(weightDropAlert([pt('2026-11-23', 600), pt('2026-11-30', 500)]));
+  // 14 days: fires
+  assert.ok(weightDropAlert([pt('2026-11-16', 600), pt('2026-11-30', 500)]));
+  // 15 days: out of the window
+  assert.equal(weightDropAlert([pt('2026-11-15', 600), pt('2026-11-30', 500)]), null);
+});
+
+test('alert needs 85 g OR 7 % of the reference weight', () => {
+  // 80 g on 1.5 kg = 5.3 % → no
+  assert.equal(weightDropAlert([pt('2026-11-23', 1500), pt('2026-11-30', 1420)]), null);
+  // 84 g on 1.4 kg = 6 % → no, but 85 g would pass the gram rule
+  assert.equal(weightDropAlert([pt('2026-11-23', 1400), pt('2026-11-30', 1316)]), null);
+  assert.ok(weightDropAlert([pt('2026-11-23', 1400), pt('2026-11-30', 1315)]));
+  // 60 g on 450 g = 13 % → yes (small pig, percentage rule)
+  assert.ok(weightDropAlert([pt('2026-11-23', 450), pt('2026-11-30', 390)]));
+  // 40 g on 450 g = 8.9 % → yes
+  assert.ok(weightDropAlert([pt('2026-11-23', 450), pt('2026-11-30', 410)]));
+  // 20 g on 450 g = 4.4 % → no
+  assert.equal(weightDropAlert([pt('2026-11-23', 450), pt('2026-11-30', 430)]), null);
+});
+
+test('a gain never alerts, and the reference is the most recent one in the window', () => {
+  assert.equal(weightDropAlert([pt('2026-11-20', 500), pt('2026-11-30', 560)]), null);
+  const alert = weightDropAlert([
+    pt('2026-11-16', 900), pt('2026-11-23', 700), pt('2026-11-30', 600),
+  ]);
+  assert.equal(alert.from.at, '2026-11-23');
+  assert.equal(alert.days, 7);
+  assert.equal(alert.delta, 100);
+});
+
+test('weight guard flags a jump above 10 % of the last weigh-in', () => {
+  const pts = [pt('2026-11-23', 500)];
+  assert.equal(weightGuard(pts, 545), null);
+  assert.ok(weightGuard(pts, 551));
+  assert.ok(weightGuard(pts, 440));
+  assert.equal(weightGuard([], 500), null);
+  const guard = weightGuard(pts, 600);
+  assert.equal(Math.round(guard.pct), 20);
+});
+
+test('weightSummary is the delta against the previous point', () => {
+  assert.deepEqual(weightSummary([]), { latest: null, delta: null });
+  const sum = weightSummary([pt('2026-11-23', 500), pt('2026-11-30', 520)]);
+  assert.equal(sum.delta, 20);
+});
+
+/* ------------------------------------------------------------------ */
+/* migration v1 → v2                                                   */
+/* ------------------------------------------------------------------ */
+test('everyFromDays picks the natural unit', () => {
+  assert.deepEqual(everyFromDays(1), { n: 1, unit: 'day' });
+  assert.deepEqual(everyFromDays(2), { n: 2, unit: 'day' });
+  assert.deepEqual(everyFromDays(7), { n: 1, unit: 'week' });
+  assert.deepEqual(everyFromDays(14), { n: 2, unit: 'week' });
+  assert.deepEqual(everyFromDays(28), { n: 4, unit: 'week' });
+  assert.deepEqual(everyFromDays(30), { n: 1, unit: 'month' });
+  assert.deepEqual(everyFromDays(90), { n: 3, unit: 'month' });
+  assert.equal(everyLabel(everyFromDays(28)), 'every 4 weeks');
+  assert.equal(everyLabel(everyFromDays(1)), 'every day');
+});
+
+test('v1 "pig" tasks become "pigs" tasks with every existing pig', () => {
+  const pigs = [{ id: 'p1', name: 'Choupi' }, { id: 'p2', name: 'Pico' }];
+  const v1 = { id: 't1', name: 'Nail trim', everyDays: 28, scope: 'pig', icon: 'scissors', isDefault: true, createdAt: '2026-11-20T10:00:00.000Z' };
+  const v2 = taskV1ToV2(v1, pigs, []);
+  assert.equal(v2.scope, 'pigs');
+  assert.deepEqual(v2.pigIds, ['p1', 'p2']);
+  assert.deepEqual(v2.every, { n: 4, unit: 'week' });
+  assert.equal(v2.startDate, '2026-11-20');
+  assert.equal(v2.paused, false);
+  assert.equal(v2.archivedAt, null);
+  assert.equal(v2.isDefault, true);
+  assert.equal(v2.everyDays, undefined);
+});
+
+test('v1 startDate comes from the oldest log of that task', () => {
+  const v1 = { id: 't1', name: 'Vitamin C', everyDays: 1, scope: 'pig', createdAt: '2026-01-01T10:00:00.000Z' };
+  const logs = [
+    { id: 'l1', taskId: 't1', pigId: 'p1', date: '2026-06-10' },
+    { id: 'l2', taskId: 't1', pigId: 'p2', date: '2026-03-02' },
+    { id: 'l3', taskId: 'other', pigId: 'p1', date: '2025-12-01' },
+  ];
+  assert.equal(taskV1ToV2(v1, [{ id: 'p1' }], logs).startDate, '2026-03-02');
+});
+
+test('household tasks keep an empty pigIds array', () => {
+  const v2 = taskV1ToV2({ id: 'h', name: 'Cage clean', everyDays: 7, scope: 'household', createdAt: '2026-11-01T00:00:00Z' }, [{ id: 'p1' }], []);
+  assert.equal(v2.scope, 'household');
+  assert.deepEqual(v2.pigIds, []);
+  assert.deepEqual(v2.every, { n: 1, unit: 'week' });
+  assert.equal(Array.isArray(v2.pigIds), true);
+});
+
+test('migrateV1Snapshot upgrades tasks, symptoms and photos without losing data', () => {
+  const snapshot = {
+    pigs: [{ id: 'p1', name: 'Choupi' }],
+    tasks: [{ id: 't1', name: 'Vitamin C', everyDays: 1, scope: 'pig', isDefault: true, createdAt: '2026-11-01T09:00:00.000Z' }],
+    logs: [{ id: 'l1', taskId: 't1', pigId: 'p1', date: '2026-11-10' }],
+    weights: [{ id: 'w1', pigId: 'p1', grams: 500, at: '2026-11-29' }],
+    visits: [{ id: 'v1', pigId: 'p1', date: '2026-11-20', cost: 40 }],
+    symptoms: [{ id: 's1', pigId: 'p1', title: 'Crusty nose', date: '2026-11-10', createdAt: '2026-11-10T09:00:00Z' }],
+    photos: [
+      { id: 'ph1', symptomId: 's1', takenAt: '2026-11-10', blob: 'blob-A' },
+      { id: 'ph2', symptomId: 's1', takenAt: '2026-11-12', blob: 'blob-B' },
+    ],
+  };
+  const v2 = migrateV1Snapshot(snapshot);
+  assert.equal(v2.pigs.length, 1);
+  assert.equal(v2.weights.length, 1);
+  assert.equal(v2.visits.length, 1);
+  assert.equal(v2.logs.length, 1);
+  assert.deepEqual(v2.tasks[0].pigIds, ['p1']);
+  assert.equal(v2.tasks[0].startDate, '2026-11-10');
+  assert.equal(v2.symptoms[0].status, 'open');
+  assert.equal(v2.symptoms[0].startDate, '2026-11-10');
+  assert.equal(v2.symptoms[0].title, 'Crusty nose');
+  assert.equal(v2.photos.length, 2);
+  assert.equal(v2.photos[0].note, '');
+  assert.equal(v2.photos[1].takenAt, '2026-11-12');
+  // the input snapshot is left untouched
+  assert.equal(snapshot.tasks[0].everyDays, 1);
+  assert.equal(snapshot.tasks[0].pigIds, undefined);
+});
+
+test('migrateV1Snapshot does not invent pigs or tasks', () => {
+  const v2 = migrateV1Snapshot({});
+  assert.deepEqual(v2.pigs, []);
+  assert.deepEqual(v2.tasks, []);
+  assert.deepEqual(v2.photos, []);
+});

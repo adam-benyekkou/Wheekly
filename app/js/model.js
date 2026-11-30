@@ -154,40 +154,119 @@ export function taskEvery(task) {
 /**
  * The single source of truth for "what is due" — used by care rows, the pig
  * page and the tab badge. No IndexedDB, no DOM.
+ *
+ * Due date = last log for that (task, pig) + frequency. Without a log the
+ * anchor is max(task.startDate, pig creation date): a task created or a pig
+ * added later never invents a "due today" pile-up, and a new pig never
+ * inherits weeks of overdue reminders. Archived tasks are skipped; paused
+ * tasks are returned with state 'paused' so views can park them.
  */
-export function computeCareRows({ tasks, pigs, logs, today = todayISO() }) {
+export function computeCareRows({ tasks, pigs, logs, today = todayISO(), includeArchived = false }) {
   const lastByKey = new Map();
   for (const l of logs || []) {
     const key = l.taskId + '|' + (l.pigId || '-');
-    if (!lastByKey.has(key) || l.date > lastByKey.get(key)) lastByKey.set(key, l.date);
+    const prev = lastByKey.get(key);
+    if (!prev || String(l.date) > String(prev.date)) lastByKey.set(key, l);
   }
   const rows = [];
   for (const task of tasks || []) {
+    if (task.archivedAt && !includeArchived) continue;
     for (const target of taskTargets(task, pigs || [])) {
       const last = lastByKey.get(task.id + '|' + (target.id || '-')) || null;
-      const due = last ? addFrequency(last, taskEvery(task)) : today;
+      const anchor = (last && last.date) || careAnchor(task, target, today);
+      const due = addFrequency(anchor, taskEvery(task));
       const delta = daysBetween(today, due);
       rows.push({
         task, pigId: target.id, pigName: target.name,
         last, due, delta,
-        state: !last ? 'new' : dueState(delta),
+        state: task.paused ? 'paused' : dueState(delta),
         hasLog: !!last,
       });
     }
   }
-  const rank = { overdue: 0, today: 1, new: 2, upcoming: 3 };
+  const rank = { overdue: 0, today: 1, upcoming: 2, paused: 3 };
   rows.sort((a, b) => (rank[a.state] - rank[b.state]) || a.delta - b.delta || String(a.task.name).localeCompare(String(b.task.name)));
   return rows;
 }
 
 /** Human label for a care row ("3 days overdue", "Due today", …). */
 export function careLabel(row) {
+  if (row.state === 'paused') return 'Paused';
   const n = Math.abs(row.delta);
   if (row.state === 'overdue') return `${plural(n, 'day', 'days')} overdue`;
   if (row.state === 'today') return 'Due today';
-  if (row.state === 'new') return 'No record yet';
   if (n === 1) return 'Due tomorrow';
   return `Due in ${n} days`;
+}
+
+/* ------------------------------------------------------------------ */
+/* v1 → v2 data migration (pure, unit tested)                          */
+/* ------------------------------------------------------------------ */
+
+/** 28 → {n:4, unit:'week'}, 30 → {n:1, unit:'month'}, 3 → {n:3, unit:'day'}. */
+export function everyFromDays(days) {
+  const d = Math.max(1, Math.round(Number(days) || 1));
+  if (d % 30 === 0 && d >= 30) return { n: d / 30, unit: 'month' };
+  if (d % 7 === 0 && d >= 7) return { n: d / 7, unit: 'week' };
+  return { n: d, unit: 'day' };
+}
+
+export function taskV1ToV2(task, pigs = [], logs = [], today = todayISO()) {
+  const scope = task.scope === 'household' ? 'household' : 'pigs';
+  const dates = (logs || [])
+    .filter((l) => l.taskId === task.id)
+    .map((l) => l.date)
+    .filter(Boolean)
+    .sort();
+  const created = String(task.createdAt || '').slice(0, 10);
+  return {
+    id: task.id,
+    name: task.name,
+    icon: task.icon || (scope === 'household' ? 'home' : 'heart'),
+    every: task.every && task.every.n ? task.every : everyFromDays(task.everyDays),
+    scope,
+    pigIds: scope === 'household' ? [] : (pigs || []).map((p) => p.id),
+    startDate: dates[0] || created || today,
+    paused: false,
+    archivedAt: null,
+    isDefault: !!task.isDefault,
+    createdAt: task.createdAt || new Date().toISOString(),
+  };
+}
+
+/**
+ * Transform a v1 snapshot ({pigs, tasks, logs, symptoms, photos, weights, visits})
+ * into the v2 shape. Pure: blobs are passed through untouched. Used by the
+ * IndexedDB upgrade and by v1 backup import.
+ */
+export function migrateV1Snapshot(snapshot = {}) {
+  const pigs = snapshot.pigs || [];
+  const logs = snapshot.logs || [];
+  return {
+    pigs,
+    weights: snapshot.weights || [],
+    visits: snapshot.visits || [],
+    tasks: (snapshot.tasks || []).map((t) => taskV1ToV2(t, pigs, logs, snapshot.today)),
+    logs,
+    symptoms: (snapshot.symptoms || []).map((s) => ({
+      id: s.id,
+      pigId: s.pigId,
+      title: s.title,
+      status: s.status === 'resolved' ? 'resolved' : 'open',
+      startDate: s.startDate || s.date,
+      date: s.date || s.startDate,
+      resolvedAt: s.resolvedAt || null,
+      createdAt: s.createdAt || `${s.date || s.startDate || '1970-01-01'}T00:00:00.000Z`,
+    })),
+    photos: (snapshot.photos || []).map((p) => ({
+      id: p.id,
+      symptomId: p.symptomId,
+      takenAt: p.takenAt,
+      note: typeof p.note === 'string' ? p.note : '',
+      blob: p.blob,
+      createdAt: p.createdAt || null,
+    })),
+  };
 }
 
 /* ------------------------------------------------------------------ */

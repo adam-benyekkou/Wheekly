@@ -23,7 +23,7 @@ export async function viewHome() {
   }
 
   const rows = await careRows();
-  const attention = rows.filter((r) => r.state !== 'upcoming');
+  const attention = rows.filter((r) => r.state === 'overdue' || r.state === 'today');
   const alerts = [];
   const cards = [];
   for (const pig of pigs) {
