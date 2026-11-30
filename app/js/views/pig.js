@@ -93,7 +93,6 @@ export async function viewPig(id) {
     body = `<div class="card weight-card">
       <div class="weight-head">
         <div>
-          <span class="eyebrow">Latest weight</span>
           ${latest
             ? `<div class="big-value">${fmtGrams(latest.grams)}<small>g</small></div>
                <div class="weight-sub">${deltaChip(sum.delta)} <span class="tiny muted">${esc(fmtDate(latest.at))}</span></div>`

@@ -64,7 +64,7 @@ export async function viewSettings() {
   } catch {}
   const currency = getCurrency();
   const controlled = !!(navigator.serviceWorker && navigator.serviceWorker.controller);
-  return `<div class="page-head"><div><span class="eyebrow">Quiet settings</span><h1>More</h1><p>Appearance, backup, offline status and the small print.</p></div></div>
+  return `<div class="page-head"><div><h1>More</h1><p>Appearance, backup, offline status and the small print.</p></div></div>
 
   ${appearanceCard()}
 

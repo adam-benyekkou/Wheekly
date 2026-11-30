@@ -148,8 +148,8 @@ export function pigAvatar(pig, size = '') {
   return `<span class="${cls}" aria-hidden="true">${esc(initial)}</span>`;
 }
 
-export function pageHead(eyebrow, title, sub) {
-  return `<div class="page-head"><div>${eyebrow ? `<span class="eyebrow">${esc(eyebrow)}</span>` : ''}<h1>${esc(title)}</h1>${sub ? `<p>${esc(sub)}</p>` : ''}</div></div>`;
+export function pageHead(title, sub) {
+  return `<div class="page-head"><div><h1>${esc(title)}</h1>${sub ? `<p>${esc(sub)}</p>` : ''}</div></div>`;
 }
 
 /* SVG chart: last 8 weigh-ins. `interactive` makes each point a button that
@@ -217,8 +217,13 @@ export function deltaChip(delta) {
   return `<span class="delta ${cls}">${arrow} ${fmtGrams(Math.abs(delta))} g</span>`;
 }
 
-export function alertBlock(alert, pigName) {
+export function alertBlock(alert, pigName, opts = {}) {
   if (!alert) return '';
+  if (opts.compact) {
+    return `<div class="alert compact"><div class="alert-text">
+      <b>${esc(pigName)} is ${fmtGrams(alert.delta)} g lighter</b> than on ${esc(fmtShort(alert.from.at))}.
+      ${opts.pigId ? `<a class="alert-link" href="#/pig/${esc(opts.pigId)}?tab=weight">Details</a>` : ''}</div></div>`;
+  }
   return `<div class="alert">${icon('alert')}<div><b>Gentle heads-up — consider a check-in with your vet.</b>
     ${esc(pigName)} is ${fmtGrams(alert.delta)} g lighter than on ${esc(fmtDate(alert.from.at))} (${plural(alert.days, 'day', 'days')}). Weight can wobble with appetite, heat or a new food — this is a log, not a diagnosis.</div></div>`;
 }

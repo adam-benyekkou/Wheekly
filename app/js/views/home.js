@@ -49,7 +49,7 @@ export async function viewHome() {
   const dateLine = new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
 
   if (!pigs.length) {
-    return `${pageHead(greet, 'Today', dateLine)}
+    return `${pageHead(greet, dateLine)}
     <div class="card start-card">
       <div class="empty-art big" aria-hidden="true">${icon('pig')}</div>
       <h2>Start with one small pig</h2>
@@ -86,9 +86,9 @@ export async function viewHome() {
   if (shownWeigh.length) todo.push(...shownWeigh.map(({ pig, days, never }) => weighRowHTML(pig, days, never)));
   const hidden = attention.length - shownCare.length;
 
-  return `${pageHead(greet, 'Today', dateLine)}
+  return `${pageHead(greet, dateLine)}
 
-  ${alerts.map(({ pig, alert }) => alertBlock(alert, pig.name)).join('')}
+  ${alerts.map(({ pig, alert }) => alertBlock(alert, pig.name, { compact: true, pigId: pig.id })).join('')}
 
   <div class="section mt-18">
     <div class="section-head">

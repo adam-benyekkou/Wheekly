@@ -68,7 +68,7 @@ export async function viewCare() {
       ${rows.length ? rows.map(careRowHTML).join('') : emptyHtml || ''}
     </div>`;
 
-  return `${pageHead('Little routines', 'Care', 'Due and overdue, at a glance. No push notifications — just a list when you open it.')}
+  return `${pageHead('Care', 'Due and overdue, at a glance.')}
     <div class="btn-row care-new"><button class="btn ghost block" data-action="open-task-form">${icon('plus')} New care task</button></div>
 
     ${group('To do', attention, `<div class="empty calm-empty"><span class="empty-art">${icon('leaf')}</span>All clear today. Nothing is due.</div>`)}

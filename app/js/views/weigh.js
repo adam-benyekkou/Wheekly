@@ -9,12 +9,12 @@ import { weightSummary, weightDropAlert, fmtGrams, fmtDate, todayISO, everyLabel
 export async function viewWeigh() {
   const pigs = await getPigs();
   if (!pigs.length) {
-    return `${pageHead('Weigh-in', 'Who is on the scale?')}
+    return `${pageHead('Weigh-in', 'Add a pig first, then the scale has somewhere to put the number.')}
       <div class="empty"><span class="empty-art">${icon('scale')}</span>Add a pig first, then the scale has somewhere to put the number.<br><br><button class="btn sm" data-action="open-pig-form">${icon('plus')} Add a pig</button></div>`;
   }
   const params = new URLSearchParams((location.hash.split('?')[1]) || '');
   const preselect = params.get('pig') || '';
-  return `${pageHead('Weigh-in', 'Who is on the scale?', 'Put the pig on the scale first — then tap their face.')}
+  return `${pageHead('Who is on the scale?', 'Put the pig on the scale first — then tap their face.')}
     <div class="weigh-card">
       <label class="sr-only" for="grams">Weight in grams</label>
       <div class="grams-wrap">

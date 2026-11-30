@@ -107,14 +107,8 @@ small{font-size:.82rem}
 main{padding:6px 20px 24px;outline:none}
 
 /* ---------- shared type / blocks ---------- */
-.page-head{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin:10px 0 16px}
-.page-head .eyebrow{margin-bottom:6px}
+.page-head{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin:6px 0 14px}
 .page-head p{margin:4px 0 0;color:var(--text-soft);font-size:1rem;font-weight:600}
-.eyebrow{
-  display:inline-block;background:var(--accent-soft);color:var(--accent-soft-ink);
-  font-weight:800;font-size:.76rem;letter-spacing:.07em;text-transform:uppercase;
-  padding:4px 11px;border-radius:100px;
-}
 .section{margin:26px 0}
 .section-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
 .section-head h2{margin:0;font-size:1.08rem}
@@ -218,11 +212,18 @@ main{padding:6px 20px 24px;outline:none}
 
 .alert{
   display:flex;gap:11px;align-items:flex-start;margin-top:12px;
-  background:var(--accent-soft);border:1px solid var(--accent-soft);border-radius:18px;padding:12px 14px;
-  color:var(--accent-soft-ink);font-size:.875rem;font-weight:700;line-height:1.5;
+  background:var(--danger-soft);border:1px solid var(--danger-soft);border-radius:18px;padding:12px 14px;
+  color:var(--danger-ink);font-size:.875rem;font-weight:700;line-height:1.5;
 }
 .alert svg{width:20px;height:20px;flex:0 0 auto;margin-top:2px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
 .alert b{display:block;margin-bottom:1px}
+/* Home: two lines and a way to the detail — no paragraph. */
+.alert.compact{align-items:center;gap:10px;margin-top:8px;padding:10px 12px;font-size:.9rem;line-height:1.45}
+.alert.compact .alert-text{flex:1;min-width:0}
+.alert.compact .alert-text b{display:inline;margin:0}
+.alert-link{
+  display:inline;font-weight:900;color:inherit;text-decoration:underline;text-underline-offset:3px;
+}
 
 .weigh-card{background:var(--bg-alt);border-radius:20px;padding:18px}
 .grams-input{
@@ -525,7 +526,6 @@ hr.sep{border:0;border-top:1px solid var(--border);margin:16px 0}
 .seg[aria-selected="true"] svg{stroke:var(--accent)}
 .seg-badge{position:absolute;top:1px;right:4px;min-width:17px;height:17px;padding:0 4px;border-radius:100px;background:var(--accent);color:var(--accent-ink);font-size:.72rem;display:grid;place-items:center;border:2px solid var(--bg-alt)}
 .weight-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
-.weight-head .eyebrow{margin-bottom:8px}
 .weight-sub{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:2px}
 .empty-value{font-size:1.4rem;color:var(--text-soft)}
 .chart-hint{margin:10px 0 0}

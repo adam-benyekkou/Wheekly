@@ -18,7 +18,7 @@ export async function viewPigs() {
       <span class="last">${sum.latest ? `<b>${esc(fmtDate(sum.latest.at))}</b><span>last weigh-in</span>` : '<span class="pill due">new</span>'}</span>
     </a>`);
   }
-  return `${pageHead('Your herd', 'Pigs', plural(pigs.length, 'pig', 'pigs') + ' in your log')}
+  return `${pageHead('Pigs', plural(pigs.length, 'pig', 'pigs') + ' in your log')}
     <div class="btn-row mb-16"><button class="btn block" data-action="open-pig-form">${icon('plus')} Add a pig</button></div>
     ${pigs.length ? `<div class="pig-list">${rows.join('')}</div>` : `<div class="empty"><span class="empty-art">${icon('pig')}</span>No pigs yet. Add the first one — a name and a photo is plenty.</div>`}
     <p class="notice">A pig's profile keeps its own weight history, care tasks, symptom photos and vet visits together.</p>`;

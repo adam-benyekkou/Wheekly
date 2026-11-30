@@ -36,7 +36,7 @@ export async function viewPigPhotos(pigId) {
     </a>`);
   }
   return `<a class="link" href="#/pig/${esc(pig.id)}">← ${esc(pig.name)}</a>
-    ${pageHead('Symptom timeline', `Photos of ${pig.name}`, 'One dossier per thing you noticed. Add a dated photo as it changes — comparison gets honest.')}
+    ${pageHead(`Photos of ${pig.name}`, 'One dossier per thing you noticed. Add a dated photo as it changes — comparison gets honest.')}
     <div class="btn-row mb-16"><button class="btn block" data-action="open-symptom-form" data-pig="${esc(pig.id)}">${icon('camera')} New symptom dossier</button></div>
     <div class="row-meta row-meta">
       <span class="tiny muted">${plural(entries.length, 'dossier', 'dossiers')}</span>
@@ -65,7 +65,7 @@ export async function viewSymptom(id) {
     </div>` : '';
 
   return `<a class="link" href="#/pig/${esc(entry.pigId)}/photos">← ${esc(pig ? pig.name : 'Pig')}'s timeline</a>
-    ${pageHead(fmtDate(entry.startDate || entry.date), entry.title, pig ? `${pig.name} · ${resolved ? 'resolved' : 'open'}` : (resolved ? 'resolved' : 'open'))}
+    ${pageHead(entry.title, `${pig ? pig.name + ' · ' : ''}${resolved ? 'resolved' : 'open'} · started ${fmtDate(entry.startDate || entry.date)}`)}
     <div class="btn-row mb-8">
       <button class="btn sm" data-action="add-checkin" data-symptom="${esc(entry.id)}">${icon('camera')} Add check-in</button>
       <button class="btn ghost sm" data-action="edit-symptom" data-symptom="${esc(entry.id)}">${icon('edit')} Edit</button>
