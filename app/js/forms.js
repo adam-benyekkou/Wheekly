@@ -5,7 +5,7 @@
    active language; the text a person typed is never translated. */
 import { sheetHead, icon, blobURL } from './ui.js';
 import { esc } from './text.js';
-import { todayISO, everyLabel, normalizeEvery, taskEvery, taskTitle } from './model.js';
+import { todayISO, everyTitle, normalizeEvery, taskEvery, taskTitle, isValidISODate } from './model.js';
 import { t } from './i18n/index.js';
 
 const optional = () => `<span class="muted label-plain">${esc(t('common.optional'))}</span>`;
@@ -55,6 +55,9 @@ export function taskFormHTML(task = null, pigs = []) {
   const scope = editing && task.scope === 'household' ? 'household' : 'pigs';
   const chosen = editing && Array.isArray(task.pigIds) ? task.pigIds : [];
   const start = (task && task.startDate) || todayISO();
+  /* The date field starts on the task's own first due date when it has one,
+     otherwise on its historical start date, otherwise today. */
+  const prefill = editing && isValidISODate(task.firstDue) ? task.firstDue : start;
   return `${sheetHead(t(editing ? 'form.task.edit_title' : 'form.task.new_title'))}
   <form data-form="task" data-id="${esc(task && task.id || '')}" novalidate>
     <div class="field"><label for="task-name">${esc(t('form.task.name'))}</label>
@@ -74,7 +77,7 @@ export function taskFormHTML(task = null, pigs = []) {
             <option value="month" ${ev.unit === 'month' ? 'selected' : ''}>${esc(t('form.task.unit.month'))}</option>
           </select></div>
       </div>
-      <div class="hint" id="task-every-hint">${esc(everyLabel(ev))}</div>
+      <div class="hint" id="task-every-hint" aria-live="polite">${esc(everyTitle(ev))}</div>
     </div>
 
     <div class="field" id="task-pigs-field"><label>${esc(t('form.task.for_whom'))}</label>
@@ -90,8 +93,8 @@ export function taskFormHTML(task = null, pigs = []) {
       </div>
     </div>
 
-    <div class="field"><label for="task-start">${esc(t('form.task.start'))}</label>
-      <input id="task-start" name="startDate" type="date" value="${esc(start)}" max="${todayISO()}">
+    <div class="field"><label for="task-first-due">${esc(t('form.task.start'))}</label>
+      <input id="task-first-due" name="firstDue" type="date" value="${esc(prefill)}" data-prefill="${esc(prefill)}">
       <div class="hint">${esc(t('form.task.start_hint'))}</div>
     </div>
 

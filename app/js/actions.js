@@ -7,7 +7,7 @@ import { db, getPigs, seedDefaults, STORES, careRowFor, careRows } from './db.js
 import { esc } from './text.js';
 import { toast, openSheet, closeSheet, compressImage, emit, uid, confirmSheet, guarded, sheetHead } from './ui.js';
 import { pigFormHTML, taskFormHTML, symptomFormHTML, checkinFormHTML, visitFormHTML, weightFormHTML } from './forms.js';
-import { todayISO, normalizeEvery, isValidISODate, isValidId, everyLabel, fmtDate, fmtGrams, weightGuard, taskTitle } from './model.js';
+import { todayISO, normalizeEvery, isValidISODate, isValidId, isValidFrequencyInput, taskEvery, everyLabel, fmtDate, fmtGrams, weightGuard, taskTitle } from './model.js';
 import { renderWeighFeedback, renderWeighToday, refreshWeigh } from './views/weigh.js';
 import { updateCareRowEl, refreshCare } from './views/care.js';
 import { t } from './i18n/index.js';
@@ -128,15 +128,34 @@ export async function saveTask(form) {
     const picked = fd.getAll('pigIds').map(String).filter(isValidId);
     const pigIds = scope === 'household' ? [] : (picked.length ? picked : pigs.map((p) => p.id));
     if (scope === 'pigs' && pigs.length && !pigIds.length) { toast(t('toast.pick_pig')); return; }
-    const startDate = String(fd.get('startDate') || todayISO());
+    /* Free frequency: a whole number of days, weeks or months, 1 to 365. */
+    const rawN = String(fd.get('n') || '').trim();
+    if (!isValidFrequencyInput(rawN)) {
+      toast(t('form.task.freq_error'));
+      const nInput = form.querySelector('input[name=n]');
+      if (nInput) { nInput.focus(); if (nInput.select) nInput.select(); }
+      return;
+    }
+    const unit = String(fd.get('unit') || 'day');
+    const every = normalizeEvery({ n: rawN, unit });
+    /* First due date: the chosen one for a new task; on edit it is only
+       replaced when the person actually moved it, so simply saving an old
+       task never turns its past start date into a fresh anchor. */
+    const dueInput = form.querySelector('input[name=firstDue]');
+    const chosenFirst = String(fd.get('firstDue') || '');
+    const prefill = String(dueInput && dueInput.dataset.prefill || '');
+    let firstDue = existing && isValidISODate(existing.firstDue) ? existing.firstDue : '';
+    if (!existing) firstDue = isValidISODate(chosenFirst) ? chosenFirst : todayISO();
+    else if (isValidISODate(chosenFirst) && chosenFirst !== prefill) firstDue = chosenFirst;
     const task = {
       id: existing ? existing.id : uid(),
       name,
       icon: String(fd.get('icon') || 'heart'),
-      every: normalizeEvery({ n: fd.get('n'), unit: String(fd.get('unit') || 'day') }),
+      every,
       scope,
       pigIds,
-      startDate: isValidISODate(startDate) ? startDate : todayISO(),
+      startDate: existing && isValidISODate(existing.startDate) ? existing.startDate : (firstDue || todayISO()),
+      ...(firstDue ? { firstDue } : {}),
       paused: !!fd.get('paused'),
       archivedAt: existing ? (existing.archivedAt || null) : null,
       isDefault: existing ? !!existing.isDefault : false,
@@ -251,7 +270,7 @@ export async function careMenu(taskId, pigId) {
       <button type="button" class="menu-item" data-action="care-undo" data-task="${esc(taskId)}" data-pig="${esc(pigId || '')}">${esc(t('sheet.undo_last'))}</button>
       <button type="button" class="menu-item" data-action="edit-task" data-task="${esc(taskId)}">${esc(t('sheet.edit_task'))}</button>
     </div>
-    <p class="tiny muted mt-10">${esc(row && row.last ? t('sheet.last_done', { date: fmtDate(row.last.date) }) : t('sheet.no_checkin'))} · ${esc(everyLabel(task.every))}</p>`, title);
+    <p class="tiny muted mt-10">${esc(row && row.last ? t('sheet.last_done', { date: fmtDate(row.last.date) }) : t('sheet.no_checkin'))} · ${esc(everyLabel(taskEvery(task)))}</p>`, title);
 }
 
 export async function careDateForm(taskId, pigId) {

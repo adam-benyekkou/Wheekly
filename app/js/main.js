@@ -1,7 +1,7 @@
 /* Wheekly — main.js
    Boot, router and event wiring. */
 import { dbOpen, seedDefaults, careRows, getPigs } from './db.js';
-import { todoCount } from './model.js';
+import { todoCount, everyTitle, isValidFrequencyInput } from './model.js';
 import { $, $$, icon, toast, closeSheet, trapSheetTab, revokeUrls, compressImage, blobURL, emit, on } from './ui.js';
 import { viewHome } from './views/home.js';
 import { viewPigs } from './views/pigs.js';
@@ -30,6 +30,18 @@ export function applyStaticI18n() {
   $$('[data-i18n]').forEach((el) => { el.textContent = t(el.dataset.i18n); });
   $$('[data-i18n-aria]').forEach((el) => el.setAttribute('aria-label', t(el.dataset.i18nAria)));
   applyLang(getLocale());
+}
+
+/** Live recap under the frequency fields: "Tous les 10 jours", "Chaque jour". */
+function refreshEveryHint(form) {
+  if (!form) return;
+  const hint = form.querySelector('#task-every-hint');
+  const n = form.querySelector('#task-n');
+  const unit = form.querySelector('#task-unit');
+  if (!hint || !n) return;
+  hint.textContent = isValidFrequencyInput(n.value)
+    ? everyTitle({ n: Number(n.value), unit: unit ? unit.value : 'day' })
+    : t('form.task.freq_error');
 }
 
 export async function route() {
@@ -195,6 +207,10 @@ document.addEventListener('click', (e) => {
 
 document.addEventListener('change', async (e) => {
   const input = e.target;
+  if ((input.id === 'task-n' || input.id === 'task-unit') && input.form && input.form.dataset.form === 'task') {
+    refreshEveryHint(input.form);
+    return;
+  }
   if (input.name === 'scope' && input.closest('form[data-form=task]')) {
     const block = document.getElementById('task-pigs-block');
     if (block) block.hidden = input.value === 'household';
@@ -238,6 +254,7 @@ document.addEventListener('change', async (e) => {
 
 document.addEventListener('input', (e) => {
   if (e.target && e.target.id === 'accent-color') setTheme({ palette: 'custom', custom: e.target.value });
+  if (e.target && e.target.id === 'task-n' && e.target.form) refreshEveryHint(e.target.form);
 });
 
 document.addEventListener('keydown', (e) => {
