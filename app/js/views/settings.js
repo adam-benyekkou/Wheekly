@@ -16,13 +16,23 @@ const PALETTE_KEYS = {
   dusk: 'settings.palette.dusk',
 };
 
+/* Swatches are generated from the palette table, never copied as hexes in CSS:
+   one source of truth (js/palettes.js), and a palette edit cannot drift. */
+const PALETTES = globalThis.WHEEKLY_PALETTES;
+
+function swatchPreview(id) {
+  const pal = PALETTES && PALETTES.PALETTES[id];
+  if (!pal) return '';
+  return `<span class="palette-preview" aria-hidden="true"><i style="background:${pal.bg}"></i><i style="background:${pal.surface}"></i><i style="background:${pal.accent}"></i></span>`;
+}
+
 function appearanceCard() {
   const theme = getTheme();
   const mode = resolveMode(theme.mode);
-  const pv = (id) => `<button class="palette-card pv-${id}" type="button" data-action="set-palette" data-palette="${id}"
+  const pv = (id) => `<button class="palette-card${id === 'dusk' ? ' palette-wide' : ''}" type="button" data-action="set-palette" data-palette="${id}"
       aria-pressed="${theme.palette === id}" aria-label="${esc(t(PALETTE_KEYS[id]) + (id === 'dusk' ? t('settings.palette.dark_warm') : ''))}">
       <span class="palette-check" aria-hidden="true">${icon('check')}</span>
-      <span class="palette-preview"><i role="img" aria-label="${esc(t('settings.background'))}"></i><i role="img" aria-label="${esc(t('settings.surface'))}"></i><i role="img" aria-label="${esc(t('settings.accent'))}"></i></span>
+      ${swatchPreview(id)}
       <b>${esc(t(PALETTE_KEYS[id]))}</b>
       <span>${esc(t(id === 'dusk' ? 'settings.dark_warm' : 'settings.light'))}</span>
     </button>`;

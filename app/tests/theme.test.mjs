@@ -16,7 +16,6 @@ test('app.css paints with tokens, not hard-coded colours', () => {
   const offenders = [];
   lines.forEach((line, i) => {
     if (/^\s*--[\w-]+:#[0-9a-f]{3,8};/i.test(line)) return;           // :root fallbacks
-    if (/\.pv-(cream|sage|lavender|apricot|dusk) i/.test(line)) return; // palette previews
     const hit = line.match(/#[0-9a-f]{6}\b/i);
     if (hit) offenders.push(`${i + 1}: ${line.trim()}`);
   });
@@ -24,10 +23,15 @@ test('app.css paints with tokens, not hard-coded colours', () => {
 });
 
 test('base type and secondary type stay at readable sizes', () => {
-  assert.match(css, /body\{[^}]*font-size:16px/);
-  const tiny = css.match(/\.tiny\{font-size:([\d.]+)rem\}/);
-  assert.ok(tiny && Number(tiny[1]) * 16 >= 13, 'secondary text is at least 13 px');
-  const tab = css.match(/\.tabbar a\{[^}]*font-size:([\d.]+)rem/);
+  const body = css.match(/--fs-body:([\d.]+)rem/);
+  assert.ok(body, '--fs-body is a token');
+  assert.ok(Number(body[1]) * 16 >= 16, `body is ${Number(body[1]) * 16}px`);
+  assert.match(css, /body\{[^}]*font-size:var\(--fs-body\)/, 'body consumes --fs-body');
+  const tiny = css.match(/\.tiny\{font-size:var\(--fs-meta\)\}/);
+  assert.ok(tiny, 'secondary text uses the meta size');
+  const meta = css.match(/--fs-meta:([\d.]+)rem/);
+  assert.ok(meta && Number(meta[1]) * 16 >= 16, 'meta text is at least 16 px');
+  const tab = css.match(/\.tabbar a\{[^}]*font-size:min\(([\d.]+)rem/);
   assert.ok(tab, 'tabbar link rule found');
   assert.ok(Number(tab[1]) * 16 >= 12, `tab labels are ${Number(tab[1]) * 16}px`);
 });
