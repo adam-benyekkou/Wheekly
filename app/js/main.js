@@ -119,6 +119,11 @@ document.addEventListener('click', (e) => {
 
 document.addEventListener('change', async (e) => {
   const input = e.target;
+  if (input.name === 'scope' && input.closest('form[data-form=task]')) {
+    const block = document.getElementById('task-pigs-block');
+    if (block) block.hidden = input.value === 'household';
+    return;
+  }
   if (input.id === 'import-file' && input.files && input.files[0]) {
     await importBackup(input.files[0]);
     input.value = '';

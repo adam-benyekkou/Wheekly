@@ -79,15 +79,17 @@ export function taskFormHTML(task = null, pigs = []) {
       <div class="hint" id="task-every-hint">${esc(everyLabel(ev))}</div>
     </div>
 
-    <div class="field"><label>Who is it for?</label>
+    <div class="field" id="task-pigs-field"><label>Who is it for?</label>
       <div class="radio-cards">
         <label><input type="radio" name="scope" value="pigs" ${scope === 'pigs' ? 'checked' : ''}><span>Chosen pigs<small>one reminder per pig</small></span></label>
         <label><input type="radio" name="scope" value="household" ${scope === 'household' ? 'checked' : ''}><span>The household<small>one shared reminder</small></span></label>
       </div>
-      <div class="chip-pick" id="task-pigs">
-        ${pigs.length ? pigs.map((p) => `<label class="chip"><input type="checkbox" name="pigIds" value="${esc(p.id)}" ${chosen.includes(p.id) ? 'checked' : ''}><span>${esc(p.name)}</span></label>`).join('') : '<span class="tiny muted">Add a pig first — the task will then follow every pig.</span>'}
+      <div id="task-pigs-block"${scope === 'household' ? ' hidden' : ''}>
+        <div class="chip-pick" id="task-pigs">
+          ${pigs.length ? pigs.map((p) => `<label class="chip"><input type="checkbox" name="pigIds" value="${esc(p.id)}" ${chosen.includes(p.id) ? 'checked' : ''}><span>${esc(p.name)}</span></label>`).join('') : '<span class="tiny muted">Add a pig first — the task will then follow every pig.</span>'}
+        </div>
+        <div class="hint">Untick a pig and this task stops appearing on its page.</div>
       </div>
-      <div class="hint">Untick a pig and this task stops appearing on its page.</div>
     </div>
 
     <div class="field"><label for="task-start">Start date</label>
