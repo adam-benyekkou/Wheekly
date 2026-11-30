@@ -10,17 +10,18 @@
    Any failure before step 5 leaves the existing log untouched; any failure
    inside step 5 aborts the transaction, which rolls every store back. */
 import { db, STORES } from './db.js';
-import { todayISO, migrateV1Snapshot, validateSnapshot } from './model.js';
+import { todayISO, migrateV1Snapshot, validateSnapshot, migrateTaskNames } from './model.js';
 import { toast, confirmSheet, guarded } from './ui.js';
 import { esc } from './text.js';
 import { getTheme, setTheme } from './theme.js';
+import { t, setLang, getLangPref } from './i18n/index.js';
 
 const MAX_FILE_BYTES = 200 * 1024 * 1024;
 const ALLOWED_IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 
 /** Local-only preferences that belong with the log. */
 export function readSettings() {
-  const out = { theme: getTheme() };
+  const out = { theme: getTheme(), lang: getLangPref() };
   try {
     out.currency = localStorage.getItem('wheekly.currency') || '';
     out.lastExport = localStorage.getItem('wheekly.lastExport') || '';
@@ -46,7 +47,7 @@ export async function exportBackup() {
   a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 4000);
   try { localStorage.setItem('wheekly.lastExport', new Date().toISOString()); } catch { /* storage blocked */ }
-  toast('Backup downloaded');
+  toast(t('toast.backup_downloaded'));
 }
 
 export async function encodeRecord(record) {
@@ -77,17 +78,17 @@ export function blobToDataURL(blob) {
 export function dataURLToBlob(dataUrl) {
   const text = String(dataUrl || '');
   const comma = text.indexOf(',');
-  if (comma < 0) throw new Error('Malformed image data in the backup');
+  if (comma < 0) throw new Error(t('backup.bad_image_data'));
   const meta = text.slice(0, comma);
   const b64 = text.slice(comma + 1);
   const type = (meta.match(/data:([^;]+)/) || [])[1] || '';
-  if (!ALLOWED_IMAGE_TYPES.has(type)) throw new Error(`Unsupported image type “${type || 'unknown'}” — only JPEG, PNG and WebP are accepted`);
-  if (Math.ceil((b64.length * 3) / 4) > 20 * 1024 * 1024) throw new Error('A photo in this backup is larger than 20 MB');
+  if (!ALLOWED_IMAGE_TYPES.has(type)) throw new Error(t('backup.bad_image_type', { type: type || t('common.unknown') }));
+  if (Math.ceil((b64.length * 3) / 4) > 20 * 1024 * 1024) throw new Error(t('backup.photo_too_big'));
   let bin;
   try {
     bin = atob(b64);
   } catch {
-    throw new Error('A photo in this backup is not readable');
+    throw new Error(t('backup.photo_unreadable'));
   }
   const bytes = new Uint8Array(bin.length);
   for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
@@ -112,20 +113,25 @@ export async function decodeRecord(record) {
 /** Decode + migrate + validate, in memory. Throws with a readable message. */
 export async function prepareImport(parsed) {
   if (!parsed || typeof parsed !== 'object' || parsed.app !== 'wheekly' || !parsed.data || typeof parsed.data !== 'object') {
-    throw new Error('This file is not a Wheekly backup');
+    throw new Error(t('backup.not_wheekly'));
   }
   const decoded = {};
   for (const name of Object.keys(STORES)) {
     const rows = parsed.data[name];
     if (rows == null) { decoded[name] = []; continue; }
-    if (!Array.isArray(rows)) throw new Error(`The “${name}” section of this backup is damaged`);
+    if (!Array.isArray(rows)) throw new Error(t('backup.damaged_section', { name }));
     decoded[name] = await Promise.all(rows.map((row) => decodeRecord(row)));
   }
   const isV1 = !parsed.version || Number(parsed.version) < 2;
   const snapshot = isV1 ? migrateV1Snapshot(decoded) : decoded;
+  /* Old backups carry the English default task names: give them the stable
+     key so they read in French, without rewriting what the person typed. */
+  snapshot.tasks = migrateTaskNames(snapshot.tasks || []);
   const errors = validateSnapshot(snapshot);
   if (errors.length) {
-    throw new Error(`This backup looks damaged (${errors.slice(0, 3).join('; ')}${errors.length > 3 ? `; +${errors.length - 3} more` : ''})`);
+    throw new Error(t('backup.damaged', {
+      errors: `${errors.slice(0, 3).join('; ')}${errors.length > 3 ? `; +${errors.length - 3}` : ''}`,
+    }));
   }
   const settings = parsed.settings && typeof parsed.settings === 'object' ? parsed.settings : null;
   return { snapshot, isV1, version: isV1 ? 1 : 2, settings };
@@ -133,12 +139,12 @@ export async function prepareImport(parsed) {
 
 export async function importBackup(file) {
   if (!file) return;
-  if (file.size > MAX_FILE_BYTES) { toast('That file is too large to be a Wheekly backup'); return; }
+  if (file.size > MAX_FILE_BYTES) { toast(t('backup.too_large')); return; }
   let parsed;
   try {
     parsed = JSON.parse(await file.text());
   } catch {
-    toast('That file is not valid JSON — nothing was changed');
+    toast(t('backup.not_json'));
     return;
   }
   let prepared;
@@ -146,20 +152,20 @@ export async function importBackup(file) {
     prepared = await prepareImport(parsed);
   } catch (err) {
     console.warn('Wheekly import refused:', err);
-    toast(`${err.message}. Nothing was changed.`);
+    toast(`${err.message}. ${t('backup.unchanged')}`);
     return;
   }
   const { snapshot, version, settings } = prepared;
   const counts = Object.entries(snapshot)
-    .map(([k, v]) => `${(v || []).length} ${k}`)
+    .map(([k, v]) => `${(v || []).length} ${t('backup.store.' + k)}`)
     .filter((s) => !s.startsWith('0 '))
-    .join(', ') || 'nothing';
+    .join(', ') || t('backup.nothing');
   const ok = await confirmSheet({
-    title: `Restore this v${version} backup?`,
-    body: `<p>Everything on this device is replaced by this backup: ${esc(counts)}.</p>
-      <p class="tiny muted">The import is all-or-nothing: if anything fails, your current log stays exactly as it is.</p>`,
-    okLabel: 'Replace my log',
-    cancelLabel: 'Cancel',
+    title: t('backup.restore_title', { version }),
+    body: `<p>${esc(t('backup.restore_body', { counts }))}</p>
+      <p class="tiny muted">${esc(t('backup.restore_foot'))}</p>`,
+    okLabel: t('backup.replace'),
+    cancelLabel: t('common.cancel'),
     danger: true,
   });
   if (!ok) return;
@@ -178,7 +184,10 @@ export async function importBackup(file) {
         if (typeof settings.lastExport === 'string') localStorage.setItem('wheekly.lastExport', settings.lastExport);
       } catch { /* storage blocked */ }
     }
-    toast(version === 1 ? 'v1 backup restored — everything converted' : 'Backup restored');
+    if (settings && typeof settings.lang === 'string') {
+      try { setLang(settings.lang); } catch { /* a damaged language block never blocks the restore */ }
+    }
+    toast(t(version === 1 ? 'backup.restored_v1' : 'backup.restored'));
     setTimeout(() => location.reload(), 700);
-  }, 'Import failed');
+  }, t('backup.import_failed'));
 }

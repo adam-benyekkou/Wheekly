@@ -1,7 +1,8 @@
 /* Wheekly — db.js
    IndexedDB access, schema and migrations. All data stays on this device. */
-import { uid, todayISO, migrateV1Snapshot, computeCareRows } from './model.js';
+import { uid, todayISO, migrateV1Snapshot, computeCareRows, migrateTaskNames } from './model.js';
 import { toast } from './ui.js';
+import { t } from './i18n/index.js';
 
 export const DB_NAME = 'wheekly';
 export const DB_VERSION = 2;
@@ -86,14 +87,14 @@ export function dbOpen() {
       idb.onversionchange = () => {
         idb.close();
         dbPromise = null;
-        toast('Wheekly was updated in another tab — reload to keep your log in sync.');
+        toast(t('toast.db_updated_other_tab'));
       };
       idb.onclose = () => { dbPromise = null; };
       resolve(idb);
     };
     req.onerror = () => reject(req.error);
     req.onblocked = () => {
-      toast('Close Wheekly in your other tabs, then reload to finish updating.');
+      toast(t('toast.close_other_tabs'));
     };
   });
   return dbPromise;
@@ -151,14 +152,20 @@ export const db = {
 
 export async function seedDefaults() {
   const tasks = await db.all('tasks');
-  if (tasks.length) return;
+  if (tasks.length) { await ensureTaskNameKeys(tasks); return; }
   const now = new Date().toISOString();
   const base = { scope: 'pigs', pigIds: [], startDate: todayISO(), paused: false, archivedAt: null, isDefault: true, createdAt: now };
   await db.putMany('tasks', [
-    { id: uid(), name: 'Vitamin C', every: { n: 1, unit: 'day' }, icon: 'pill', ...base },
-    { id: uid(), name: 'Nail trim', every: { n: 4, unit: 'week' }, icon: 'scissors', ...base },
-    { id: uid(), name: 'Cage clean', every: { n: 1, unit: 'week' }, icon: 'basket', ...base, scope: 'household' },
+    { id: uid(), name: 'Vitamin C', nameKey: 'vitamin_c', every: { n: 1, unit: 'day' }, icon: 'pill', ...base },
+    { id: uid(), name: 'Nail trim', nameKey: 'nail_trim', every: { n: 4, unit: 'week' }, icon: 'scissors', ...base },
+    { id: uid(), name: 'Cage clean', nameKey: 'cage_clean', every: { n: 1, unit: 'week' }, icon: 'basket', ...base, scope: 'household' },
   ]);
+}
+
+/** Add the stable key to default tasks saved before i18n; never renames. */
+async function ensureTaskNameKeys(tasks) {
+  const next = migrateTaskNames(tasks);
+  if (next !== tasks) await db.putMany('tasks', next.filter((t, i) => t !== tasks[i]));
 }
 
 /* ------------------------------------------------------------------ */
