@@ -81,6 +81,23 @@ test('custom accent keeps a recognisable hue instead of collapsing to grey', () 
   assert.ok(rgb[0] > rgb[1] && rgb[0] > rgb[2], `accent ${p.accent} should still read as red`);
 });
 
+test('the late-care pill keeps WCAG text contrast in every palette', () => {
+  /* Amber pill (warnInk on warnSoft) replaced the red danger chip. The same
+     pair backs .pill.over and .due-line.overdue in app.css. */
+  for (const [id, palette] of Object.entries(PALETTES)) {
+    const ratio = contrast(palette.warnInk, palette.warnSoft);
+    assert.ok(ratio >= 4.5, `${id}: late pill is ${ratio.toFixed(2)}:1`);
+  }
+});
+
+test('custom accents never break the late-care pill', () => {
+  for (const mode of ['light', 'dark']) {
+    const palette = customPalette('#B0453F', mode);
+    const ratio = contrast(palette.warnInk, palette.warnSoft);
+    assert.ok(ratio >= 4.5, `custom ${mode}: late pill is ${ratio.toFixed(2)}:1`);
+  }
+});
+
 test('paletteFor falls back to cream and honours a stored custom accent', () => {
   assert.equal(paletteFor('nope').name, PALETTES.cream.name);
   assert.equal(paletteFor('custom', '#55704F', 'light').custom, true);

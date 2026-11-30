@@ -130,7 +130,9 @@ test('one row per (task, pig) — no duplicates between careRows and tasksForPig
 });
 
 test('careLabel wording', () => {
-  assert.equal(careLabel({ state: 'overdue', delta: -3 }), '3 days overdue');
+  assert.equal(careLabel({ state: 'overdue', delta: -3 }), '3 days late');
+  assert.equal(careLabel({ state: 'overdue', delta: -12 }), '12 days late');
+  assert.equal(careLabel({ state: 'overdue', delta: -1 }), '1 day late');
   assert.equal(careLabel({ state: 'today', delta: 0 }), 'Due today');
   assert.equal(careLabel({ state: 'upcoming', delta: 1 }), 'Due tomorrow');
   assert.equal(careLabel({ state: 'upcoming', delta: 5 }), 'Due in 5 days');

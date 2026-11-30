@@ -201,7 +201,7 @@ export function computeCareRows({ tasks, pigs, logs, today = todayISO(), include
 export function careLabel(row) {
   if (row.state === 'paused') return 'Paused';
   const n = Math.abs(row.delta);
-  if (row.state === 'overdue') return `${plural(n, 'day', 'days')} overdue`;
+  if (row.state === 'overdue') return `${plural(n, 'day', 'days')} late`;
   if (row.state === 'today') return 'Due today';
   if (n === 1) return 'Due tomorrow';
   return `Due in ${n} days`;

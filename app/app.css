@@ -276,15 +276,17 @@ main{padding:6px 20px 24px;outline:none}
   display:flex;align-items:center;gap:8px;background:var(--surface);border:1px solid var(--border);
   border-radius:18px;padding:10px 10px 10px 14px;margin-bottom:9px;
 }
-.care-row.overdue{border-color:var(--accent);background:var(--surface-alt)}
+/* A late care task is a quiet fact, not a reproach: neutral card, amber chip. */
+.care-row.overdue{background:var(--surface-alt)}
 .care-icon{width:42px;height:42px;border-radius:13px;background:var(--bg-alt);display:grid;place-items:center;flex:0 0 auto;color:var(--text)}
 .care-icon svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-.care-row.overdue .care-icon{background:var(--accent-soft);color:var(--accent-soft-ink)}
+.care-row.overdue .care-icon{background:var(--bg-alt);color:var(--text)}
 .care-row .grow{flex:1;min-width:0}
 .care-row b{display:block;font-size:.96rem}
 .care-row .meta{display:block;font-size:.875rem;color:var(--text-soft);font-weight:700;overflow-wrap:anywhere}
 .due-line{display:block;font-size:.875rem;font-weight:900;color:var(--text-soft);margin-top:1px;white-space:nowrap}
-.due-line.overdue{color:var(--danger-ink)}
+/* "12 days late" — warm amber, never red. Red is kept for the weight alert. */
+.due-line.overdue{display:inline-block;margin-top:3px;padding:1px 9px;border-radius:100px;background:var(--warn-soft);color:var(--warn-ink);font-size:.82rem;font-weight:800}
 .due-line.today{color:var(--accent-soft-ink)}
 .due-line.upcoming{color:var(--ok-ink)}
 .care-row .grow .tiny{font-weight:700}
@@ -292,7 +294,7 @@ main{padding:6px 20px 24px;outline:none}
 
 .pill{display:inline-block;font-size:.78rem;font-weight:900;letter-spacing:.04em;text-transform:uppercase;padding:3px 9px;border-radius:100px;background:var(--bg-alt);color:var(--text-soft);white-space:nowrap}
 .pill.due{background:var(--accent-soft);color:var(--accent-soft-ink)}
-.pill.over{background:var(--danger-soft);color:var(--danger-ink)}
+.pill.over{background:var(--warn-soft);color:var(--warn-ink)}
 .pill.soon{background:var(--ok-soft);color:var(--ok-ink)}
 .pill.house{background:var(--bg-alt);color:var(--text-soft)}
 .check-btn{
