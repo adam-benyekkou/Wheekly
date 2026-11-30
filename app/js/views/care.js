@@ -18,7 +18,9 @@ export function everyText(task) {
   return everyLabel(taskEvery(task));
 }
 
-export function careRowHTML(row) {
+export function careRowHTML(row, opts = {}) {
+  const compact = !!opts.compact;
+  const showLast = opts.showLast === true;
   const isHouse = row.pigId == null;
   const meta = isHouse
     ? `Household · ${everyText(row.task)}`
@@ -32,11 +34,11 @@ export function careRowHTML(row) {
       <span class="grow">
         <b>${esc(row.task.name)}</b>
         <span class="meta">${meta}</span>
-        ${status}<span class="tiny muted">${row.last ? ' · last ' + esc(fmtShort(row.last.date)) : ''}</span>
+        ${status}${showLast && row.last ? `<span class="tiny muted"> · last ${esc(fmtShort(row.last.date))}</span>` : ''}
       </span>
     </button>
     <button class="check-btn" type="button" data-action="complete-care" data-task="${esc(row.task.id)}" data-pig="${esc(row.pigId || '')}" aria-label="Mark ${esc(row.task.name)} done today" title="Mark done today">${icon('check')}</button>
-    <button class="more-btn" type="button" aria-haspopup="dialog" data-action="care-menu" data-task="${esc(row.task.id)}" data-pig="${esc(row.pigId || '')}" aria-label="More options for ${esc(row.task.name)}">${icon('more')}</button>
+    ${compact ? '' : `<button class="more-btn" type="button" aria-haspopup="dialog" data-action="care-menu" data-task="${esc(row.task.id)}" data-pig="${esc(row.pigId || '')}" aria-label="More options for ${esc(row.task.name)}">${icon('more')}</button>`}
   </div>`;
 }
 

@@ -25,7 +25,8 @@ test('app.css paints with tokens, not hard-coded colours', () => {
 
 test('base type and secondary type stay at readable sizes', () => {
   assert.match(css, /body\{[^}]*font-size:16px/);
-  assert.match(css, /\.tiny\{font-size:\.82rem\}/); // 13.1 px
+  const tiny = css.match(/\.tiny\{font-size:([\d.]+)rem\}/);
+  assert.ok(tiny && Number(tiny[1]) * 16 >= 13, 'secondary text is at least 13 px');
   const tab = css.match(/\.tabbar a\{[^}]*font-size:([\d.]+)rem/);
   assert.ok(tab, 'tabbar link rule found');
   assert.ok(Number(tab[1]) * 16 >= 12, `tab labels are ${Number(tab[1]) * 16}px`);

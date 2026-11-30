@@ -27,7 +27,7 @@ export async function viewWeigh() {
       </div>
       <details class="details weigh-more">
         <summary>Backdate this weigh-in</summary>
-        <div class="field" style="margin:8px 0 0"><label for="weigh-date">Date</label><input id="weigh-date" type="date" value="${todayISO()}" max="${todayISO()}"></div>
+        <div class="field mt-8"><label for="weigh-date">Date</label><input id="weigh-date" type="date" value="${todayISO()}" max="${todayISO()}"></div>
       </details>
     </div>
     <div id="weigh-feedback" class="weigh-feedback" role="status" aria-live="polite"></div>

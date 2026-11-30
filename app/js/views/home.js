@@ -35,7 +35,7 @@ function backupNudge(pigs) {
       <span class="empty-art" aria-hidden="true">${icon('download')}</span>
       <div class="grow">
         <b>${last ? `Last backup ${plural(days, 'day', 'days')} ago` : 'No backup yet'}</b>
-        <p class="tiny muted" style="margin:2px 0 0">A single file keeps every photo and weigh-in safe if this browser is ever cleared.</p>
+        <p class="tiny muted mt-2">A single file keeps every photo and weigh-in safe if this browser is ever cleared.</p>
       </div>
     </div>
     <div class="btn-row"><button class="btn ghost sm" data-action="export-backup">${icon('download')} Export backup</button></div>
@@ -55,7 +55,7 @@ export async function viewHome() {
       <h2>Start with one small pig</h2>
       <p class="muted">A name and a photo is plenty. Everything you log after that stays on this device — no account, no cloud.</p>
       <button class="btn block" data-action="open-pig-form">${icon('plus')} Add your first pig</button>
-      <p class="tiny muted center" style="margin:14px 0 0">Weigh-ins, care reminders, symptom photos and vet costs — in one quiet place.</p>
+      <p class="tiny muted center mt-14">Weigh-ins, care reminders, symptom photos and vet costs — in one quiet place.</p>
     </div>`;
   }
 
@@ -82,7 +82,7 @@ export async function viewHome() {
   const shownWeigh = weighDue.slice(0, 3);
 
   const todo = [];
-  if (shownCare.length) todo.push(...shownCare.map((row) => careRowHTML(row)));
+  if (shownCare.length) todo.push(...shownCare.map((row) => careRowHTML(row, { compact: true, showLast: false })));
   if (shownWeigh.length) todo.push(...shownWeigh.map(({ pig, days, never }) => weighRowHTML(pig, days, never)));
   const hidden = todoCount - todo.length;
 
@@ -90,7 +90,7 @@ export async function viewHome() {
 
   ${alerts.map(({ pig, alert }) => alertBlock(alert, pig.name)).join('')}
 
-  <div class="section" style="margin-top:18px">
+  <div class="section mt-18">
     <div class="section-head">
       <h2>To do now${todoCount ? ` <span class="count-dot">${todoCount}</span>` : ''}</h2>
       ${attention.length ? '<a href="#/care">All care</a>' : ''}
@@ -101,7 +101,7 @@ export async function viewHome() {
           <span class="empty-art" aria-hidden="true">${icon('leaf')}</span>
           <div>
             <b>Nothing needs you right now</b>
-            <p class="tiny muted" style="margin:2px 0 0">A good moment to sit with them, or weigh whoever feels lighter.</p>
+            <p class="tiny muted mt-2">A good moment to sit with them, or weigh whoever feels lighter.</p>
           </div>
         </div>`}
   </div>

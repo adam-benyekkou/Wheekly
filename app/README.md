@@ -174,7 +174,7 @@ cd app
 node --test          # or: npm test
 ```
 
-44 tests, no browser needed:
+50 tests, no browser needed:
 
 - `tests/model.test.mjs` — due dates (day / week / month, month ends, pause, startDate, no log),
   DST-safe day differences, v1 → v2 migration, the weight alert (single reading, same-day pair,
@@ -186,9 +186,30 @@ node --test          # or: npm test
 - `tests/theme.test.mjs` — no hard-coded colours in `app.css`, base 16 px / secondary ≥ 13 px /
   tab labels ≥ 12 px, theme boot order, service-worker precache list.
 - `tests/currency.test.mjs` — EUR default for French locales, currency formatting and fallback.
+- `tests/sizing.test.mjs` — body 16 px, secondary ≥ 13.5 px, primary buttons 52–56 px, all touch
+  targets ≥ 48 px, list rows ≥ 64 px, tab bar ≤ 64 px, 20 px gutter, top/bottom safe areas.
 
 Browser flows (create/edit/delete, weigh with Undo, care tick without scroll jump, dossiers,
-backup round-trip, offline reload) are checked manually in Chromium at 390 and 360 px.
+backup round-trip, offline reload) are checked manually in Chromium with Android emulation.
+
+## Mobile sizing
+
+The reference is a small Android phone, not a desktop window: 360×800 and 412×915 CSS px, DPR 2.75–3,
+touch emulation on, Android Chrome user agent.
+
+- Body 16 px; secondary text 14 px; tab labels 12.8 px; chart labels 12 px.
+- Side gutter 20 px (`main`), section rhythm 26 px, list rows 84–90 px for care and 64 px minimum
+  for history rows.
+- Primary buttons 52 px (54 px full-width), icon buttons 48 px, check buttons 48 px, tab bar 60 px
+  plus `env(safe-area-inset-bottom)`.
+- `viewport-fit=cover`, `-webkit-text-size-adjust:100%` and `env(safe-area-inset-top/bottom)` are
+  reserved, so a notched phone does not clip the header or the tab bar.
+- Android text scaling is simulated by raising the root font size to 112.5 %, 125 % and 150 %;
+  layouts must keep zero horizontal overflow and no clipped controls (checked manually, since it
+  depends on a real font stack).
+
+When changing type or controls, run `node --test` — `tests/sizing.test.mjs` fails on a shrunken
+target or body size.
 
 ## Local development
 

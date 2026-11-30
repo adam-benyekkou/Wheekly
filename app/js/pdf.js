@@ -142,7 +142,7 @@ export function printableHistory(data) {
   <h2>Symptom timeline</h2>${syms ? `<table><tr><th>Date</th><th>Entry</th><th>Photos</th></tr>${syms}</table>` : '<p class="muted">No entries.</p>'}
   <h2>Vet visits &amp; costs</h2>${visits ? `<table><tr><th>Date</th><th>Reason</th><th>Treatment</th><th>Cost</th></tr>${visits}</table><p class="total">Total: ${money(data.total)}</p>` : '<p class="muted">No visits.</p>'}
   <h2>Notes</h2><p>${esc(data.pig.notes || '—')}</p>
-  <p class="muted" style="margin-top:26px">Wheekly keeps a record, not a diagnosis. Printed from the local copy of your data.</p>
+  <p class="muted mt-26">Wheekly keeps a record, not a diagnosis. Printed from the local copy of your data.</p>
   </body></html>`;
   const frame = document.createElement('iframe');
   frame.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;';
