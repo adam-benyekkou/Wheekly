@@ -2,6 +2,7 @@
    Small local preferences that are not part of the database: currency and
    density. Theme lives in theme.js, the backup date in localStorage too. */
 import { CURRENCIES, defaultCurrency } from './model.js';
+import { getLocale } from './i18n/index.js';
 
 const KEY = 'wheekly.currency';
 const DENSITY_KEY = 'wheekly.density';
@@ -12,7 +13,7 @@ export function getCurrency() {
     const saved = localStorage.getItem(KEY);
     if (CURRENCIES.includes(saved)) return saved;
   } catch { /* storage blocked */ }
-  return defaultCurrency((navigator && navigator.language) || '');
+  return defaultCurrency(getLocale());
 }
 
 export function setCurrency(code) {

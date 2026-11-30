@@ -510,6 +510,35 @@ export function weightDropAlert(points) {
   };
 }
 
+/**
+ * Settings block of a backup, in the shape the app expects today.
+ * v1 wrote the palette as a bare string (`theme: "sage"`); v2 writes the whole
+ * theme object. Spreading a string into a theme produces an object with one
+ * key per letter, which silently loses the palette — so normalise here, once,
+ * for both imports and tests. Unknown or damaged fields are dropped rather
+ * than trusted.
+ */
+const BACKUP_PALETTES = ['cream', 'sage', 'lavender', 'apricot', 'dusk', 'custom'];
+export function normalizeBackupSettings(settings) {
+  if (!settings || typeof settings !== 'object') return null;
+  const out = {};
+  const theme = settings.theme;
+  if (typeof theme === 'string' && BACKUP_PALETTES.includes(theme)) {
+    out.theme = { palette: theme };
+  } else if (theme && typeof theme === 'object' && !Array.isArray(theme)) {
+    const clean = {};
+    if (BACKUP_PALETTES.includes(theme.palette)) clean.palette = theme.palette;
+    if (/^#[0-9a-f]{6}$/i.test(String(theme.custom || ''))) clean.custom = theme.custom;
+    if (['light', 'dark', 'system'].includes(theme.mode)) clean.mode = theme.mode;
+    if (Object.keys(clean).length) out.theme = clean;
+  }
+  if (['fr', 'en', 'system'].includes(settings.lang)) out.lang = settings.lang;
+  if (['comfortable', 'compact'].includes(settings.density)) out.density = settings.density;
+  if (CURRENCIES.includes(settings.currency)) out.currency = settings.currency;
+  if (typeof settings.lastExport === 'string' && /^\d{4}-\d{2}-\d{2}/.test(settings.lastExport)) out.lastExport = settings.lastExport;
+  return Object.keys(out).length ? out : null;
+}
+
 /** Guard rail before saving a weigh-in: more than 10 % off the last one? */
 export function weightGuard(points, grams, maxRatio = 0.10) {
   if (!Array.isArray(points) || !points.length) return null;

@@ -10,11 +10,11 @@
    Any failure before step 5 leaves the existing log untouched; any failure
    inside step 5 aborts the transaction, which rolls every store back. */
 import { db, STORES } from './db.js';
-import { todayISO, migrateV1Snapshot, validateSnapshot, migrateTaskNames } from './model.js';
+import { todayISO, migrateV1Snapshot, validateSnapshot, migrateTaskNames, normalizeBackupSettings } from './model.js';
 import { toast, confirmSheet, guarded } from './ui.js';
 import { esc } from './text.js';
 import { getTheme, setTheme } from './theme.js';
-import { getDensity, setDensity } from './prefs.js';
+import { getDensity, setDensity, getCurrency } from './prefs.js';
 import { t, setLang, getLangPref } from './i18n/index.js';
 
 const MAX_FILE_BYTES = 200 * 1024 * 1024;
@@ -24,15 +24,22 @@ const ALLOWED_IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 export function readSettings() {
   const out = { theme: getTheme(), lang: getLangPref(), density: getDensity() };
   try {
-    out.currency = localStorage.getItem('wheekly.currency') || '';
+    /* The effective currency, not the raw override: a French phone that never
+       touched the setting still shows euros, and the backup should bring that
+       back on a device whose locale differs. */
+    out.currency = getCurrency();
     out.lastExport = localStorage.getItem('wheekly.lastExport') || '';
   } catch { /* storage blocked: defaults are fine */ }
   return out;
 }
 
 export async function exportBackup() {
+  /* Stamp the export date first: it belongs to the file we are writing, and
+     the reminder must not nag again because the payload was built before it. */
+  const exportedAt = new Date().toISOString();
+  try { localStorage.setItem('wheekly.lastExport', exportedAt); } catch { /* storage blocked */ }
   const payload = {
-    app: 'wheekly', version: 2, exportedAt: new Date().toISOString(),
+    app: 'wheekly', version: 2, exportedAt,
     settings: readSettings(), data: {},
   };
   for (const name of Object.keys(STORES)) {
@@ -47,7 +54,6 @@ export async function exportBackup() {
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 4000);
-  try { localStorage.setItem('wheekly.lastExport', new Date().toISOString()); } catch { /* storage blocked */ }
   toast(t('toast.backup_downloaded'));
 }
 
@@ -134,7 +140,7 @@ export async function prepareImport(parsed) {
       errors: [errors.slice(0, 3).join('; '), errors.length > 3 ? t('backup.more_errors', { n: errors.length - 3 }) : ''].filter(Boolean).join('; '),
     }));
   }
-  const settings = parsed.settings && typeof parsed.settings === 'object' ? parsed.settings : null;
+  const settings = normalizeBackupSettings(parsed.settings);
   return { snapshot, isV1, version: isV1 ? 1 : 2, settings };
 }
 
@@ -181,15 +187,15 @@ export async function importBackup(file) {
         for (const row of snapshot[name] || []) s[name].put(row);
       }
     });
-    if (settings && settings.theme) {
-      try { setTheme(settings.theme); } catch { /* a damaged theme block never blocks the restore */ }
+    if (settings) {
       try {
-        if (typeof settings.currency === 'string' && settings.currency) localStorage.setItem('wheekly.currency', settings.currency);
-        if (typeof settings.density === 'string') setDensity(settings.density);
-        if (typeof settings.lastExport === 'string') localStorage.setItem('wheekly.lastExport', settings.lastExport);
-      } catch { /* storage blocked */ }
+        if (settings.theme) setTheme(settings.theme);
+        if (settings.currency) localStorage.setItem('wheekly.currency', settings.currency);
+        if (settings.density) setDensity(settings.density);
+        if (settings.lastExport) localStorage.setItem('wheekly.lastExport', settings.lastExport);
+      } catch { /* storage blocked: a damaged settings block never blocks the restore */ }
     }
-    if (settings && typeof settings.lang === 'string') {
+    if (settings && settings.lang) {
       try { setLang(settings.lang); } catch { /* a damaged language block never blocks the restore */ }
     }
     toast(t(version === 1 ? 'backup.restored_v1' : 'backup.restored'));
