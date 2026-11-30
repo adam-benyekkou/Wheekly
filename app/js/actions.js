@@ -532,8 +532,11 @@ export async function saveWeight(pigId) {
     onAction: async () => {
       await guarded(async () => {
         await db.del('weights', saved.id);
-        await renderWeighFeedback(pigId);
+        const box = document.getElementById('weigh-feedback');
+        if (box) box.innerHTML = '';
         await renderWeighToday();
+        const grams = document.getElementById('grams');
+        if (grams) grams.focus({ preventScroll: true });
         emit('wheekly:badge');
         toast('Weigh-in removed');
       }, 'Could not remove that weigh-in');

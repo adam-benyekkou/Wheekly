@@ -50,7 +50,11 @@ export async function route() {
   $$('.tabbar a').forEach((a) => a.classList.toggle('active', a.dataset.tab === tab));
   window.scrollTo({ top: 0 });
   refreshBadge();
-  if (parts[0] === 'weigh') renderWeighToday();
+  if (parts[0] === 'weigh') {
+    renderWeighToday();
+    const grams = $('#grams');
+    if (grams) grams.focus({ preventScroll: true });
+  }
 }
 
 export async function refreshBadge() {

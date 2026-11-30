@@ -1,8 +1,10 @@
-/* Wheekly — views/weigh.js */
+/* Wheekly — views/weigh.js
+   Herd flow: type the number, tap who it was. The field is focused and the
+   pigs are big targets, because this is done with one hand and a wriggling pig. */
 import { db, getPigs, weightsFor } from '../db.js';
 import { esc } from '../text.js';
 import { icon, pigAvatar, pageHead, $, deltaChip, weightChart, alertBlock } from '../ui.js';
-import { weightSummary, weightDropAlert, fmtGrams, fmtDate, todayISO } from '../model.js';
+import { weightSummary, weightDropAlert, fmtGrams, fmtDate, todayISO, everyLabel } from '../model.js';
 
 export async function viewWeigh() {
   const pigs = await getPigs();
@@ -14,20 +16,21 @@ export async function viewWeigh() {
   const preselect = params.get('pig') || '';
   return `${pageHead('Weigh-in', 'Who is on the scale?', 'Put the pig on the scale first — then tap their face.')}
     <div class="weigh-card">
+      <label class="sr-only" for="grams">Weight in grams</label>
       <div class="grams-wrap">
-        <input class="grams-input" id="grams" type="number" inputmode="numeric" min="50" max="3000" step="1" placeholder="0" aria-label="Weight in grams" autocomplete="off">
-        <span class="unit">g</span>
+        <input class="grams-input" id="grams" type="number" inputmode="numeric" pattern="[0-9]*" min="50" max="3000" step="1" placeholder="0" enterkeyhint="done" autocomplete="off">
+        <span class="unit" aria-hidden="true">g</span>
       </div>
       <div class="choose-label">Who was it?</div>
       <div class="pig-choose">
-        ${pigs.map((p) => `<button type="button" data-weigh-pig="${esc(p.id)}" class="${p.id === preselect ? 'preselected' : ''}">${pigAvatar(p)}<span>${esc(p.name)}</span></button>`).join('')}
+        ${pigs.map((p) => `<button type="button" data-weigh-pig="${esc(p.id)}" class="${p.id === preselect ? 'preselected' : ''}" aria-label="Save this weight for ${esc(p.name)}">${pigAvatar(p, 'md')}<span>${esc(p.name)}</span></button>`).join('')}
       </div>
-      <details class="details" style="margin-top:14px">
+      <details class="details weigh-more">
         <summary>Backdate this weigh-in</summary>
         <div class="field" style="margin:8px 0 0"><label for="weigh-date">Date</label><input id="weigh-date" type="date" value="${todayISO()}" max="${todayISO()}"></div>
       </details>
     </div>
-    <div id="weigh-feedback" style="margin-top:14px"></div>
+    <div id="weigh-feedback" class="weigh-feedback" role="status" aria-live="polite"></div>
     <p class="notice">Grams only — it's the scale's own unit, and it makes small changes visible. Tap each pig in turn if you're weighing the whole herd.</p>
     <div class="section">
       <div class="section-head"><h2>Today's entries</h2></div>
@@ -57,16 +60,18 @@ export async function renderWeighFeedback(pigId) {
   const pts = await weightsFor(pigId);
   const alert = weightDropAlert(pts);
   const sum = weightSummary(pts);
-  box.innerHTML = `<div class="card">
-    <div class="card-row">
-      ${pigAvatar(pig, 'sm')}
-      <div class="grow"><strong>${esc(pig.name)}</strong>
-        <div class="tiny muted">${sum.latest ? fmtGrams(sum.latest.grams) + ' g · ' + esc(fmtDate(sum.latest.at)) : ''}</div></div>
+  box.innerHTML = `<div class="card saved-card">
+    <div class="saved-line"><span class="saved-check" aria-hidden="true">${icon('check')}</span>
+      <div class="grow"><b>${esc(pig.name)} — ${sum.latest ? fmtGrams(sum.latest.grams) + ' g' : ''}</b>
+        <span class="tiny muted">saved · ${sum.latest ? esc(fmtDate(sum.latest.at)) : ''} · next pig when you're ready</span></div>
       ${deltaChip(sum.delta)}
     </div>
     ${weightChart(pts)}
     ${alertBlock(alert, pig.name)}
   </div>`;
+  /* Keep the field ready for the next pig. */
+  const input = $('#grams');
+  if (input) input.focus({ preventScroll: true });
 }
 
 export async function refreshWeigh() {
@@ -75,7 +80,7 @@ export async function refreshWeigh() {
   if (box) {
     const params = new URLSearchParams((location.hash.split('?')[1]) || '');
     const preselect = params.get('pig') || '';
-    box.innerHTML = pigs.map((p) => `<button type="button" data-weigh-pig="${esc(p.id)}" class="${p.id === preselect ? 'preselected' : ''}">${pigAvatar(p)}<span>${esc(p.name)}</span></button>`).join('');
+    box.innerHTML = pigs.map((p) => `<button type="button" data-weigh-pig="${esc(p.id)}" class="${p.id === preselect ? 'preselected' : ''}" aria-label="Save this weight for ${esc(p.name)}">${pigAvatar(p, 'md')}<span>${esc(p.name)}</span></button>`).join('');
   }
   await renderWeighToday();
 }

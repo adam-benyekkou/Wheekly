@@ -179,6 +179,7 @@ main{padding:6px 20px 24px;outline:none}
 .avatar img{width:100%;height:100%;object-fit:cover;display:block}
 .avatar.lg{width:88px;height:88px;font-size:2rem;margin:0}
 .avatar.sm{width:40px;height:40px;font-size:1rem;margin:0}
+.avatar.md{width:64px;height:64px;font-size:1.4rem;margin:0}
 .pig-chip span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .add-chip .avatar{background:var(--bg-alt);border:2px dashed var(--border-strong);color:var(--text-soft);font-size:1.5rem}
 
@@ -235,9 +236,9 @@ main{padding:6px 20px 24px;outline:none}
 .choose-label{font-size:.82rem;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:var(--text-soft);margin:16px 0 8px;text-align:center}
 .pig-choose{display:flex;flex-wrap:wrap;gap:12px;justify-content:center}
 .pig-choose button{
-  background:var(--surface);border:2px solid transparent;border-radius:18px;padding:10px 12px 8px;
-  cursor:pointer;font-family:inherit;font-weight:800;font-size:.82rem;min-width:84px;min-height:96px;
-  box-shadow:var(--shadow-sm);
+  background:var(--surface);border:2px solid var(--border);border-radius:20px;padding:12px 10px 10px;
+  cursor:pointer;font-family:inherit;font-weight:800;font-size:.88rem;min-width:100px;min-height:112px;
+  box-shadow:var(--shadow-sm);transition:border-color .16s var(--ease),background-color .16s var(--ease);
 }
 .pig-choose button:active{border-color:var(--accent)}
 .pig-choose button.preselected{border-color:var(--accent);background:var(--accent-soft)}
@@ -250,6 +251,19 @@ main{padding:6px 20px 24px;outline:none}
 .log-item .when b{display:block;font-size:.94rem}
 .log-item .when span{font-size:.82rem;color:var(--text-soft);font-weight:700}
 .log-item .val{font-weight:900;white-space:nowrap}
+
+
+/* weigh */
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+.weigh-more{margin-top:16px}
+.weigh-feedback:empty{display:none}
+.weigh-feedback{margin-top:14px}
+.saved-card{background:var(--surface);border-color:var(--border)}
+.saved-line{display:flex;align-items:center;gap:12px}
+.saved-line .grow{min-width:0}
+.saved-line b{display:block;font-size:1rem}
+.saved-check{width:36px;height:36px;border-radius:50%;background:var(--ok-soft);color:var(--ok-ink);display:grid;place-items:center;flex:0 0 auto}
+.saved-check svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
 
 /* ---------- care ---------- */
 .care-group{margin:18px 0 0}
