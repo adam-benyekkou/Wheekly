@@ -50,7 +50,7 @@ test('validateSnapshot accepts a well-formed v2 snapshot', () => {
 test('validateSnapshot rejects a pigIds that is not an array (the export bug class)', () => {
   const snap = validSnapshot();
   snap.tasks[0].pigIds = { 0: ID };
-  assert.ok(validateSnapshot(snap).some((e) => e.includes('invalid pigIds')));
+  assert.ok(validateSnapshot(snap).some((e) => e.includes('liste de cochons invalide')));
 });
 
 test('validateSnapshot rejects hostile ids and bad frequencies', () => {
@@ -58,8 +58,8 @@ test('validateSnapshot rejects hostile ids and bad frequencies', () => {
   snap.pigs[0].id = '"><script>alert(1)</script>';
   snap.tasks[0].every = { n: 1, unit: 'year' };
   const errors = validateSnapshot(snap);
-  assert.ok(errors.some((e) => e.includes('invalid id')));
-  assert.ok(errors.some((e) => e.includes('invalid frequency')));
+  assert.ok(errors.some((e) => e.includes('identifiant invalide')));
+  assert.ok(errors.some((e) => e.includes('fréquence invalide')));
 });
 
 test('migrateV1Snapshot gives every task a real pigIds array', () => {

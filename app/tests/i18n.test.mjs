@@ -102,6 +102,11 @@ test('French plurals: 0 and 1 singular, 2 and more plural', () => {
   assert.equal(t('every.n_week', { n: 4 }), 'toutes les 4 semaines');
   assert.equal(t('age.months', { n: 1 }), '1 mois');
   assert.equal(t('age.months', { n: 7 }), '7 mois');
+  /* Counts read "aucun" at zero, never "0 cochon". */
+  assert.equal(t('pigs.count', { n: 0 }), 'Aucun cochon dans ton carnet');
+  assert.equal(t('settings.visit_count', { n: 0 }), 'aucune visite véto');
+  assert.equal(t('alert.days_ago', { n: 1 }), 'il y a 1 jour');
+  assert.equal(t('alert.days_ago', { n: 7 }), 'il y a 7 jours');
 });
 
 test('English plurals keep their own rule: 0 is plural', () => {
@@ -157,7 +162,7 @@ test('an English default task gets a stable key and reads in French', () => {
   setLocale('fr');
   assert.equal(taskTitle(migrated[0]), 'Vitamine C');
   assert.equal(taskTitle(migrated[1]), 'Griffes');
-  assert.equal(taskTitle(migrated[2]), 'Litière');
+  assert.equal(taskTitle(migrated[2]), 'Cage');
   assert.equal(taskTitle(migrated[3]), 'Fresh hay', 'user text is never translated');
   setLocale('en');
   assert.equal(taskTitle(migrated[0]), 'Vitamin C');
