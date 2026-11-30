@@ -57,6 +57,7 @@ export async function route() {
   if (announcer) announcer.textContent = headingEl ? headingEl.textContent.trim() : '';
   viewEl().focus({ preventScroll: true });
   refreshBadge();
+  refreshTabs();
   if (parts[0] === 'weigh') {
     renderWeighToday();
     const grams = $('#grams');
@@ -77,9 +78,31 @@ export async function refreshBadge() {
   } catch { badge.hidden = true; }
 }
 
+/**
+ * Before the first pig, Weigh and Care have nowhere to go: dim the two tabs,
+ * mark them aria-disabled and send a tap to the "Add your first pig" sheet.
+ */
+export async function refreshTabs() {
+  let empty = false;
+  try { empty = !(await getPigs()).length; } catch { empty = false; }
+  $$('.tabbar a[data-tab="weigh"], .tabbar a[data-tab="care"]').forEach((a) => {
+    a.classList.toggle('tab-disabled', empty);
+    a.setAttribute('aria-disabled', String(empty));
+    if (empty) a.title = 'Add your first pig first';
+    else a.removeAttribute('title');
+  });
+}
+
 /* ------------------------------------------------------------------ */
 /* events                                                              */
 /* ------------------------------------------------------------------ */
+document.addEventListener('click', async (e) => {
+  const tab = e.target.closest('.tabbar a[data-tab]');
+  if (!tab || tab.getAttribute('aria-disabled') !== 'true') return;
+  e.preventDefault();
+  await actions.openPigForm();
+}, true);
+
 document.addEventListener('click', async (e) => {
   const target = e.target.closest('[data-action]');
   if (!target) return;

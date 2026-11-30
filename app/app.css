@@ -448,22 +448,20 @@ main{padding:6px 20px 24px;outline:none}
   max-width:720px;margin:0 auto;
 }
 .tabbar a{
-  flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;
+  flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
   text-decoration:none;font-size:.8rem;font-weight:900;color:var(--tab);
-  padding:2px 0;border-radius:14px;position:relative;min-height:48px;gap:2px;
+  padding:2px 0;border-radius:14px;position:relative;min-height:48px;
 }
-.tabbar a svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.tabbar a svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;position:relative;z-index:1}
+.tabbar a > span:not(.tab-badge){position:relative;z-index:1}
 .tabbar a.active{color:var(--accent)}
 .tabbar a.active svg{stroke:var(--accent)}
-.tabbar .tab-primary{flex:0 0 72px}
-.tab-primary-inner{
-  display:flex;flex-direction:column;align-items:center;gap:2px;
-  background:var(--primary);color:var(--primary-ink);border-radius:20px;padding:8px 14px 6px;
-  box-shadow:0 6px 16px rgba(var(--shadow-rgb),.25);margin-top:-16px;
+/* Flat bar: the active tab gets a soft accent pill behind its icon. */
+.tabbar a.active::before{
+  content:"";position:absolute;top:1px;left:50%;transform:translateX(-50%);
+  width:52px;height:28px;border-radius:100px;background:var(--accent-soft);
 }
-.tab-primary svg{stroke:var(--primary-ink);width:23px;height:23px}
-.tabbar a.tab-primary.active{color:var(--primary-ink)}
-.tabbar a.tab-primary.active svg{stroke:var(--primary-ink)}
+.tabbar a.tab-disabled{opacity:.38;color:var(--text-soft)}
 .tab-badge{
   position:absolute;top:0;right:calc(50% - 18px);min-width:18px;height:18px;border-radius:100px;
   background:var(--accent);color:var(--accent-ink);font-size:.76rem;font-weight:900;display:grid;place-items:center;padding:0 4px;
