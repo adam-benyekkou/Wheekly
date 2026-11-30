@@ -594,6 +594,10 @@ html{scroll-padding-bottom:104px}
   box-shadow:var(--shadow);
 }
 #modal-root.open .sheet{transform:translateY(0)}
+/* While a finger is on the grip, the sheet follows it with no transition;
+   the release re-enables the spring back. */
+#modal-root.dragging .sheet{transition:none;cursor:grabbing}
+#modal-root.dragging .backdrop{opacity:.72}
 @media(min-width:720px){
   .sheet{left:50%;right:auto;bottom:auto;top:50%;width:440px;transform:translate(-50%,-46%);border-radius:var(--r-lg);opacity:0;transition:transform 180ms var(--ease),opacity 180ms var(--ease)}
   #modal-root.open .sheet{transform:translate(-50%,-50%);opacity:1}

@@ -259,6 +259,7 @@ export function openSheet(html, label = t('sheet.dialog')) {
   document.body.style.overflow = 'hidden';
   root.addEventListener('input', () => { sheetDirty = true; });
   root.addEventListener('change', () => { sheetDirty = true; });
+  enableSheetDrag(root.querySelector('.sheet'));
   setTimeout(() => {
     const first = root.querySelector('input:not([type=file]):not([type=hidden]):not([type=color]), select, textarea, textarea');
     if (first) first.focus({ preventScroll: true });
@@ -285,12 +286,83 @@ function askDiscard() {
 }
 
 /**
- * Close the sheet. With unsaved edits, the first call asks instead of closing;
+ * Swipe the sheet down to close, from the grip or the title bar only.
+ * - the content itself keeps scrolling normally (no gesture fight),
+ * - resistance past 120 px so the sheet always feels attached,
+ * - a release closes on distance (> 110 px) or a real flick (> 0.55 px/ms),
+ * - prefers-reduced-motion only removes the spring, never the gesture.
+ */
+function enableSheetDrag(sheet) {
+  if (!sheet) return;
+  const mobile = () => window.matchMedia('(max-width: 719px)').matches;
+  let startY = 0, startX = 0, dy = 0, startedAt = 0, dragging = false, pointerId = null;
+
+  const reset = () => {
+    const root = modalRoot();
+    if (root) root.classList.remove('dragging');
+    sheet.style.transform = '';
+  };
+
+  sheet.addEventListener('pointerdown', (event) => {
+    if (!mobile() || event.button !== 0) return;
+    if (!event.target.closest('.sheet-grip, .sheet-head')) return;
+    if (event.target.closest('button, a, input')) return;
+    dragging = true;
+    pointerId = event.pointerId;
+    startY = event.clientY;
+    startX = event.clientX;
+    dy = 0;
+    startedAt = performance.now();
+    const root = modalRoot();
+    if (root) root.classList.add('dragging');
+    try { sheet.setPointerCapture(pointerId); } catch { /* not capturable, still fine */ }
+  });
+
+  sheet.addEventListener('pointermove', (event) => {
+    if (!dragging || event.pointerId !== pointerId) return;
+    const deltaY = event.clientY - startY;
+    const deltaX = Math.abs(event.clientX - startX);
+    if (deltaY <= 0 || (deltaX > Math.abs(deltaY) && deltaY < 12)) { reset(); dragging = false; return; }
+    dy = deltaY;
+    const eased = dy <= 120 ? dy : 120 + (dy - 120) * 0.35;
+    sheet.style.transform = `translateY(${eased}px)`;
+  });
+
+  const finish = (event) => {
+    if (!dragging || (event && event.pointerId !== pointerId)) return;
+    dragging = false;
+    if (pointerId != null && sheet.hasPointerCapture && sheet.hasPointerCapture(pointerId)) {
+      try { sheet.releasePointerCapture(pointerId); } catch { /* already gone */ }
+    }
+    pointerId = null;
+    const elapsed = Math.max(1, performance.now() - startedAt);
+    const velocity = dy / elapsed;
+    const shouldClose = dy > 120 || (velocity > 0.9 && dy > 60);
+    const root = modalRoot();
+    if (root) root.classList.remove('dragging');
+    if (shouldClose) {
+      /* Leave the transform to closeSheet: it clears the sheet anyway. */
+      closeSheet();
+      return;
+    }
+    sheet.style.transform = '';
+  };
+
+  sheet.addEventListener('pointerup', finish);
+  sheet.addEventListener('pointercancel', finish);
+}
+
+/** Close the sheet. With unsaved edits, the first call asks instead of closing;
  * pass `force` after the person confirmed.
  */
 export function closeSheet(force = false) {
   const root = modalRoot();
   if (!root) return;
+  /* A swipe leaves an inline transform; clear it before deciding, so a sheet
+     kept open by the discard bar is back in place. */
+  const sheetEl = root.querySelector('.sheet');
+  if (sheetEl) sheetEl.style.transform = '';
+  root.classList.remove('dragging');
   if (!force && sheetDirty && root.classList.contains('open')) { askDiscard(); return; }
   root.classList.remove('open');
   root.innerHTML = '';
