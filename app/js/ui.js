@@ -192,7 +192,7 @@ export function weightChart(points) {
     : `<text x="${W / 2}" y="${H - 8}" text-anchor="middle">${esc(fmtShort(last.at))}</text>`;
   return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Weight trend: ${pts.map((p) => fmtGrams(p.grams) + ' grams on ' + fmtShort(p.at)).join(', ')}">
     <defs><linearGradient id="wgrad" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#D98C8C" stop-opacity=".22"/><stop offset="100%" stop-color="#D98C8C" stop-opacity="0"/>
+      <stop class="wgrad-top" offset="0%"/><stop class="wgrad-bottom" offset="100%"/>
     </linearGradient></defs>
     <path class="grid" d="M${L},${H - B} H${W - R}"/>
     <path class="area" d="${area}"/>

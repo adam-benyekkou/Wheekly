@@ -13,6 +13,7 @@ import * as actions from './actions.js';
 import { exportBackup, importBackup } from './backup.js';
 import { exportPigPdf } from './pdf.js';
 import { reportError } from './ui.js';
+import { setTheme } from './theme.js';
 
 const viewEl = () => $('#view');
 
@@ -105,6 +106,14 @@ document.addEventListener('click', async (e) => {
       case 'export-backup': await exportBackup(); return;
       case 'pick-import': $('#import-file').click(); return;
       case 'reset-data': await actions.resetAll(); return;
+      case 'set-palette': setTheme({ palette: id.palette }); await route(); return;
+      case 'set-mode': setTheme({ mode: id.mode }); await route(); return;
+      case 'use-accent': {
+        const picker = $('#accent-color');
+        if (picker) setTheme({ palette: 'custom', custom: picker.value });
+        await route();
+        return;
+      }
       default: return;
     }
   } catch (err) {
@@ -153,6 +162,10 @@ document.addEventListener('change', async (e) => {
       if (files.length > 4) holder.insertAdjacentHTML('beforeend', `<span class="tiny muted">+${files.length - 4}</span>`);
     }
   }
+});
+
+document.addEventListener('input', (e) => {
+  if (e.target && e.target.id === 'accent-color') setTheme({ palette: 'custom', custom: e.target.value });
 });
 
 document.addEventListener('keydown', (e) => {

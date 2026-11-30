@@ -13,12 +13,26 @@ import { db, STORES } from './db.js';
 import { todayISO, migrateV1Snapshot, validateSnapshot } from './model.js';
 import { toast, confirmSheet, guarded } from './ui.js';
 import { esc } from './text.js';
+import { getTheme, setTheme } from './theme.js';
 
 const MAX_FILE_BYTES = 200 * 1024 * 1024;
 const ALLOWED_IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 
+/** Local-only preferences that belong with the log. */
+export function readSettings() {
+  const out = { theme: getTheme() };
+  try {
+    out.currency = localStorage.getItem('wheekly.currency') || '';
+    out.lastExport = localStorage.getItem('wheekly.lastExport') || '';
+  } catch { /* storage blocked: defaults are fine */ }
+  return out;
+}
+
 export async function exportBackup() {
-  const payload = { app: 'wheekly', version: 2, exportedAt: new Date().toISOString(), data: {} };
+  const payload = {
+    app: 'wheekly', version: 2, exportedAt: new Date().toISOString(),
+    settings: readSettings(), data: {},
+  };
   for (const name of Object.keys(STORES)) {
     const rows = await db.all(name);
     payload.data[name] = await Promise.all(rows.map((row) => encodeRecord(row)));
@@ -112,7 +126,8 @@ export async function prepareImport(parsed) {
   if (errors.length) {
     throw new Error(`This backup looks damaged (${errors.slice(0, 3).join('; ')}${errors.length > 3 ? `; +${errors.length - 3} more` : ''})`);
   }
-  return { snapshot, isV1, version: isV1 ? 1 : 2 };
+  const settings = parsed.settings && typeof parsed.settings === 'object' ? parsed.settings : null;
+  return { snapshot, isV1, version: isV1 ? 1 : 2, settings };
 }
 
 export async function importBackup(file) {
@@ -133,7 +148,7 @@ export async function importBackup(file) {
     toast(`${err.message}. Nothing was changed.`);
     return;
   }
-  const { snapshot, version } = prepared;
+  const { snapshot, version, settings } = prepared;
   const counts = Object.entries(snapshot)
     .map(([k, v]) => `${(v || []).length} ${k}`)
     .filter((s) => !s.startsWith('0 '))
@@ -155,6 +170,13 @@ export async function importBackup(file) {
         for (const row of snapshot[name] || []) s[name].put(row);
       }
     });
+    if (settings && settings.theme) {
+      try { setTheme(settings.theme); } catch { /* a damaged theme block never blocks the restore */ }
+      try {
+        if (typeof settings.currency === 'string' && settings.currency) localStorage.setItem('wheekly.currency', settings.currency);
+        if (typeof settings.lastExport === 'string') localStorage.setItem('wheekly.lastExport', settings.lastExport);
+      } catch { /* storage blocked */ }
+    }
     toast(version === 1 ? 'v1 backup restored — everything converted' : 'Backup restored');
     setTimeout(() => location.reload(), 700);
   }, 'Import failed');
