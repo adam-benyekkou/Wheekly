@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="en" data-direction="divergent" data-screen="today" data-theme="light" data-density="comfortable">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Wheekly · Direction C — Field Notes</title>
+<!--
+  Direction C — DIVERGENT — "Field Notes"
+  A paper log, not a dashboard: one column, hairline rules, no cards, no pills,
+  no shadows. State is written in words, the weight line is drawn on the page,
+  and the only filled surface is the one action that matters.
+
+  Preview parameters: ?screen=today|weigh|pig  ?theme=light|dark  ?density=comfortable|compact
+  Light palette = Sage, dark palette = Dusk (app/js/palettes.js).
+  Type: Fraunces (display + text, 300–700) + Nunito (labels, 200–1000), self-hosted.
+-->
+<style>
+@font-face{font-family:'Fraunces';font-style:normal;font-weight:300 700;font-display:swap;src:url('fonts/fraunces-var.woff2') format('woff2')}
+@font-face{font-family:'Nunito';font-style:normal;font-weight:200 1000;font-display:swap;src:url('../../../app/fonts/nunito-latin.woff2') format('woff2')}
+
+:root{
+  /* ---- palette tokens (sage, verbatim from js/palettes.js) ---- */
+  --bg:#F6F7F0; --bg-alt:#EAEDE0; --surface:#FDFEFA; --surface-alt:#F2F5EA;
+  --text:#2E352B; --text-soft:#59614F; --border:#DBDFCE; --border-strong:#87907A;
+  --accent:#55704F; --accent-ink:#FFFFFF; --accent-soft:#E3EADC; --accent-soft-ink:#3C5237;
+  --primary:#3F4A37; --primary-ink:#FBFCF6;
+  --ok:#4D6B45; --ok-soft:#E5EEE1; --ok-ink:#33502D;
+  --warn:#8A5F2A; --warn-soft:#F9EDDA; --warn-ink:#65421A;
+  --danger:#9B4A44; --danger-soft:#F9E5E2; --danger-ink:#73302B;
+  --tab:#5F6656; --grid:#E2E6D7; --shadow-rgb:54,68,48; --overlay-rgb:40,48,36;
+
+  /* ---- type ---- */
+  --serif:'Fraunces',Georgia,'Iowan Old Style',serif;
+  --ui:'Nunito',ui-rounded,system-ui,sans-serif;
+  --fs-label:12px; --fs-meta:16px; --fs-body:17px; --fs-title:20px; --fs-h2:24px; --fs-h1:38px; --fs-num:60px;
+
+  /* ---- space (4/8) ---- */
+  --s1:4px; --s2:8px; --s3:12px; --s4:16px; --s5:20px; --s6:24px; --s7:32px; --s8:40px; --s9:56px;
+  /* ---- radii: paper ---- */
+  --r-xs:3px; --r-sm:6px; --r-md:8px;
+  /* ---- elevation: none ---- */
+  --rule:var(--border);
+  --sh:none;
+  /* ---- motion ---- */
+  --dur:140ms; --ease:cubic-bezier(.2,.7,.3,1);
+  /* ---- touch + density ---- */
+  --tap:48px; --row:64px; --pad:22px; --gap:30px; --nav-h:58px;
+  --safe-b:env(safe-area-inset-bottom,0px);
+}
+html[data-theme="dark"]{
+  --bg:#272120; --bg-alt:#322A28; --surface:#352D2A; --surface-alt:#3C332F;
+  --text:#F5EADF; --text-soft:#CDBAA8; --border:#4B403B; --border-strong:#8F8074;
+  --accent:#F0A9A6; --accent-ink:#2A2321; --accent-soft:#4A3435; --accent-soft-ink:#F7C9C6;
+  --primary:#EFC9A6; --primary-ink:#2A2321;
+  --ok:#B9D3B0; --ok-soft:#36432F; --ok-ink:#D7E8D0;
+  --warn:#E7BE8E; --warn-soft:#4A3A28; --warn-ink:#F6DCBB;
+  --danger:#F0A79F; --danger-soft:#4A302E; --danger-ink:#F8C9C3;
+  --tab:#D3BEAC; --grid:#4A3F3A; --shadow-rgb:0,0,0; --overlay-rgb:12,9,8;
+  --rule:color-mix(in srgb, var(--border), var(--text) 24%);
+}
+html[data-density="compact"]{ --row:54px; --gap:20px; --pad:18px; }
+html[data-density="compact"]{ --fs-h1:31px; --fs-num:54px; }
+html[data-density="compact"] .note{padding:12px 0 16px}
+html[data-density="compact"] .note.major{padding-top:16px}
+html[data-density="compact"] .herd .line{min-height:54px}
+html[data-density="compact"] main{padding-top:16px}
+
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+html,body{margin:0;padding:0}
+body{background:var(--bg);color:var(--text);font-family:var(--serif);font-size:var(--fs-body);line-height:1.52;-webkit-font-smoothing:antialiased;font-optical-sizing:auto}
+img,svg{max-width:100%}
+button{font:inherit;color:inherit}
+a{color:inherit}
+h1,h2,h3{margin:0;font-family:var(--serif);font-weight:500;line-height:1.05;letter-spacing:-.015em}
+p{margin:0}
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+
+.screen{display:none;max-width:560px;margin:0 auto;min-height:100dvh;padding-bottom:calc(var(--nav-h) + var(--safe-b) + 24px)}
+html[data-screen="today"] .screen[data-s="today"],
+html[data-screen="weigh"] .screen[data-s="weigh"],
+html[data-screen="pig"]   .screen[data-s="pig"]{display:block}
+
+/* ---------- chrome ---------- */
+.top{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;padding:calc(14px + env(safe-area-inset-top,0px)) var(--pad) 0}
+.brand{font-family:var(--serif);font-size:21px;font-weight:600;letter-spacing:-.02em;text-decoration:none;display:inline-flex;align-items:center;min-height:48px}
+.top .date{font-family:var(--ui);font-size:var(--fs-label);font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:var(--text-soft)}
+main{padding:var(--s5) var(--pad) 0}
+
+/* date + title */
+.daymark{display:flex;align-items:baseline;gap:10px;font-family:var(--ui);font-size:var(--fs-label);font-weight:800;letter-spacing:.16em;text-transform:uppercase;color:var(--text-soft)}
+.daymark .n{font-family:var(--serif);font-size:23px;font-weight:400;letter-spacing:0;color:var(--text)}
+h1{font-size:34px;margin-top:2px}
+.summary{margin-top:var(--s2);font-size:18px;line-height:1.45;color:var(--text);max-width:36ch}
+.summary em{font-style:normal;font-weight:600;color:var(--warn-ink);box-shadow:inset 0 -1px 0 var(--warn-ink)}
+
+/* ---------- notes: numbered, ruled, no boxes ---------- */
+.notes{list-style:none;margin:var(--s4) 0 0;padding:0;border-top:1px solid var(--rule)}
+.note{display:grid;grid-template-columns:34px 1fr;gap:var(--s3);padding:var(--s4) 0 var(--s5);border-bottom:1px solid var(--rule)}
+.note .num{font-family:var(--ui);font-size:var(--fs-label);font-weight:800;letter-spacing:.06em;color:var(--text-soft);padding-top:6px}
+.note h2{font-size:var(--fs-title);font-weight:500}
+.note .sub{font-family:var(--ui);font-size:var(--fs-meta);color:var(--text-soft);font-weight:600;margin-top:4px}
+.note .state{font-family:var(--ui);font-size:15px;font-weight:700;letter-spacing:.01em;color:var(--warn-ink);margin-top:3px}
+.note .state.now{color:var(--accent-soft-ink)}
+.note .go{display:inline-flex;align-items:center;gap:8px;min-height:var(--tap);margin-top:6px;background:none;border:0;border-bottom:1.5px solid var(--text);padding:0 0 2px;font-family:var(--ui);font-size:16px;font-weight:800;letter-spacing:.01em;color:var(--text);cursor:pointer;align-self:start}
+.note .go svg{width:16px;height:16px;flex:0 0 auto;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.note.major h2{font-size:28px}
+.note.major{padding-top:var(--s5)}
+.note .primary{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:56px;margin-top:var(--s3);padding:0 16px;border:0;border-radius:var(--r-xs);background:var(--primary);color:var(--primary-ink);font-family:var(--ui);font-size:17px;font-weight:800;cursor:pointer;text-align:left}
+.note .primary .arrow{font-family:var(--serif);font-size:22px;line-height:1}
+
+/* herd as a ruled table */
+.herd{margin-top:var(--gap)}
+.herd h2{font-family:var(--ui);font-size:var(--fs-label);font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:var(--text-soft)}
+.herd dl{margin:var(--s2) 0 0;border-top:1px solid var(--rule)}
+.herd .line{display:flex;align-items:baseline;gap:10px;min-height:var(--row);border-bottom:1px solid var(--rule);text-decoration:none;padding:10px 0}
+.herd dt{font-size:20px;font-weight:500}
+.herd .line span{font-family:var(--ui);font-size:15px;color:var(--text-soft);font-weight:600}
+.herd dd{margin:0 0 0 auto;text-align:right;font-size:20px;font-variant-numeric:tabular-nums}
+.herd dd i{display:block;font-family:var(--ui);font-style:normal;font-size:15px;font-weight:700;color:var(--ok-ink)}
+.herd dd i.down{color:var(--warn-ink)}
+.herd .line .chev{color:var(--text-soft);font-family:var(--ui);font-size:15px}
+.foot{margin-top:var(--s6);font-family:var(--ui);font-size:16px;color:var(--text-soft);letter-spacing:.02em}
+.note-alert{margin-top:var(--gap);padding:var(--s4) 0;border-top:1px solid var(--rule);border-bottom:1px solid var(--rule);font-size:18px;line-height:1.45}
+.note-alert b{font-weight:600}
+.note-alert a{font-family:var(--ui);font-size:15px;font-weight:800;text-decoration-thickness:1.5px;text-underline-offset:3px;min-height:var(--tap);display:inline-flex;align-items:center;color:var(--warn-ink)}
+
+/* ---------- weigh ---------- */
+.back{display:inline-flex;align-items:center;gap:6px;min-height:var(--tap);font-family:var(--ui);font-size:15px;font-weight:800;color:var(--text-soft);text-decoration:none;letter-spacing:.02em}
+h1.weigh{font-size:36px;margin-top:var(--s2)}
+.pick{margin-top:var(--s5);border-top:1px solid var(--rule)}
+.pick button{display:flex;align-items:baseline;gap:10px;width:100%;min-height:60px;background:none;border:0;border-bottom:1px solid var(--rule);padding:0;text-align:left;cursor:pointer;font-family:inherit;color:var(--text)}
+.pick .name{font-size:22px;font-weight:500}
+.pick .lastw{margin-left:auto;font-family:var(--ui);font-size:15px;font-weight:600;color:var(--text-soft)}
+.pick button[aria-pressed="true"]{background:var(--surface-alt);padding:0 10px;margin:0 -10px;width:calc(100% + 20px)}
+.pick button[aria-pressed="true"] .name{font-weight:600;text-decoration:underline;text-decoration-thickness:1.5px;text-underline-offset:6px}
+.pick button[aria-pressed="true"] .dot{background:var(--accent)}
+.dot{width:7px;height:7px;border-radius:50%;border:1.5px solid var(--border-strong);flex:0 0 auto;transform:translateY(-4px)}
+.number{margin-top:var(--gap)}
+.lbl-row{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+.number label{font-family:var(--ui);font-size:var(--fs-label);font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:var(--text-soft)}
+.edit{font-family:var(--ui);font-size:12px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--text-soft)}
+.grams{display:flex;align-items:baseline;gap:8px;border-bottom:2px solid var(--text);margin-top:var(--s2);padding-bottom:2px}
+.grams input{flex:1;min-width:0;border:0;background:none;font-family:var(--serif);font-size:var(--fs-num);font-weight:500;letter-spacing:-.03em;color:var(--text);padding:0;line-height:1.1}
+.grams input:focus{outline:none}
+.grams .u{font-family:var(--serif);font-size:24px;color:var(--text-soft)}
+.ref{display:flex;justify-content:space-between;gap:12px;margin-top:var(--s3);font-family:var(--ui);font-size:15px;color:var(--text-soft);font-weight:600}
+.ref b{color:var(--text);font-weight:800;font-variant-numeric:tabular-nums}
+.save{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:56px;margin-top:var(--s5);padding:0 18px;border:0;border-radius:var(--r-xs);background:var(--primary);color:var(--primary-ink);font-family:var(--ui);font-size:17px;font-weight:800;cursor:pointer}
+.today{margin-top:var(--gap)}
+.today h2{font-family:var(--ui);font-size:var(--fs-label);font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:var(--text-soft)}
+.today .line{display:flex;align-items:baseline;gap:10px;min-height:56px;border-bottom:1px solid var(--rule);padding:8px 0}
+.today .line b{display:block;font-size:19px;font-weight:500;line-height:1.25}
+.today .line .t{display:block;font-family:var(--ui);font-size:14px;color:var(--text-soft);font-weight:600;line-height:1.25}
+.today .line .v{margin-left:auto;font-size:20px;font-variant-numeric:tabular-nums}
+
+/* ---------- pig ---------- */
+.pig-head{margin-top:var(--s4)}
+.pig-head h1{font-size:40px}
+.pig-head .meta{font-family:var(--ui);font-size:16px;color:var(--text-soft);font-weight:600;margin-top:4px}
+.acts{display:flex;align-items:center;gap:var(--s4);margin-top:var(--s4)}
+.acts .primary{display:inline-flex;align-items:center;gap:8px;min-height:var(--tap);padding:0 18px;border:0;border-radius:var(--r-xs);background:var(--primary);color:var(--primary-ink);font-family:var(--ui);font-size:16px;font-weight:800;text-decoration:none;cursor:pointer}
+.acts .plain{font-family:var(--ui);font-size:15px;font-weight:800;color:var(--text-soft);text-decoration:underline;text-underline-offset:4px;min-height:var(--tap);min-width:var(--tap);padding:0 6px;display:inline-flex;align-items:center;justify-content:center;background:none;border:0;cursor:pointer}
+.tabs{display:flex;gap:2px;margin-top:var(--s5);border-bottom:1px solid var(--rule);overflow-x:auto;scrollbar-width:none}
+.tabs::-webkit-scrollbar{display:none}
+.tabs a{flex:0 0 auto;min-height:var(--tap);min-width:var(--tap);padding:0 10px;justify-content:center;display:inline-flex;align-items:center;font-family:var(--ui);font-size:15px;font-weight:700;letter-spacing:.01em;color:var(--text-soft);text-decoration:none;border-bottom:2px solid transparent;margin-bottom:-1px}
+.tabs a[aria-current="page"]{color:var(--text);border-bottom-color:var(--text)}
+.weight{margin-top:var(--s5)}
+.weight .cap{font-family:var(--ui);font-size:var(--fs-label);font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:var(--text-soft)}
+.big{font-size:var(--fs-num);font-weight:500;letter-spacing:-.04em;line-height:1;font-variant-numeric:tabular-nums;margin-top:6px}
+.big small{font-size:24px;color:var(--text-soft);margin-left:4px}
+.wsub{display:flex;align-items:baseline;gap:10px;margin-top:6px;font-family:var(--ui);font-size:16px;color:var(--text-soft);font-weight:600}
+.wsub .delta{font-style:normal;font-weight:800;color:var(--ok-ink)}
+.wsub .delta.down{color:var(--warn-ink)}
+.chart{display:block;width:100%;height:auto;margin-top:var(--s5)}
+.chart .rule{stroke:var(--border);stroke-width:1;stroke-dasharray:1 5}
+.chart .line{fill:none;stroke:var(--text);stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.chart .dot{fill:var(--bg);stroke:var(--text);stroke-width:1.6}
+.chart .dot.now{fill:var(--accent);stroke:var(--accent)}
+.chart text{font-family:var(--ui);font-size:10px;font-weight:700;fill:var(--text-soft);letter-spacing:.04em}
+.hint{margin-top:var(--s3);font-family:var(--ui);font-size:16px;color:var(--text-soft);font-weight:600}
+.hist{margin-top:var(--gap)}
+.hist h2{font-family:var(--ui);font-size:var(--fs-label);font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:var(--text-soft)}
+.hist .rows{margin-top:var(--s2);border-top:1px solid var(--rule)}
+.hist .line{display:flex;align-items:baseline;gap:10px;min-height:var(--row);border-bottom:1px solid var(--rule);text-decoration:none;padding:10px 0}
+.hist .line b{font-size:20px;font-weight:500}
+.hist .line .m{font-family:var(--ui);font-size:14px;color:var(--text-soft);font-weight:600}
+.hist .line .v{margin-left:auto;font-size:20px;font-variant-numeric:tabular-nums}
+
+/* ---------- tab bar: words, not icons ---------- */
+.tabbar{position:fixed;left:0;right:0;bottom:0;z-index:20;display:flex;align-items:stretch;justify-content:space-between;background:var(--bg);border-top:1px solid var(--border-strong);padding:0 var(--pad) calc(2px + var(--safe-b));max-width:560px;margin:0 auto}
+.tabbar a{flex:1;display:flex;align-items:center;justify-content:center;min-height:56px;font-family:var(--ui);font-size:13px;font-weight:800;letter-spacing:.02em;color:var(--text-soft);text-decoration:none;border-bottom:2px solid transparent;margin-bottom:-1px}
+.tabbar a[aria-current="page"]{color:var(--text);border-bottom-color:var(--accent)}
+.tabbar .n{font-family:var(--ui);font-size:11px;font-weight:800;margin-left:4px;color:var(--warn-ink)}
+
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+
+<!-- ============================== TODAY ============================== -->
+<div class="screen" data-s="today">
+  <header class="top">
+    <a class="brand" href="#">wheekly</a>
+    <span class="date">Mon 30 Nov</span>
+  </header>
+  <main>
+    <p class="daymark"><span class="n">30</span> November · Monday</p>
+    <h1>Today</h1>
+    <p class="summary">Nail trim is <em>32 days late</em>. Everything else can wait until the kettle boils.</p>
+
+    <ol class="notes">
+      <li class="note major">
+        <span class="num">01</span>
+        <div>
+          <h2>Nail trim</h2>
+          <p class="sub">Choupi, Miso, Pico · every 4 weeks</p>
+          <p class="state">32 days late</p>
+          <button class="primary" type="button">Done for all three <span class="arrow" aria-hidden="true">→</span></button>
+        </div>
+      </li>
+      <li class="note">
+        <span class="num">02</span>
+        <div>
+          <h2>Cage clean</h2>
+          <p class="sub">Household · every week</p>
+          <p class="state">2 days late</p>
+          <button class="go" type="button">Mark done <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15M14 6l6 6-6 6"/></svg></button>
+        </div>
+      </li>
+      <li class="note">
+        <span class="num">03</span>
+        <div>
+          <h2>Vitamin C</h2>
+          <p class="sub">Pico · every day</p>
+          <p class="state now">due today</p>
+          <button class="go" type="button">Mark done <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15M14 6l6 6-6 6"/></svg></button>
+        </div>
+      </li>
+    </ol>
+
+    <div class="note-alert"><b>Pico is 72 g lighter</b> than two weeks ago. A small dip is normal; the next weigh-in is the one that matters. <a href="#">Pico's line</a></div>
+
+    <section class="herd">
+      <h2>Your herd</h2>
+      <dl>
+        <a class="line" href="#"><dt>Choupi</dt><span>· 7 days</span><dd>1,071 g<i>+3 g</i></dd><span class="chev" aria-hidden="true">›</span></a>
+        <a class="line" href="#"><dt>Pico</dt><span>· 7 days</span><dd>1,076 g<i class="down">−12 g</i></dd><span class="chev" aria-hidden="true">›</span></a>
+        <a class="line" href="#"><dt>Miso</dt><span>· today</span><dd>794 g<i>+6 g</i></dd><span class="chev" aria-hidden="true">›</span></a>
+      </dl>
+    </section>
+    <p class="foot">Written down on this phone, nowhere else.</p>
+  </main>
+</div>
+
+<!-- ============================== WEIGH ============================== -->
+<div class="screen" data-s="weigh">
+  <header class="top">
+    <a class="brand" href="#">wheekly</a>
+    <span class="date">Mon 30 Nov</span>
+  </header>
+  <main>
+    <a class="back" href="#">‹ Today</a>
+    <h1 class="weigh">Weigh-in</h1>
+    <p class="summary" style="font-size:17px">Tap the pig, then the number. The last weight is right there for comparison.</p>
+
+    <div class="pick" role="group" aria-label="Which pig">
+      <button type="button" aria-pressed="true"><span class="dot" aria-hidden="true"></span><span class="name">Choupi</span><span class="lastw">1,068 g · 23 Nov</span></button>
+      <button type="button" aria-pressed="false"><span class="dot" aria-hidden="true"></span><span class="name">Pico</span><span class="lastw">1,088 g · 23 Nov</span></button>
+      <button type="button" aria-pressed="false"><span class="dot" aria-hidden="true"></span><span class="name">Miso</span><span class="lastw">788 g · 23 Nov</span></button>
+    </div>
+
+    <div class="number">
+      <div class="lbl-row"><label for="g">Grams</label><span class="edit">tap to edit</span></div>
+      <div class="grams"><input id="g" type="number" inputmode="numeric" value="1071"><span class="u">g</span></div>
+      <div class="ref"><span>Last for Choupi</span><b>1,068 g</b></div>
+    </div>
+
+    <button class="save" type="button"><span>Save for Choupi</span><span aria-hidden="true" style="font-family:var(--ui);font-size:13px;letter-spacing:.1em;text-transform:uppercase">1,071 g</span></button>
+
+    <section class="today">
+      <h2>Weighed today</h2>
+      <div class="line"><b>Choupi</b><span class="t">19:29</span><span class="v">1,071 g</span></div>
+      <div class="line"><b>Miso</b><span class="t">19:31</span><span class="v">794 g</span></div>
+    </section>
+  </main>
+</div>
+
+<!-- ============================== PIG ============================== -->
+<div class="screen" data-s="pig">
+  <header class="top">
+    <a class="brand" href="#">wheekly</a>
+    <span class="date">Mon 30 Nov</span>
+  </header>
+  <main>
+    <a class="back" href="#">‹ All pigs</a>
+    <div class="pig-head">
+      <h1>Choupi</h1>
+      <p class="meta">2 y 7 mo · born 12 Apr 2024 · loves parsley</p>
+      <div class="acts"><a class="primary" href="#">Weigh</a><button class="plain" type="button">Edit</button></div>
+    </div>
+
+    <nav class="tabs" aria-label="Pig sections">
+      <a href="#" aria-current="page">Weight</a><a href="#">Care</a><a href="#">Photos</a><a href="#">Vet</a>
+    </nav>
+
+    <section class="weight">
+      <p class="cap">Latest weigh-in</p>
+      <div class="big">1,071<small>g</small></div>
+      <div class="wsub"><span class="delta">+3 g</span><span>since 23 November</span></div>
+      <svg class="chart" viewBox="0 0 320 110" role="img" aria-label="Weight from 1,041 g on 12 October to 1,071 g on 30 November, rising slowly">
+        <line class="rule" x1="0" y1="18" x2="320" y2="18"/><line class="rule" x1="0" y1="68" x2="320" y2="68"/>
+        <path class="line" d="M8 86 L52 72 L96 78 L140 56 L184 44 L228 50 L272 32 L312 24"/>
+        <circle class="dot" cx="8" cy="86" r="2.6"/><circle class="dot" cx="52" cy="72" r="2.6"/><circle class="dot" cx="96" cy="78" r="2.6"/>
+        <circle class="dot" cx="140" cy="56" r="2.6"/><circle class="dot" cx="184" cy="44" r="2.6"/><circle class="dot" cx="228" cy="50" r="2.6"/>
+        <circle class="dot" cx="272" cy="32" r="2.6"/><circle class="dot now" cx="312" cy="24" r="3.4"/>
+        <text x="0" y="98">1,041 G · 12 OCT</text><text x="320" y="18" text-anchor="end">1,071 G · 30 NOV</text>
+      </svg>
+      <p class="hint">Tap a point to edit or delete that weigh-in.</p>
+    </section>
+
+    <section class="hist">
+      <h2>History</h2>
+      <div class="rows">
+        <a class="line" href="#"><b>30 November</b><span class="m">today</span><span class="v">1,071 g</span></a>
+        <a class="line" href="#"><b>23 November</b><span class="m">weigh-in</span><span class="v">1,068 g</span></a>
+        <a class="line" href="#"><b>16 November</b><span class="m">weigh-in</span><span class="v">1,063 g</span></a>
+      </div>
+    </section>
+  </main>
+</div>
+
+<nav class="tabbar" aria-label="Main">
+  <a href="#">Today</a>
+  <a href="#">Pigs<span class="n">3</span></a>
+  <a href="#">Weigh</a>
+  <a href="#">Care<span class="n">2</span></a>
+  <a href="#">More</a>
+</nav>
+
+<script>
+(function(){
+  var p = new URLSearchParams(location.search);
+  var html = document.documentElement;
+  if (p.get('screen')) html.dataset.screen = p.get('screen');
+  if (p.get('theme')) html.dataset.theme = p.get('theme');
+  if (p.get('density')) html.dataset.density = p.get('density');
+  var tab = { today: 0, pig: 1, weigh: 2 }[html.dataset.screen];
+  if (tab != null) document.querySelectorAll('.tabbar a').forEach(function (a, i) {
+    if (i === tab) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+  });
+})();
+</script>
+</body>
+</html>
