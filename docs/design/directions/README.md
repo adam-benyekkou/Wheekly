@@ -78,7 +78,7 @@ rails discrets derrière.
 | | |
 |---|---|
 | Palette de base | Apricot / Dusk |
-| Typo | **Newsreader** (display, 129 Ko) + **Hanken Grotesk** (UI, 34 Ko) |
+| Typo | une seule famille arrondie, auto-hébergée — **Nunito** (recommandée, 38 Ko) ou Quicksand (28 Ko) / Figtree (20 Ko), testables dans la maquette |
 | Échelle | label 12 · meta 16 · corps 17 · titre 19 · section 23 · h1 36 · chiffre 56 |
 | Espacement | 4/8 ; gutters 20 ; padding 20 ; sections 36 ; lignes 68 |
 | Rayons | 12 / 18 / 26 / 32 ; bouton 18 (pilule réservée aux états) |
@@ -98,9 +98,16 @@ Composition par écran :
 - **Pig** : hero 76 px, onglets soulignés (48 px) au lieu du segmented box, chiffre 56,
   courbe sans remplissage, historique filaire.
 
-Ce qui change : deux fichiers de police, un ramp plus généreux (corps 17), un dock, des
-lignes filaires, un rail. Risque : moyen — mais chaque changement est local à un écran et
+Ce qui change : une seule police au lieu de deux, un ramp plus généreux (corps 17), un dock,
+des lignes filaires, un rail. Risque : moyen — mais chaque changement est local à un écran et
 testable seul.
+
+Depuis l'itération « typographie douce + thèmes », la maquette porte un panneau **Appearance**
+(icône réglages en haut à droite) : les 5 palettes de `app/js/palettes.js`, un accent libre
+recalé à 4,5:1 par le même calcul que `customPalette()`, « Follow system », trois polices
+candidates (Nunito / Quicksand / Figtree) et la persistance `localStorage`. Tout passe par les
+variables CSS : aucune couleur en dur dans un composant. Paramètres d'URL :
+`?palette=cream|sage|lavender|apricot|dusk&font=nunito|quicksand|figtree&follow=0|1`.
 
 ---
 
@@ -146,7 +153,7 @@ la lisibilité du serif à 360 px est correcte mais moins robuste que le sans.
 |---|---|---|---|
 | Répond au « design insuffisant » d'Adam | partiellement | **oui** | oui |
 | Risque d'implémentation | faible | moyen | élevé |
-| Poids ajouté (polices) | 0 Ko | 163 Ko | 66 Ko |
+| Poids ajouté (polices) | 0 Ko | 38 Ko | 66 Ko |
 | Lit la hiérarchie en 1 seconde | non | **oui** | oui |
 | Tient à 360 px sans scroll pour l'action | oui | **oui** | oui |
 | Reste « doux et cosy » sans gadget | oui | **oui** | oui (plus austère) |
