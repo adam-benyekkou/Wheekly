@@ -2,14 +2,15 @@
    Every write goes through here. Views stay read-only.
    Each public action is wrapped by `guarded`, so a failed IndexedDB write
    (quota, blocked transaction) always ends in one clear toast instead of a
-   silent no-op. */
+   silent no-op. Labels are translated; the text a person typed is not. */
 import { db, getPigs, seedDefaults, STORES, careRowFor, careRows } from './db.js';
 import { esc } from './text.js';
-import { toast, openSheet, closeSheet, compressImage, emit, uid, confirmSheet, guarded } from './ui.js';
+import { toast, openSheet, closeSheet, compressImage, emit, uid, confirmSheet, guarded, sheetHead } from './ui.js';
 import { pigFormHTML, taskFormHTML, symptomFormHTML, checkinFormHTML, visitFormHTML, weightFormHTML } from './forms.js';
-import { todayISO, normalizeEvery, isValidISODate, isValidId, everyLabel, fmtDate, weightGuard, plural } from './model.js';
+import { todayISO, normalizeEvery, isValidISODate, isValidId, everyLabel, fmtDate, fmtGrams, weightGuard, taskTitle } from './model.js';
 import { renderWeighFeedback, renderWeighToday, refreshWeigh } from './views/weigh.js';
 import { updateCareRowEl, refreshCare } from './views/care.js';
+import { t } from './i18n/index.js';
 
 export const refresh = () => emit('wheekly:refresh');
 const badge = () => emit('wheekly:badge');
@@ -19,7 +20,7 @@ const badge = () => emit('wheekly:badge');
 /* ------------------------------------------------------------------ */
 export async function openPigForm(pigId = '') {
   const pig = pigId ? await db.get('pigs', pigId) : null;
-  openSheet(pigFormHTML(pig), pig ? `Edit ${pig.name}` : 'Add a pig');
+  openSheet(pigFormHTML(pig), pig ? t('form.pig.edit_title') : t('form.pig.add_title'));
 }
 
 export async function savePig(form) {
@@ -27,9 +28,9 @@ export async function savePig(form) {
   const id = String(form.dataset.id || '');
   await guarded(async () => {
     const name = String(fd.get('name') || '').trim();
-    if (!name) { toast('Give the pig a name first'); return; }
+    if (!name) { toast(t('toast.pig_named')); return; }
     const btn = form.querySelector('[type=submit]');
-    if (btn) { btn.disabled = true; btn.textContent = 'Saving…'; }
+    if (btn) { btn.disabled = true; btn.textContent = t('common.saving'); }
     const existing = id ? await db.get('pigs', id) : null;
     const file = form.querySelector('input[name=photo]').files[0];
     const photo = file ? await compressImage(file, 900, 0.84) : (existing ? existing.photo : null);
@@ -44,17 +45,17 @@ export async function savePig(form) {
     await db.put('pigs', pig);
     if (!existing) await extendDefaultsToPig(pig);
     closeSheet(true);
-    toast(existing ? `${name} updated` : `${name} joined the herd`);
+    toast(existing ? t('toast.pig_updated', { name }) : t('toast.pig_saved', { name }));
     if (location.hash.startsWith('#/weigh')) await refreshWeigh();
     else await refresh();
-  }, 'Could not save that pig');
+  }, t('error.generic'));
 }
 
 /** The three defaults follow every new pig (custom tasks keep their own scope). */
 async function extendDefaultsToPig(pig) {
   const tasks = await db.all('tasks');
-  const touched = tasks.filter((t) => t.isDefault && t.scope === 'pigs' && !t.archivedAt && !(t.pigIds || []).includes(pig.id));
-  touched.forEach((t) => { t.pigIds = [...(t.pigIds || []), pig.id]; });
+  const touched = tasks.filter((task) => task.isDefault && task.scope === 'pigs' && !task.archivedAt && !(task.pigIds || []).includes(pig.id));
+  touched.forEach((task) => { task.pigIds = [...(task.pigIds || []), pig.id]; });
   if (touched.length) await db.putMany('tasks', touched);
 }
 
@@ -71,17 +72,17 @@ export async function deletePig(pigId) {
     const photos = [];
     for (const s of symptoms) photos.push(...await db.byIndex('photos', 'symptomId', s.id));
     const ok = await confirmSheet({
-      title: `Delete ${pig.name}?`,
-      body: `<p>Everything listed below is removed from this device. This cannot be undone.</p>
+      title: t('confirm.delete_pig_title', { name: pig.name }),
+      body: `<p>${esc(t('confirm.delete_pig_body'))}</p>
         <ul class="confirm-list">
-          <li>${weights.length} weigh-in${weights.length === 1 ? '' : 's'}</li>
-          <li>${visits.length} vet visit${visits.length === 1 ? '' : 's'}</li>
-          <li>${symptoms.length} symptom dossier${symptoms.length === 1 ? '' : 's'} (${photos.length} photo${photos.length === 1 ? '' : 's'})</li>
-          <li>${logs.length} care check-in${logs.length === 1 ? '' : 's'}</li>
-          <li>${pig.photo ? '1 profile photo' : 'no profile photo'}</li>
+          <li>${esc(t('confirm.weigh_count', { n: weights.length }))}</li>
+          <li>${esc(t('confirm.visit_count', { n: visits.length }))}</li>
+          <li>${esc(t('confirm.dossier_count', { n: symptoms.length }))} (${esc(t('confirm.photo_count', { n: photos.length }))})</li>
+          <li>${esc(t('confirm.log_count', { n: logs.length }))}</li>
+          <li>${esc(t(pig.photo ? 'confirm.profile_photo' : 'confirm.no_profile_photo'))}</li>
         </ul>
-        <p class="tiny muted">Its id is also removed from every care task.</p>`,
-      okLabel: `Delete ${pig.name}`,
+        <p class="tiny muted">${esc(t('confirm.pig_id_foot'))}</p>`,
+      okLabel: t('confirm.delete_pig', { name: pig.name }),
       danger: true,
     });
     if (!ok) return;
@@ -94,17 +95,17 @@ export async function deletePig(pigId) {
       symptoms.forEach((x) => s.symptoms.delete(x.id));
       photos.forEach((p) => s.photos.delete(p.id));
       logs.forEach((l) => s.logs.delete(l.id));
-      tasks.forEach((t) => {
-        t.pigIds = (t.pigIds || []).filter((id) => id !== pigId);
-        if (!t.pigIds.length) t.archivedAt = t.archivedAt || now;
-        s.tasks.put(t);
+      tasks.forEach((tt) => {
+        tt.pigIds = (tt.pigIds || []).filter((id) => id !== pigId);
+        if (!tt.pigIds.length) tt.archivedAt = tt.archivedAt || now;
+        s.tasks.put(tt);
       });
     });
     closeSheet(true);
-    toast(`${pig.name} removed`);
+    toast(t('toast.pig_deleted', { name: pig.name }));
     location.hash = '#/pigs';
     await refresh();
-  }, 'Could not delete that pig');
+  }, t('error.generic'));
 }
 
 /* ------------------------------------------------------------------ */
@@ -112,7 +113,7 @@ export async function deletePig(pigId) {
 /* ------------------------------------------------------------------ */
 export async function openTaskForm(taskId = '') {
   const [task, pigs] = await Promise.all([taskId ? db.get('tasks', taskId) : null, getPigs()]);
-  openSheet(taskFormHTML(task, pigs), task ? task.name : 'New care task');
+  openSheet(taskFormHTML(task, pigs), task ? taskTitle(task) : t('form.task.new_title'));
 }
 
 export async function saveTask(form) {
@@ -120,13 +121,13 @@ export async function saveTask(form) {
   const id = String(form.dataset.id || '');
   await guarded(async () => {
     const name = String(fd.get('name') || '').trim();
-    if (!name) { toast('Name the task first'); return; }
+    if (!name) { toast(t('toast.task_named')); return; }
     const existing = id ? await db.get('tasks', id) : null;
     const scope = fd.get('scope') === 'household' ? 'household' : 'pigs';
     const pigs = await getPigs();
     const picked = fd.getAll('pigIds').map(String).filter(isValidId);
     const pigIds = scope === 'household' ? [] : (picked.length ? picked : pigs.map((p) => p.id));
-    if (scope === 'pigs' && pigs.length && !pigIds.length) { toast('Pick at least one pig'); return; }
+    if (scope === 'pigs' && pigs.length && !pigIds.length) { toast(t('toast.pick_pig')); return; }
     const startDate = String(fd.get('startDate') || todayISO());
     const task = {
       id: existing ? existing.id : uid(),
@@ -141,12 +142,17 @@ export async function saveTask(form) {
       isDefault: existing ? !!existing.isDefault : false,
       createdAt: existing ? existing.createdAt : new Date().toISOString(),
     };
+    /* A default task keeps its stable key only while its name is untouched;
+       renaming it turns it into the person's own text, in their own words. */
+    if (existing && existing.nameKey) {
+      if (name === taskTitle(existing)) task.nameKey = existing.nameKey;
+    }
     await db.put('tasks', task);
     closeSheet(true);
-    toast(existing ? `“${name}” updated` : `“${name}” added`);
+    toast(existing ? t('toast.task_updated', { name }) : t('toast.task_saved', { name }));
     await refresh();
     badge();
-  }, 'Could not save that task');
+  }, t('error.generic'));
 }
 
 /** Write a log and update the row in place (no route(), so no scroll jump). */
@@ -164,15 +170,18 @@ async function logCare(taskId, pigId, date, skipped = false) {
     await refreshCare(taskId);
     badge();
     return { task, row, date: when };
-  }, 'Could not save that check-in');
+  }, t('error.generic'));
 }
 
 export async function completeCare(taskId, pigId, date = todayISO()) {
   const res = await logCare(taskId, pigId, date);
   if (!res) return;
-  const day = res.date === todayISO() ? 'today' : fmtDate(res.date);
-  toast(`${res.task.name} — done ${day}`, {
-    action: 'Undo',
+  const name = taskTitle(res.task);
+  const msg = res.date === todayISO()
+    ? t('toast.done_today', { name })
+    : t('toast.done_on', { name, date: fmtDate(res.date) });
+  toast(msg, {
+    action: t('undo.label'),
     timeout: 5000,
     onAction: () => undoLast(taskId, pigId),
   });
@@ -184,7 +193,7 @@ export async function completeCareGroup(taskId) {
     if (!task) return;
     const rows = (await careRows(true)).filter((r) => r.task.id === taskId
       && (r.state === 'overdue' || r.state === 'today'));
-    if (!rows.length) { toast('Nothing is due for this task'); return; }
+    if (!rows.length) { toast(t('toast.nothing_due')); return; }
     const created = [];
     for (const row of rows) {
       const log = { id: uid(), taskId, pigId: row.pigId || null, date: todayISO(), createdAt: new Date().toISOString() };
@@ -193,71 +202,68 @@ export async function completeCareGroup(taskId) {
     }
     await refreshCare(taskId);
     badge();
-    toast(`${task.name} — done for ${plural(rows.length, 'pig', 'pigs')}`, {
-      action: 'Undo',
+    toast(t('toast.done_for_pigs', { n: rows.length, name: taskTitle(task) }), {
+      action: t('undo.label'),
       timeout: 5000,
       onAction: async () => {
         await guarded(async () => {
           for (const id of created) await db.del('logs', id);
           await refreshCare(taskId);
           badge();
-          toast('Check-ins undone');
-        }, 'Could not undo those check-ins');
+          toast(t('toast.checkins_undone'));
+        }, t('error.generic'));
       },
     });
-  }, 'Could not save those check-ins');
+  }, t('error.generic'));
 }
 
 export async function skipCare(taskId, pigId) {
   const res = await logCare(taskId, pigId, todayISO(), true);
-  if (res) toast(`${res.task.name} — skipped this time`);
+  if (res) toast(t('toast.skipped', { name: taskTitle(res.task) }));
 }
 
 export async function undoLast(taskId, pigId) {
   await guarded(async () => {
     const logs = await db.byIndex('logs', 'taskId', taskId);
     const mine = logs.filter((l) => (l.pigId || null) === (pigId || null));
-    if (!mine.length) { toast('Nothing to undo for this task'); return; }
+    if (!mine.length) { toast(t('toast.nothing_to_undo')); return; }
     mine.sort((a, b) => String(b.date).localeCompare(String(a.date)) || String(b.createdAt).localeCompare(String(a.createdAt)));
     const last = mine[0];
     await db.del('logs', last.id);
     const row = await careRowFor(taskId, pigId || null);
     if (row) updateCareRowEl(row);
     badge();
-    toast('Last check-in undone');
-  }, 'Could not undo that check-in');
+    toast(t('toast.undo_done'));
+  }, t('error.generic'));
 }
 
 export async function careMenu(taskId, pigId) {
   const task = await db.get('tasks', taskId);
   if (!task) return;
   const row = await careRowFor(taskId, pigId || null);
-  const who = row && row.pigName ? ` · ${esc(row.pigName)}` : '';
-  openSheet(`${sheetHeadLocal(`${task.name}${who}`)}
+  const title = taskTitle(task);
+  const who = row && row.pigName && task.scope !== 'household' ? ` · ${row.pigName}` : '';
+  openSheet(`${sheetHead(`${title}${who}`)}
     <div class="menu-list">
-      <button type="button" class="menu-item" data-action="care-done" data-task="${esc(taskId)}" data-pig="${esc(pigId || '')}">Done today</button>
-      <button type="button" class="menu-item" data-action="care-date" data-task="${esc(taskId)}" data-pig="${esc(pigId || '')}">Done on another date…</button>
-      <button type="button" class="menu-item" data-action="care-skip" data-task="${esc(taskId)}" data-pig="${esc(pigId || '')}">Skip this time</button>
-      <button type="button" class="menu-item" data-action="care-undo" data-task="${esc(taskId)}" data-pig="${esc(pigId || '')}">Undo last done</button>
-      <button type="button" class="menu-item" data-action="edit-task" data-task="${esc(taskId)}">Edit this task…</button>
+      <button type="button" class="menu-item" data-action="care-done" data-task="${esc(taskId)}" data-pig="${esc(pigId || '')}">${esc(t('sheet.done_today'))}</button>
+      <button type="button" class="menu-item" data-action="care-date" data-task="${esc(taskId)}" data-pig="${esc(pigId || '')}">${esc(t('sheet.done_other'))}</button>
+      <button type="button" class="menu-item" data-action="care-skip" data-task="${esc(taskId)}" data-pig="${esc(pigId || '')}">${esc(t('sheet.skip'))}</button>
+      <button type="button" class="menu-item" data-action="care-undo" data-task="${esc(taskId)}" data-pig="${esc(pigId || '')}">${esc(t('sheet.undo_last'))}</button>
+      <button type="button" class="menu-item" data-action="edit-task" data-task="${esc(taskId)}">${esc(t('sheet.edit_task'))}</button>
     </div>
-    <p class="tiny muted mt-10">${row && row.last ? `Last done ${esc(row.last.date)}` : 'No check-in yet'} · ${esc(everyLabel(task.every))}</p>`, task.name);
-}
-
-function sheetHeadLocal(title) {
-  return `<div class="sheet-head"><h2>${title}</h2><button class="sheet-close" type="button" data-action="close-sheet" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>`;
+    <p class="tiny muted mt-10">${esc(row && row.last ? t('sheet.last_done', { date: fmtDate(row.last.date) }) : t('sheet.no_checkin'))} · ${esc(everyLabel(task.every))}</p>`, title);
 }
 
 export async function careDateForm(taskId, pigId) {
   const task = await db.get('tasks', taskId);
   if (!task) return;
-  openSheet(`${sheetHeadLocal('Done on another date')}
+  openSheet(`${sheetHead(t('sheet.done_on_title'))}
     <form data-form="care-date" data-id="${esc(taskId)}" data-pig="${esc(pigId || '')}" novalidate>
-      <p class="tiny muted mb-10">Which day did you do “${esc(task.name)}”?</p>
-      <div class="field"><label for="care-date-input">Date</label>
+      <p class="tiny muted mb-10">${esc(t('sheet.done_on_question', { name: taskTitle(task) }))}</p>
+      <div class="field"><label for="care-date-input">${esc(t('common.date'))}</label>
         <input id="care-date-input" name="date" type="date" value="${todayISO()}" max="${todayISO()}" required></div>
-      <div class="btn-row"><button class="btn block" type="submit">Save check-in</button></div>
-    </form>`, 'Done on another date');
+      <div class="btn-row"><button class="btn block" type="submit">${esc(t('sheet.save_checkin'))}</button></div>
+    </form>`, t('sheet.done_on_title'));
 }
 
 export async function saveCareDate(form) {
@@ -276,9 +282,10 @@ export async function toggleTaskPause(taskId) {
     task.paused = !task.paused;
     await db.put('tasks', task);
     closeSheet(true);
-    toast(task.paused ? `“${task.name}” paused` : `“${task.name}” resumed`);
+    const name = taskTitle(task);
+    toast(t(task.paused ? 'toast.task_paused' : 'toast.task_resumed', { name }));
     await refresh(); badge();
-  }, 'Could not update that task');
+  }, t('error.generic'));
 }
 
 export async function toggleTaskArchive(taskId) {
@@ -288,9 +295,10 @@ export async function toggleTaskArchive(taskId) {
     task.archivedAt = task.archivedAt ? null : new Date().toISOString();
     await db.put('tasks', task);
     closeSheet(true);
-    toast(task.archivedAt ? `“${task.name}” archived` : `“${task.name}” is back`);
+    const name = taskTitle(task);
+    toast(t(task.archivedAt ? 'toast.task_archived' : 'toast.task_back', { name }));
     await refresh(); badge();
-  }, 'Could not archive that task');
+  }, t('error.generic'));
 }
 
 export async function deleteTask(taskId) {
@@ -299,12 +307,12 @@ export async function deleteTask(taskId) {
     if (!task) return;
     const logs = await db.byIndex('logs', 'taskId', taskId);
     const choice = await confirmSheet({
-      title: `Delete “${task.name}”?`,
-      body: `<p>${logs.length ? `${logs.length} past check-in${logs.length === 1 ? '' : 's'} exist for this task.` : 'This task has no check-ins.'}</p><p class="tiny muted">Keep the history to preserve the PDF and past logs; delete it to remove them too.</p>`,
-      okLabel: 'Delete everything',
+      title: t('confirm.delete_task_title', { name: taskTitle(task) }),
+      body: `<p>${esc(t(logs.length ? 'confirm.task_has_logs' : 'confirm.task_no_logs', { n: logs.length }))}</p><p class="tiny muted">${esc(t('confirm.task_logs_foot'))}</p>`,
+      okLabel: t('confirm.delete_everything'),
       danger: true,
-      extra: logs.length ? { label: 'Delete, keep history', value: 'keep' } : null,
-      cancelLabel: 'Cancel',
+      extra: logs.length ? { label: t('confirm.delete_keep_history'), value: 'keep' } : null,
+      cancelLabel: t('common.cancel'),
     });
     if (choice === null || choice === false) return;
     const keep = choice === 'keep';
@@ -313,9 +321,9 @@ export async function deleteTask(taskId) {
       if (!keep) logs.forEach((l) => s.logs.delete(l.id));
     });
     closeSheet(true);
-    toast(keep ? 'Task deleted, history kept' : 'Task deleted');
+    toast(t(keep ? 'toast.task_deleted_keep' : 'toast.task_deleted'));
     await refresh(); badge();
-  }, 'Could not delete that task');
+  }, t('error.generic'));
 }
 
 /* ------------------------------------------------------------------ */
@@ -323,8 +331,8 @@ export async function deleteTask(taskId) {
 /* ------------------------------------------------------------------ */
 export async function openSymptomForm(pigId = '') {
   const pigs = await getPigs();
-  if (!pigs.length) { toast('Add a pig first'); return; }
-  openSheet(symptomFormHTML(pigId || pigs[0].id, pigs), 'New symptom');
+  if (!pigs.length) { toast(t('toast.add_pig_first')); return; }
+  openSheet(symptomFormHTML(pigId || pigs[0].id, pigs), t('form.symptom.new_title'));
 }
 
 export async function editSymptom(symptomId) {
@@ -340,15 +348,15 @@ export async function saveSymptom(form) {
   await guarded(async () => {
     const existing = id ? await db.get('symptoms', id) : null;
     const title = String(fd.get('title') || '').trim();
-    if (!title) { toast('Add a short title'); return; }
+    if (!title) { toast(t('toast.title_needed')); return; }
     const date = String(fd.get('date') || todayISO());
-    if (!isValidISODate(date)) { toast('Pick a valid start date'); return; }
+    if (!isValidISODate(date)) { toast(t('toast.valid_start')); return; }
     if (!existing) {
       const pigId = String(fd.get('pigId') || '');
-      if (!pigId) { toast('Pick a pig'); return; }
+      if (!pigId) { toast(t('toast.pick_pig')); return; }
       const files = Array.from((form.querySelector('input[name=photos]') || {}).files || []);
-      if (!files.length) { toast('Add at least one photo'); return; }
-      if (btn) { btn.disabled = true; btn.textContent = 'Saving…'; }
+      if (!files.length) { toast(t('toast.photo_needed')); return; }
+      if (btn) { btn.disabled = true; btn.textContent = t('common.saving'); }
       const entry = {
         id: uid(), pigId, title, status: 'open', startDate: date, date,
         resolvedAt: null, createdAt: new Date().toISOString(),
@@ -362,7 +370,7 @@ export async function saveSymptom(form) {
         checkins.forEach((c) => s.photos.put(c));
       });
       closeSheet(true);
-      toast('Symptom dossier saved');
+      toast(t('toast.symptom_saved'));
       location.hash = `#/symptom/${entry.id}`;
       await refresh();
       return;
@@ -372,15 +380,15 @@ export async function saveSymptom(form) {
     existing.date = date;
     await db.put('symptoms', existing);
     closeSheet(true);
-    toast('Dossier updated');
+    toast(t('toast.dossier_updated'));
     await refresh();
-  }, 'Could not save that symptom');
+  }, t('error.generic'));
 }
 
 export async function openCheckinForm(symptomId) {
   const symptom = await db.get('symptoms', symptomId);
   if (!symptom) return;
-  openSheet(checkinFormHTML(symptom), 'Add a check-in');
+  openSheet(checkinFormHTML(symptom), t('form.checkin.title'));
 }
 
 export async function saveCheckin(form) {
@@ -391,10 +399,10 @@ export async function saveCheckin(form) {
     if (!symptom) return;
     const fd = new FormData(form);
     const date = String(fd.get('date') || todayISO());
-    if (!isValidISODate(date)) { toast('Pick a valid date'); return; }
+    if (!isValidISODate(date)) { toast(t('toast.valid_start')); return; }
     const file = (form.querySelector('input[name=photo]') || {}).files?.[0];
-    if (!file) { toast('Add a photo for this check-in'); return; }
-    if (btn) { btn.disabled = true; btn.textContent = 'Saving…'; }
+    if (!file) { toast(t('toast.photo_needed')); return; }
+    if (btn) { btn.disabled = true; btn.textContent = t('common.saving'); }
     const blob = await compressImage(file, 1200, 0.82);
     await db.put('photos', {
       id: uid(), symptomId, takenAt: date,
@@ -402,24 +410,24 @@ export async function saveCheckin(form) {
       blob, createdAt: new Date().toISOString(),
     });
     closeSheet(true);
-    toast('Check-in added');
+    toast(t('toast.checkin_added'));
     await refresh();
-  }, 'Could not save that check-in');
+  }, t('error.generic'));
 }
 
 export async function deleteCheckin(photoId, symptomId) {
   const ok = await confirmSheet({
-    title: 'Delete this check-in?',
-    body: '<p>The photo and its note are removed. The rest of the dossier stays.</p>',
-    okLabel: 'Delete check-in',
+    title: t('confirm.delete_checkin_title'),
+    body: `<p>${esc(t('confirm.delete_checkin_body'))}</p>`,
+    okLabel: t('confirm.delete_checkin'),
     danger: true,
   });
   if (!ok) return;
   await guarded(async () => {
     await db.del('photos', photoId);
-    toast('Check-in deleted');
+    toast(t('toast.checkin_deleted'));
     await refresh();
-  }, 'Could not delete that check-in');
+  }, t('error.generic'));
 }
 
 export async function toggleSymptomStatus(symptomId) {
@@ -430,9 +438,9 @@ export async function toggleSymptomStatus(symptomId) {
     symptom.status = resolved ? 'resolved' : 'open';
     symptom.resolvedAt = resolved ? new Date().toISOString() : null;
     await db.put('symptoms', symptom);
-    toast(resolved ? 'Marked as resolved' : 'Reopened');
+    toast(t(resolved ? 'toast.marked_resolved' : 'toast.reopened'));
     await refresh();
-  }, 'Could not update that dossier');
+  }, t('error.generic'));
 }
 
 export async function deleteSymptom(symptomId) {
@@ -441,9 +449,9 @@ export async function deleteSymptom(symptomId) {
     if (!symptom) return;
     const photos = await db.byIndex('photos', 'symptomId', symptomId);
     const ok = await confirmSheet({
-      title: `Delete “${symptom.title}”?`,
-      body: `<p>This dossier and its ${photos.length} photo${photos.length === 1 ? '' : 's'} are removed from this device.</p>`,
-      okLabel: 'Delete dossier',
+      title: t('confirm.delete_dossier_title', { title: symptom.title }),
+      body: `<p>${esc(t('confirm.delete_dossier_body', { n: photos.length }))}</p>`,
+      okLabel: t('confirm.delete_dossier'),
       danger: true,
     });
     if (!ok) return;
@@ -452,10 +460,10 @@ export async function deleteSymptom(symptomId) {
       photos.forEach((p) => s.photos.delete(p.id));
     });
     closeSheet(true);
-    toast('Dossier deleted');
+    toast(t('toast.dossier_deleted'));
     location.hash = `#/pig/${symptom.pigId}/photos`;
     await refresh();
-  }, 'Could not delete that dossier');
+  }, t('error.generic'));
 }
 
 /* ------------------------------------------------------------------ */
@@ -463,14 +471,14 @@ export async function deleteSymptom(symptomId) {
 /* ------------------------------------------------------------------ */
 export async function openVisitForm(pigId = '') {
   const pigs = await getPigs();
-  if (!pigs.length) { toast('Add a pig first'); return; }
-  openSheet(visitFormHTML(pigId || pigs[0].id, pigs), 'Vet visit');
+  if (!pigs.length) { toast(t('toast.add_pig_first')); return; }
+  openSheet(visitFormHTML(pigId || pigs[0].id, pigs), t('form.visit.title'));
 }
 
 export async function editVisit(visitId) {
   const [visit, pigs] = await Promise.all([db.get('visits', visitId), getPigs()]);
   if (!visit) return;
-  openSheet(visitFormHTML(visit.pigId, pigs, visit), 'Edit vet visit');
+  openSheet(visitFormHTML(visit.pigId, pigs, visit), t('form.visit.edit_title'));
 }
 
 export async function saveVisit(form) {
@@ -481,9 +489,9 @@ export async function saveVisit(form) {
     const existing = id ? await db.get('visits', id) : null;
     const pigId = String(fd.get('pigId') || '');
     const reason = String(fd.get('reason') || '').trim();
-    if (!pigId) { toast('Pick a pig'); return; }
-    if (!reason) { toast('Add a reason'); return; }
-    if (btn) { btn.disabled = true; btn.textContent = 'Saving…'; }
+    if (!pigId) { toast(t('toast.pick_pig')); return; }
+    if (!reason) { toast(t('toast.reason_needed')); return; }
+    if (btn) { btn.disabled = true; btn.textContent = t('common.saving'); }
     const file = form.querySelector('input[name=invoice]').files[0];
     const invoice = file ? await compressImage(file, 1200, 0.8) : (existing ? existing.invoice : null);
     await db.put('visits', {
@@ -497,25 +505,25 @@ export async function saveVisit(form) {
       createdAt: existing ? existing.createdAt : new Date().toISOString(),
     });
     closeSheet(true);
-    toast(existing ? 'Visit updated' : 'Vet visit saved');
+    toast(t(existing ? 'toast.visit_updated' : 'toast.visit_saved'));
     await refresh();
-  }, 'Could not save that visit');
+  }, t('error.generic'));
 }
 
 export async function deleteVisit(visitId, pigId) {
   const ok = await confirmSheet({
-    title: 'Delete this visit?',
-    body: '<p>The visit, its cost and its invoice photo are removed.</p>',
-    okLabel: 'Delete visit',
+    title: t('confirm.delete_visit_title'),
+    body: `<p>${esc(t('confirm.delete_visit_body'))}</p>`,
+    okLabel: t('confirm.delete_visit'),
     danger: true,
   });
   if (!ok) return;
   await guarded(async () => {
     await db.del('visits', visitId);
     closeSheet(true);
-    toast('Visit deleted');
+    toast(t('toast.visit_deleted'));
     await refresh();
-  }, 'Could not delete that visit');
+  }, t('error.generic'));
 }
 
 /* ------------------------------------------------------------------ */
@@ -526,7 +534,7 @@ export async function saveWeight(pigId) {
   if (!input) return;
   const grams = Number(input.value);
   if (!input.value || !Number.isFinite(grams) || grams < 50 || grams > 3000) {
-    toast('Enter a weight between 50 and 3000 g');
+    toast(t('toast.weight_range'));
     input.focus();
     return;
   }
@@ -539,11 +547,11 @@ export async function saveWeight(pigId) {
   const risk = weightGuard(points, Math.round(grams));
   if (risk) {
     const ok = await confirmSheet({
-      title: 'Check the scale',
-      body: `<p>That's <b>${Math.round(risk.pct)} %</b> off ${esc(pig.name)}'s last weigh-in — check the scale. Save anyway?</p>
-        <p class="tiny muted">Last reading: ${Math.round(risk.prev.grams)} g on ${esc(risk.prev.at)}.</p>`,
-      okLabel: 'Save anyway',
-      cancelLabel: 'Let me re-weigh',
+      title: t('confirm.scale_title'),
+      body: `<p>${t('confirm.scale_body', { pct: Math.round(risk.pct), name: esc(pig.name) })}</p>
+        <p class="tiny muted">${esc(t('confirm.scale_last', { grams: fmtGrams(risk.prev.grams), date: fmtDate(risk.prev.at) }))}</p>`,
+      okLabel: t('confirm.save_anyway'),
+      cancelLabel: t('confirm.reweigh'),
     });
     if (!ok) { input.focus(); input.select(); return; }
   }
@@ -552,13 +560,13 @@ export async function saveWeight(pigId) {
     const weight = { id: uid(), pigId, grams: Math.round(grams), at, createdAt: new Date().toISOString() };
     await db.put('weights', weight);
     return weight;
-  }, 'Could not save that weigh-in');
+  }, t('error.generic'));
   if (!saved) return;
 
   input.value = '';
   input.focus();
-  toast(`${Math.round(grams)} g saved for ${pig.name}`, {
-    action: 'Undo',
+  toast(t('toast.weight_saved', { grams: fmtGrams(Math.round(grams)), name: pig.name }), {
+    action: t('undo.label'),
     timeout: 5000,
     onAction: async () => {
       await guarded(async () => {
@@ -566,11 +574,11 @@ export async function saveWeight(pigId) {
         const box = document.getElementById('weigh-feedback');
         if (box) box.innerHTML = '';
         await renderWeighToday();
-        const grams = document.getElementById('grams');
-        if (grams) grams.focus({ preventScroll: true });
+        const gramsInput = document.getElementById('grams');
+        if (gramsInput) gramsInput.focus({ preventScroll: true });
         emit('wheekly:badge');
-        toast('Weigh-in removed');
-      }, 'Could not remove that weigh-in');
+        toast(t('toast.weight_removed'));
+      }, t('error.generic'));
     },
   });
   await renderWeighFeedback(pigId);
@@ -583,7 +591,7 @@ export async function editWeight(weightId) {
   if (!weight) return;
   const pig = await db.get('pigs', weight.pigId);
   if (!pig) return;
-  openSheet(weightFormHTML(pig, weight), 'Edit weigh-in');
+  openSheet(weightFormHTML(pig, weight), t('form.weight.title'));
 }
 
 export async function saveWeightEdit(form) {
@@ -593,16 +601,16 @@ export async function saveWeightEdit(form) {
     const weight = await db.get('weights', id);
     if (!weight) return;
     const grams = Number(fd.get('grams'));
-    if (!Number.isFinite(grams) || grams < 50 || grams > 3000) { toast('Enter a weight between 50 and 3000 g'); return; }
+    if (!Number.isFinite(grams) || grams < 50 || grams > 3000) { toast(t('toast.weight_range')); return; }
     const at = String(fd.get('at') || weight.at);
-    if (!isValidISODate(at)) { toast('Pick a valid date'); return; }
+    if (!isValidISODate(at)) { toast(t('toast.valid_start')); return; }
     weight.grams = Math.round(grams);
     weight.at = at;
     await db.put('weights', weight);
     closeSheet(true);
-    toast('Weigh-in updated');
+    toast(t('toast.weight_updated'));
     await refresh();
-  }, 'Could not update that weigh-in');
+  }, t('error.generic'));
 }
 
 export async function deleteWeight(weightId) {
@@ -610,17 +618,17 @@ export async function deleteWeight(weightId) {
     const weight = await db.get('weights', weightId);
     if (!weight) return;
     const ok = await confirmSheet({
-      title: 'Delete this weigh-in?',
-      body: `<p>${Math.round(weight.grams)} g on ${esc(weight.at)} will be removed. The rest of the history stays.</p>`,
-      okLabel: 'Delete weigh-in',
+      title: t('confirm.delete_weight_title'),
+      body: `<p>${esc(t('confirm.delete_weight_body', { grams: fmtGrams(weight.grams), date: fmtDate(weight.at) }))}</p>`,
+      okLabel: t('confirm.delete_weight'),
       danger: true,
     });
     if (!ok) return;
     await db.del('weights', weightId);
     closeSheet(true);
-    toast('Weigh-in deleted');
+    toast(t('toast.weight_deleted'));
     await refresh();
-  }, 'Could not delete that weigh-in');
+  }, t('error.generic'));
 }
 
 /* ------------------------------------------------------------------ */
@@ -628,17 +636,17 @@ export async function deleteWeight(weightId) {
 /* ------------------------------------------------------------------ */
 export async function resetAll() {
   const ok = await confirmSheet({
-    title: 'Erase all data?',
-    body: '<p>Every pig, weight, care log, photo and visit on this device will be deleted. Export a backup first if you might want them back.</p>',
-    okLabel: 'Erase everything',
+    title: t('confirm.erase_title'),
+    body: `<p>${esc(t('confirm.erase_body'))}</p>`,
+    okLabel: t('confirm.erase_all'),
     danger: true,
   });
   if (!ok) return;
   await guarded(async () => {
     for (const name of Object.keys(STORES)) await db.clear(name);
     await seedDefaults();
-    toast('All data erased');
+    toast(t('toast.data_erased'));
     location.hash = '#/';
     await refresh();
-  }, 'Could not erase the data');
+  }, t('error.generic'));
 }

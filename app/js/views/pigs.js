@@ -2,7 +2,8 @@
 import { getPigs, weightsFor } from '../db.js';
 import { esc } from '../text.js';
 import { icon, pigAvatar, pageHead } from '../ui.js';
-import { weightSummary, fmtGrams, fmtDate, plural, ageLabel } from '../model.js';
+import { weightSummary, fmtGrams, fmtShort, ageLabel } from '../model.js';
+import { t } from '../i18n/index.js';
 
 export async function viewPigs() {
   const pigs = await getPigs();
@@ -14,12 +15,12 @@ export async function viewPigs() {
     rows.push(`<a class="pig-row" href="#/pig/${esc(pig.id)}">
       ${pigAvatar(pig)}
       <span class="grow"><strong>${esc(pig.name)}</strong>
-        <span class="meta">${age ? esc(age) + ' · ' : ''}${sum.latest ? fmtGrams(sum.latest.grams) + ' g' : 'no weight yet'}</span></span>
-      <span class="last">${sum.latest ? `<b>${esc(fmtDate(sum.latest.at))}</b><span>last weigh-in</span>` : '<span class="pill due">new</span>'}</span>
+        <span class="meta">${age ? esc(age) + ' · ' : ''}${sum.latest ? fmtGrams(sum.latest.grams) + ' g' : esc(t('pigs.no_weight'))}</span></span>
+      <span class="last">${sum.latest ? `<b>${esc(fmtShort(sum.latest.at))}</b><span>${esc(t('pigs.last_weigh'))}</span>` : `<span class="pill due">${esc(t('pigs.new'))}</span>`}</span>
     </a>`);
   }
-  return `${pageHead('Pigs', plural(pigs.length, 'pig', 'pigs') + ' in your log')}
-    <div class="btn-row mb-16"><button class="btn block" data-action="open-pig-form">${icon('plus')} Add a pig</button></div>
-    ${pigs.length ? `<div class="pig-list">${rows.join('')}</div>` : `<div class="empty"><span class="empty-art">${icon('pig')}</span>No pigs yet. Add the first one — a name and a photo is plenty.</div>`}
-    <p class="notice">A pig's profile keeps its own weight history, care tasks, symptom photos and vet visits together.</p>`;
+  return `${pageHead(t('pigs.title'), t('pigs.count', { n: pigs.length }))}
+    <div class="btn-row mb-16"><button class="btn block" data-action="open-pig-form">${icon('plus')} ${esc(t('pigs.add'))}</button></div>
+    ${pigs.length ? `<div class="pig-list">${rows.join('')}</div>` : `<div class="empty"><span class="empty-art">${icon('pig')}</span>${esc(t('pigs.empty'))}</div>`}
+    <p class="notice">${esc(t('pigs.notice'))}</p>`;
 }

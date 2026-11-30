@@ -1,9 +1,13 @@
 /* Wheekly — ui.js
    DOM helpers, icons, sheets, toast, image compression. No data access. */
 import { esc } from './text.js';
-import { fmtGrams, fmtShort, fmtDate, plural, uid } from './model.js';
+import { fmtGrams, fmtShort, fmtDate, uid } from './model.js';
+import { t, num } from './i18n/index.js';
 
 export { esc };
+
+/** Escaped translation — the safe form for any HTML string built here. */
+export const T = (key, params) => esc(t(key, params));
 
 export const $ = (sel, root = document) => root.querySelector(sel);
 export const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
@@ -74,17 +78,17 @@ export function hideToast() {
 /* ------------------------------------------------------------------ */
 /* central error handling — every write funnels through here           */
 /* ------------------------------------------------------------------ */
-export function reportError(err, fallback = 'Something went wrong') {
+export function reportError(err, fallback = t('error.generic')) {
   console.error('Wheekly:', err);
   const name = err && err.name;
   if (name === 'QuotaExceededError') {
-    toast('This browser is out of storage. Export a backup, then remove a few photos.');
+    toast(t('error.quota'));
   } else if (name === 'InvalidStateError' || name === 'AbortError') {
-    toast('The local database is busy. Close other Wheekly tabs and try again.');
+    toast(t('error.busy'));
   } else if (name === 'VersionError') {
-    toast('Another Wheekly tab is open with an older version. Close it, then reload.');
+    toast(t('error.version'));
   } else {
-    toast(`${fallback}. Nothing was saved — your log is unchanged.`);
+    toast(`${fallback}. ${t('error.nothing_saved')}`);
   }
   emit('wheekly:error', err);
 }
@@ -156,7 +160,7 @@ export function pageHead(title, sub) {
    opens that weigh-in for editing. */
 export function weightChart(points, opts = {}) {
   if (!points.length) {
-    return `<div class="empty chart-empty"><span class="empty-art">${icon('chart')}</span>No weigh-ins yet. The chart draws itself after the second one.</div>`;
+    return `<div class="empty chart-empty"><span class="empty-art">${icon('chart')}</span>${esc(t('chart.empty'))}</div>`;
   }
   const pts = points.slice(-8);
   const W = 320, H = 160, L = 14, R = 14, T = 24, B = 30;
@@ -185,7 +189,7 @@ export function weightChart(points, opts = {}) {
     const last = i === xy.length - 1;
     const visible = `<circle class="dot${last ? ' last' : ''}" cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${last ? 4.6 : 3.4}"/>`;
     if (!opts.interactive || !p.id) return visible;
-    return `<g class="chart-point" data-action="edit-weight" data-weight="${esc(p.id)}" tabindex="0" role="button" aria-label="Edit weigh-in: ${fmtGrams(p.grams)} grams on ${fmtDate(p.at)}">
+    return `<g class="chart-point" data-action="edit-weight" data-weight="${esc(p.id)}" tabindex="0" role="button" aria-label="${esc(t('chart.edit_aria', { grams: fmtGrams(p.grams), date: fmtDate(p.at) }))}">
       <circle class="dot-hit" cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="24"/>${visible}</g>`;
   }).join('');
   const first = pts[0], last = pts[pts.length - 1];
@@ -197,7 +201,7 @@ export function weightChart(points, opts = {}) {
     ? `<text x="${L}" y="${H - 8}" text-anchor="start">${esc(fmtShort(first.at))}</text>
        <text x="${W - R}" y="${H - 8}" text-anchor="end">${esc(fmtShort(last.at))}</text>`
     : `<text x="${W / 2}" y="${H - 8}" text-anchor="middle">${esc(fmtShort(last.at))}</text>`;
-  return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Weight trend: ${pts.map((p) => fmtGrams(p.grams) + ' grams on ' + fmtShort(p.at)).join(', ')}">
+  return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(t('chart.trend_aria', { points: pts.map((p) => t('chart.point', { grams: fmtGrams(p.grams), date: fmtShort(p.at) })).join(', ') }))}">
     <defs><linearGradient id="wgrad" x1="0" y1="0" x2="0" y2="1">
       <stop class="wgrad-top" offset="0%"/><stop class="wgrad-bottom" offset="100%"/>
     </linearGradient></defs>
@@ -211,7 +215,7 @@ export function weightChart(points, opts = {}) {
 
 export function deltaChip(delta) {
   if (delta == null) return '';
-  if (delta === 0) return `<span class="delta">no change</span>`;
+  if (delta === 0) return `<span class="delta">${esc(t('delta.none'))}</span>`;
   const cls = delta < 0 ? 'down' : 'up';
   const arrow = delta < 0 ? '↓' : '↑';
   return `<span class="delta ${cls}">${arrow} ${fmtGrams(Math.abs(delta))} g</span>`;
@@ -220,12 +224,15 @@ export function deltaChip(delta) {
 export function alertBlock(alert, pigName, opts = {}) {
   if (!alert) return '';
   if (opts.compact) {
+    /* fmtShort already ends with a dot in French ("18 nov."), so the tail is
+       collapsed to a single full stop. */
+    const tail = t('alert.compact_tail', { date: fmtShort(alert.from.at) }).replace(/\.\s*\.$/, '.');
     return `<div class="alert compact"><div class="alert-text">
-      <b>${esc(pigName)} is ${fmtGrams(alert.delta)} g lighter</b> than on ${esc(fmtShort(alert.from.at))}.
-      ${opts.pigId ? `<a class="alert-link" href="#/pig/${esc(opts.pigId)}?tab=weight">Details</a>` : ''}</div></div>`;
+      <b>${esc(t('alert.compact_name', { name: pigName, grams: fmtGrams(alert.delta) }))}</b>${esc(tail)}
+      ${opts.pigId ? `<a class="alert-link" href="#/pig/${esc(opts.pigId)}?tab=weight">${esc(t('alert.details'))}</a>` : ''}</div></div>`;
   }
-  return `<div class="alert">${icon('alert')}<div><b>Gentle heads-up — consider a check-in with your vet.</b>
-    ${esc(pigName)} is ${fmtGrams(alert.delta)} g lighter than on ${esc(fmtDate(alert.from.at))} (${plural(alert.days, 'day', 'days')}). Weight can wobble with appetite, heat or a new food — this is a log, not a diagnosis.</div></div>`;
+  return `<div class="alert">${icon('alert')}<div><b>${esc(t('alert.title'))}</b>
+    ${esc(t('alert.body', { name: pigName, grams: fmtGrams(alert.delta), date: fmtDate(alert.from.at), days: t('care.days_late', { n: alert.days }) }))}</div></div>`;
 }
 
 /* ------------------------------------------------------------------ */
@@ -243,7 +250,7 @@ document.addEventListener('pointerdown', (e) => {
 
 const FOCUSABLE = 'a[href], button:not([disabled]), input:not([type=hidden]):not([disabled]), select:not([disabled]), textarea:not([disabled]), summary, [tabindex]:not([tabindex="-1"])';
 
-export function openSheet(html, label = 'Dialog') {
+export function openSheet(html, label = t('sheet.dialog')) {
   const root = modalRoot();
   if (!root) return;
   sheetDirty = false;
@@ -271,10 +278,10 @@ function askDiscard() {
   const bar = document.createElement('div');
   bar.className = 'discard-bar';
   bar.setAttribute('role', 'alert');
-  bar.innerHTML = `<span>Changes aren't saved yet.</span>
+  bar.innerHTML = `<span>${esc(t('discard.msg'))}</span>
     <span class="discard-actions">
-      <button class="btn sm ghost" type="button" data-discard="keep">Keep editing</button>
-      <button class="btn sm" type="button" data-discard="drop">Discard</button>
+      <button class="btn sm ghost" type="button" data-discard="keep">${esc(t('discard.keep'))}</button>
+      <button class="btn sm" type="button" data-discard="drop">${esc(t('discard.drop'))}</button>
     </span>`;
   bar.querySelector('[data-discard=keep]').addEventListener('click', () => bar.remove());
   bar.querySelector('[data-discard=drop]').addEventListener('click', () => closeSheet(true));
@@ -316,14 +323,14 @@ export function trapSheetTab(event) {
 }
 
 export function sheetHead(title) {
-  return `<div class="sheet-head"><h2>${esc(title)}</h2><button class="sheet-close" data-action="close-sheet" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>`;
+  return `<div class="sheet-head"><h2>${esc(title)}</h2><button class="sheet-close" data-action="close-sheet" aria-label="${esc(t('common.close'))}"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>`;
 }
 
 /**
  * Small confirm sheet. Resolves to the `value` of the clicked button
  * (defaults true/false), or null when dismissed.
  */
-export function confirmSheet({ title, body = '', okLabel = 'Confirm', cancelLabel = 'Cancel', danger = false, extra = null }) {
+export function confirmSheet({ title, body = '', okLabel = t('common.confirm'), cancelLabel = t('common.cancel'), danger = false, extra = null }) {
   return new Promise((resolve) => {
     let settled = false;
     const done = (value) => {

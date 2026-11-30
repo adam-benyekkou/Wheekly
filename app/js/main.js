@@ -16,12 +16,20 @@ import { exportPigPdf } from './pdf.js';
 import { reportError } from './ui.js';
 import { setTheme } from './theme.js';
 import { setCurrency } from './prefs.js';
+import { t, setLang, applyLang, getLocale } from './i18n/index.js';
 
 const viewEl = () => $('#view');
 
 export function parseRoute() {
   const raw = (location.hash.replace(/^#/, '') || '/').split('?')[0];
   return raw.split('/').filter(Boolean);
+}
+
+/** Translate the static shell (tab bar, skip link, aria labels). */
+export function applyStaticI18n() {
+  $$('[data-i18n]').forEach((el) => { el.textContent = t(el.dataset.i18n); });
+  $$('[data-i18n-aria]').forEach((el) => el.setAttribute('aria-label', t(el.dataset.i18nAria)));
+  applyLang(getLocale());
 }
 
 export async function route() {
@@ -46,7 +54,7 @@ export async function route() {
     }
   } catch (err) {
     console.error(err);
-    html = `<div class="empty"><span class="empty-art">${icon('alert')}</span>Something went wrong loading this page.<br><small>${String(err.message || err).replace(/[<>&]/g, '')}</small></div>`;
+    html = `<div class="empty"><span class="empty-art">${icon('alert')}</span>${t('app.load_error')}<br><small>${String(err.message || err).replace(/[<>&]/g, '')}</small></div>`;
   }
   viewEl().innerHTML = html;
   $$('.tabbar a').forEach((a) => a.classList.toggle('active', a.dataset.tab === tab));
@@ -88,7 +96,7 @@ export async function refreshTabs() {
   $$('.tabbar a[data-tab="weigh"], .tabbar a[data-tab="care"]').forEach((a) => {
     a.classList.toggle('tab-disabled', empty);
     a.setAttribute('aria-disabled', String(empty));
-    if (empty) a.title = 'Add your first pig first';
+    if (empty) a.title = t('app.tab_needs_pig');
     else a.removeAttribute('title');
   });
 }
@@ -159,6 +167,14 @@ document.addEventListener('click', async (e) => {
       case 'reset-data': await actions.resetAll(); return;
       case 'set-palette': setTheme({ palette: id.palette }); await route(); return;
       case 'set-mode': setTheme({ mode: id.mode }); await route(); return;
+      case 'set-lang': {
+        const lang = setLang(id.lang);
+        applyStaticI18n();
+        closeSheet();
+        await route();
+        toast(t('toast.lang_changed', { lang: t('settings.lang.' + (id.lang === 'system' ? 'system' : lang)) }));
+        return;
+      }
       case 'use-accent': {
         const picker = $('#accent-color');
         if (picker) setTheme({ palette: 'custom', custom: picker.value });
@@ -168,13 +184,13 @@ document.addEventListener('click', async (e) => {
       default: return;
     }
   } catch (err) {
-    reportError(err, 'That action could not be completed');
+    reportError(err, t('error.action'));
   }
 });
 
 document.addEventListener('click', (e) => {
   const btn = e.target.closest('[data-weigh-pig]');
-  if (btn) actions.saveWeight(btn.dataset.weighPig).catch((err) => reportError(err, 'Could not save that weigh-in'));
+  if (btn) actions.saveWeight(btn.dataset.weighPig).catch((err) => reportError(err, t('error.generic')));
 });
 
 document.addEventListener('change', async (e) => {
@@ -186,7 +202,7 @@ document.addEventListener('change', async (e) => {
   }
   if (input.id === 'currency-select') {
     const code = setCurrency(input.value);
-    toast(`Vet costs will show in ${code}`);
+    toast(t('toast.currency', { code }));
     return;
   }
   if (input.id === 'import-file' && input.files && input.files[0]) {
@@ -203,7 +219,7 @@ document.addEventListener('change', async (e) => {
       try {
         const blob = await compressImage(files[0], 900, 0.82);
         holder.innerHTML = `<img src="${blobURL(blob)}" alt="">`;
-      } catch { toast('That photo could not be read'); }
+      } catch { toast(t('toast.photo_unreadable')); }
     } else {
       holder.innerHTML = '';
       for (const f of files.slice(0, 4)) {
@@ -248,7 +264,7 @@ document.addEventListener('submit', async (e) => {
     if (kind === 'weight') return await actions.saveWeightEdit(form);
     if (kind === 'care-date') return await actions.saveCareDate(form);
   } catch (err) {
-    reportError(err, 'That form could not be saved');
+    reportError(err, t('error.form'));
   }
 });
 
@@ -259,12 +275,13 @@ on('wheekly:badge', () => refreshBadge());
 /* boot                                                                */
 /* ------------------------------------------------------------------ */
 async function boot() {
+  applyStaticI18n();
   try {
     await dbOpen();
     await seedDefaults();
   } catch (err) {
     console.error('IndexedDB unavailable', err);
-    viewEl().innerHTML = `<div class="empty mt-20"><span class="empty-art">${icon('alert')}</span>Wheekly can't open its local database. Private browsing or a storage-blocking setting may be the cause.</div>`;
+    viewEl().innerHTML = `<div class="empty mt-20"><span class="empty-art">${icon('alert')}</span>${t('app.db_unavailable')}</div>`;
     return;
   }
   if (navigator.storage && navigator.storage.persist) {
@@ -282,11 +299,17 @@ async function boot() {
         el.id = 'update-banner';
         el.className = 'update-banner';
         el.setAttribute('role', 'status');
-        el.innerHTML = '<span>Update available — reload to get the new version.</span><button class="btn sm" type="button">Reload</button>';
-        el.querySelector('button').addEventListener('click', () => {
+        const text = document.createElement('span');
+        text.textContent = t('app.update_available');
+        const btn = document.createElement('button');
+        btn.className = 'btn sm';
+        btn.type = 'button';
+        btn.textContent = t('app.reload');
+        btn.addEventListener('click', () => {
           if (reg.waiting) reg.waiting.postMessage({ type: 'SKIP_WAITING' });
           location.reload();
         });
+        el.append(text, btn);
         document.body.appendChild(el);
       };
       const hadController = !!navigator.serviceWorker.controller;

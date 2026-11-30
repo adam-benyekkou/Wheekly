@@ -1,22 +1,23 @@
 /* Wheekly — views/care.js
-   A per-pig task shared by several pigs is one line ("Vitamin C · Choupi,
+   A per-pig task shared by several pigs is one line ("Vitamine C · Choupi,
    Pico, Mochi"); the chevron opens the individual rows. Household and
    single-pig tasks stay plain rows. */
 import { careRows, getPigs } from '../db.js';
 import { esc } from '../text.js';
 import { icon } from '../ui.js';
-import { careLabel, everyLabel, fmtShort, groupCareRows, taskEvery } from '../model.js';
+import { careLabel, everyLabel, fmtShort, groupCareRows, taskEvery, taskTitle } from '../model.js';
+import { t } from '../i18n/index.js';
 
 export function carePill(row) {
-  if (row.task && row.task.archivedAt) return '<span class="pill">Archived</span>';
-  if (row.state === 'paused') return '<span class="pill">Paused</span>';
-  if (row.state === 'overdue') return '<span class="pill over">Late</span>';
-  if (row.state === 'today') return '<span class="pill due">Due today</span>';
-  if (row.delta <= 3) return '<span class="pill soon">Soon</span>';
-  return '<span class="pill">Later</span>';
+  if (row.task && row.task.archivedAt) return `<span class="pill">${esc(t('care.pill.archived'))}</span>`;
+  if (row.state === 'paused') return `<span class="pill">${esc(t('care.pill.paused'))}</span>`;
+  if (row.state === 'overdue') return `<span class="pill over">${esc(t('care.pill.overdue'))}</span>`;
+  if (row.state === 'today') return `<span class="pill due">${esc(t('care.pill.today'))}</span>`;
+  if (row.delta <= 3) return `<span class="pill soon">${esc(t('care.pill.soon'))}</span>`;
+  return `<span class="pill">${esc(t('care.pill.later'))}</span>`;
 }
 
-/** "every day", "every 4 weeks" — one label, no doubled "every". */
+/** "tous les jours", "toutes les 4 semaines" — one label, no doubled "every". */
 export function everyText(task) {
   return everyLabel(taskEvery(task));
 }
@@ -25,39 +26,41 @@ function statusHTML(row, opts = {}) {
   const archived = row.task.archivedAt;
   return archived || row.state === 'paused'
     ? carePill(row)
-    : `<span class="due-line ${row.state}">${careLabel(row)}</span>`;
+    : `<span class="due-line ${row.state}">${esc(careLabel(row))}</span>`;
 }
 
 export function careRowHTML(row, opts = {}) {
   const compact = !!opts.compact;
   const showLast = opts.showLast === true;
   const isHouse = row.pigId == null;
+  const title = taskTitle(row.task);
   const meta = isHouse
-    ? `Household · ${everyText(row.task)}`
-    : `${esc(row.pigName)} · ${everyText(row.task)}`;
+    ? `${t('care.household')} · ${everyText(row.task)}`
+    : `${row.pigName} · ${everyText(row.task)}`;
   return `<div class="care-row ${row.state === 'overdue' && !row.task.archivedAt ? 'overdue' : ''}" data-row="${esc(row.task.id)}:${esc(row.pigId || '')}">
-    <button type="button" class="care-main" data-action="edit-task" data-task="${esc(row.task.id)}" aria-label="Open ${esc(row.task.name)}">
+    <button type="button" class="care-main" data-action="edit-task" data-task="${esc(row.task.id)}" aria-label="${esc(t('care.open_aria', { name: title }))}">
       <span class="care-icon" aria-hidden="true">${icon(row.task.icon || 'heart')}</span>
       <span class="grow">
-        <b>${esc(row.task.name)}</b>
-        <span class="meta">${meta}</span>
-        ${statusHTML(row)}${showLast && row.last ? `<span class="tiny muted"> · last ${esc(fmtShort(row.last.date))}</span>` : ''}
+        <b>${esc(title)}</b>
+        <span class="meta">${esc(meta)}</span>
+        ${statusHTML(row)}${showLast && row.last ? `<span class="tiny muted">${esc(t('care.last_done_short', { date: fmtShort(row.last.date) }))}</span>` : ''}
       </span>
       <span class="care-chevron" aria-hidden="true">${icon('chevron')}</span>
     </button>
-    <button class="check-btn" type="button" data-action="complete-care" data-task="${esc(row.task.id)}" data-pig="${esc(row.pigId || '')}" aria-label="Mark ${esc(row.task.name)} done today" title="Mark done today">${icon('check')}</button>
-    ${compact ? '' : `<button class="more-btn" type="button" aria-haspopup="dialog" data-action="care-menu" data-task="${esc(row.task.id)}" data-pig="${esc(row.pigId || '')}" aria-label="More options for ${esc(row.task.name)}">${icon('more')}</button>`}
+    <button class="check-btn" type="button" data-action="complete-care" data-task="${esc(row.task.id)}" data-pig="${esc(row.pigId || '')}" aria-label="${esc(t('care.mark_done_aria', { name: title }))}" title="${esc(t('care.mark_done_title'))}">${icon('check')}</button>
+    ${compact ? '' : `<button class="more-btn" type="button" aria-haspopup="dialog" data-action="care-menu" data-task="${esc(row.task.id)}" data-pig="${esc(row.pigId || '')}" aria-label="${esc(t('care.more_aria', { name: title }))}">${icon('more')}</button>`}
   </div>`;
 }
 
 /**
- * One line for a shared per-pig task: names, aggregate status ("12 days late"
- * if any pig is that late), "Done for all" for the pigs still due, and a
+ * One line for a shared per-pig task: names, aggregate status ("12 jours de
+ * retard" if any pig is that late), "Tout fait" for the pigs still due, and a
  * chevron that unfolds the individual rows.
  */
 export function careGroupHTML(group, opts = {}) {
   if (!group || !group.shared) return group && group.rows[0] ? careRowHTML(group.rows[0], opts) : '';
   const task = group.task;
+  const title = taskTitle(task);
   const label = careLabel({ state: group.state, delta: group.delta });
   const names = group.pigNames.join(', ');
   const due = group.due || [];
@@ -65,15 +68,15 @@ export function careGroupHTML(group, opts = {}) {
   return `<div class="care-block" data-group-block="${esc(task.id)}">
     <div class="care-row care-group-row ${group.state === 'overdue' ? 'overdue' : ''}">
       <button type="button" class="care-main" data-action="toggle-care-group" data-task="${esc(task.id)}"
-        aria-expanded="false" aria-controls="${id}" aria-label="Show each pig for ${esc(task.name)}">
+        aria-expanded="false" aria-controls="${id}" aria-label="${esc(t('care.show_pigs_aria', { name: title }))}">
         <span class="grow">
-          <b>${esc(task.name)}</b>
+          <b>${esc(title)}</b>
           <span class="meta care-names">${esc(names)}</span>
-          <span class="due-line ${group.state}">${label}</span>
+          <span class="due-line ${group.state}">${esc(label)}</span>
         </span>
         <span class="care-chevron group-chevron" aria-hidden="true">${icon('chevron')}</span>
       </button>
-      ${due.length ? `<button class="btn sm soft group-done" type="button" data-action="complete-care-group" data-task="${esc(task.id)}" aria-label="Mark ${esc(task.name)} done for ${esc(names)}">Done for all</button>` : ''}
+      ${due.length ? `<button class="btn sm soft group-done" type="button" data-action="complete-care-group" data-task="${esc(task.id)}" aria-label="${esc(t('care.done_for_all_aria', { name: title, names }))}">${esc(t('care.done_for_all'))}</button>` : ''}
     </div>
     <div class="care-children" id="${id}" hidden>
       ${group.rows.map((row) => careRowHTML(row, opts)).join('')}
@@ -96,7 +99,7 @@ export function updateCareRowEl(row) {
 /* ------------------------------------------------------------------ */
 /* sections + in-place refresh                                         */
 /* ------------------------------------------------------------------ */
-const EMPTY_TODO = `<div class="empty calm-empty"><span class="empty-art">${icon('leaf')}</span>All clear today. Nothing is due.</div>`;
+const EMPTY_TODO = () => `<div class="empty calm-empty"><span class="empty-art">${icon('leaf')}</span>${esc(t('care.empty_todo'))}</div>`;
 
 export function splitCareGroups(groups) {
   return {
@@ -124,7 +127,7 @@ export async function refreshCare(taskId) {
   if (todoBox) {
     const split = splitCareGroups(groups.filter((g) => !g.task.archivedAt));
     const y = window.scrollY;
-    todoBox.innerHTML = split.attention.length ? split.attention.map((g) => careGroupHTML(g)).join('') : EMPTY_TODO;
+    todoBox.innerHTML = split.attention.length ? split.attention.map((g) => careGroupHTML(g)).join('') : EMPTY_TODO();
     if (upcomingBox) {
       upcomingBox.innerHTML = split.upcoming.length ? split.upcoming.map((g) => careGroupHTML(g)).join('') : '';
       upcomingBox.hidden = !split.upcoming.length;
@@ -155,14 +158,14 @@ export async function viewCare() {
     </div>`;
 
   return `<div class="page-head">
-      <div><h1>Care</h1><p>Everything due, in one list.</p></div>
-      <button class="icon-btn add-btn" type="button" data-action="open-task-form" aria-label="New care task">${icon('plus')}</button>
+      <div><h1>${esc(t('care.title'))}</h1><p>${esc(t('care.sub'))}</p></div>
+      <button class="icon-btn add-btn" type="button" data-action="open-task-form" aria-label="${esc(t('care.new'))}">${icon('plus')}</button>
     </div>
 
-    ${group('To do', split.attention, EMPTY_TODO, 'care-todo', '', true)}
-    ${group('Coming up', split.upcoming, '', 'care-upcoming', 'care-upcoming-head')}
-    ${split.paused.length ? group('Paused', split.paused) : ''}
-    ${split.archived.length ? group('Archived', split.archived) : ''}
+    ${group(esc(t('care.todo')), split.attention, EMPTY_TODO(), 'care-todo', '', true)}
+    ${group(esc(t('care.upcoming')), split.upcoming, '', 'care-upcoming', 'care-upcoming-head')}
+    ${split.paused.length ? group(esc(t('care.paused')), split.paused) : ''}
+    ${split.archived.length ? group(esc(t('care.archived')), split.archived) : ''}
 
-    ${!pigs.length ? `<p class="notice">Add a pig and the per-pig defaults (vitamin C, nail trim) will appear here.</p>` : ''}`;
+    ${!pigs.length ? `<p class="notice">${esc(t('care.add_pig_notice'))}</p>` : ''}`;
 }

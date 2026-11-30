@@ -4,7 +4,8 @@
 import { getPigs, careRows, weightsFor } from '../db.js';
 import { esc } from '../text.js';
 import { icon, pigAvatar, pageHead, alertBlock } from '../ui.js';
-import { weightSummary, weightDropAlert, fmtGrams, fmtShort, daysBetween, todayISO, plural, todoCount, groupCareRows } from '../model.js';
+import { weightSummary, weightDropAlert, fmtGrams, daysBetween, todayISO, todoCount, groupCareRows } from '../model.js';
+import { t, localeTag } from '../i18n/index.js';
 import { careGroupHTML } from './care.js';
 
 const WEIGH_AFTER_DAYS = 7;
@@ -16,12 +17,12 @@ export function lastExportISO() {
 
 function weighRowHTML(pig, days, never) {
   const when = never
-    ? 'No weigh-in yet'
-    : `Last weighed ${plural(days, 'day', 'days')} ago`;
+    ? t('home.no_weigh')
+    : t('home.last_weighed', { n: days });
   return `<div class="care-row weigh-due">
     <span class="care-icon" aria-hidden="true">${icon('scale')}</span>
     <span class="grow"><b>${esc(pig.name)}</b><span class="meta">${esc(when)}</span></span>
-    <a class="btn sm soft" href="#/weigh?pig=${esc(pig.id)}">Weigh</a>
+    <a class="btn sm soft" href="#/weigh?pig=${esc(pig.id)}">${esc(t('pig.weigh'))}</a>
   </div>`;
 }
 
@@ -34,29 +35,29 @@ function backupNudge(pigs) {
     <div class="card-row">
       <span class="empty-art" aria-hidden="true">${icon('download')}</span>
       <div class="grow">
-        <b>${last ? `Last backup ${plural(days, 'day', 'days')} ago` : 'No backup yet'}</b>
-        <p class="tiny muted mt-2">A single file keeps every photo and weigh-in safe if this browser is ever cleared.</p>
+        <b>${esc(last ? t('home.backup_last', { n: days }) : t('home.backup_never'))}</b>
+        <p class="tiny muted mt-2">${esc(t('home.backup_body'))}</p>
       </div>
     </div>
-    <div class="btn-row"><button class="btn ghost sm" data-action="export-backup">${icon('download')} Export backup</button></div>
+    <div class="btn-row"><button class="btn ghost sm" data-action="export-backup">${icon('download')} ${esc(t('home.export_backup'))}</button></div>
   </div>`;
 }
 
 export async function viewHome() {
   const pigs = await getPigs();
   const hour = new Date().getHours();
-  const greet = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
-  const dateLine = new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
+  const greet = hour < 12 ? t('home.morning') : hour < 18 ? t('home.afternoon') : t('home.evening');
+  const dateLine = new Date().toLocaleDateString(localeTag(), { weekday: 'long', day: 'numeric', month: 'long' });
 
   if (!pigs.length) {
     return `${pageHead(greet, dateLine)}
     <div class="card start-card">
       <div class="empty-art big" aria-hidden="true">${icon('pig')}</div>
-      <h2>Start with one small pig</h2>
-      <p class="muted">A name and a photo is plenty. Everything you log after that stays on this device — no account, no cloud.</p>
-      <button class="btn block" data-action="open-pig-form">${icon('plus')} Add your first pig</button>
-      <p class="tiny muted center mt-10"><button class="link-plain" type="button" data-action="pick-import">Restore from a backup</button></p>
-      <p class="tiny muted center mt-14">Weigh-ins, care reminders, symptom photos and vet costs — in one quiet place.</p>
+      <h2>${esc(t('home.start_title'))}</h2>
+      <p class="muted">${esc(t('home.start_body'))}</p>
+      <button class="btn block" data-action="open-pig-form">${icon('plus')} ${esc(t('home.add_first_pig'))}</button>
+      <p class="tiny muted center mt-10"><button class="link-plain" type="button" data-action="pick-import">${esc(t('home.restore'))}</button></p>
+      <p class="tiny muted center mt-14">${esc(t('home.start_foot'))}</p>
     </div>`;
   }
 
@@ -94,25 +95,25 @@ export async function viewHome() {
 
   <div class="section mt-18">
     <div class="section-head">
-      <h2>To do now${careTodo ? ` <span class="count-dot">${careTodo}</span>` : ''}</h2>
-      ${attention.length ? '<a href="#/care">All care</a>' : ''}
+      <h2>${esc(t('home.todo'))}${careTodo ? ` <span class="count-dot">${careTodo}</span>` : ''}</h2>
+      ${attention.length ? `<a href="#/care">${esc(t('home.all_care'))}</a>` : ''}
     </div>
     ${todo.length
-      ? `${todo.join('')}${hidden > 0 ? `<p class="tiny muted more-line">+ ${hidden} more in Care</p>` : ''}`
+      ? `${todo.join('')}${hidden > 0 ? `<p class="tiny muted more-line">${esc(t('home.more_in_care', { n: hidden }))}</p>` : ''}`
       : `<div class="card calm-card">
           <span class="empty-art" aria-hidden="true">${icon('leaf')}</span>
           <div>
-            <b>Nothing needs you right now</b>
-            <p class="tiny muted mt-2">A good moment to sit with them, or weigh whoever feels lighter.</p>
+            <b>${esc(t('home.nothing_title'))}</b>
+            <p class="tiny muted mt-2">${esc(t('home.nothing_body'))}</p>
           </div>
         </div>`}
   </div>
 
   <div class="section">
-    <div class="section-head"><h2>Your herd</h2><a href="#/pigs">Manage</a></div>
+    <div class="section-head"><h2>${esc(t('home.herd'))}</h2><a href="#/pigs">${esc(t('home.manage'))}</a></div>
     <div class="pig-strip">
       ${pigs.map((p) => `<a class="pig-chip" href="#/pig/${esc(p.id)}">${pigAvatar(p)}<span>${esc(p.name)}</span></a>`).join('')}
-      <a class="pig-chip add-chip" href="#/pigs" data-action="open-pig-form"><span class="avatar" aria-hidden="true">+</span><span>Add pig</span></a>
+      <a class="pig-chip add-chip" href="#/pigs" data-action="open-pig-form"><span class="avatar" aria-hidden="true">+</span><span>${esc(t('home.add_pig'))}</span></a>
     </div>
     <p class="tiny muted strip-note">${pigs.map((p) => `${esc(p.name)}${p._grams ? ' ' + fmtGrams(p._grams) + ' g' : ''}`).join(' · ')}</p>
   </div>
