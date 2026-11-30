@@ -560,7 +560,8 @@ async function viewPig(id) {
     <div class="section-head"><h2>Vet &amp; costs</h2><button class="link" data-action="open-visit-form" data-pig="${pig.id}" style="background:none;border:0;cursor:pointer;font-family:inherit">Add visit</button></div>
     ${visits.length ? `<div class="card">
       <ul class="log-list">${visits.map((v) => `<li class="log-item" style="align-items:flex-start">
-        <span class="when"><b>${esc(v.reason || 'Visit')}</b><span>${esc(fmtDate(v.date))}${v.treatment ? ' · ' + esc(v.treatment) : ''}</span></span>
+        <span class="when"><b>${esc(v.reason || 'Visit')}</b><span>${esc(fmtDate(v.date))}${v.treatment ? ' · ' + esc(v.treatment) : ''}</span>
+        ${v.invoice ? `<a class="invoice-thumb" href="${blobURL(v.invoice)}" target="_blank" rel="noopener" title="Invoice photo"><img src="${blobURL(v.invoice)}" alt="Invoice"><span>invoice</span></a>` : ''}</span>
         <span class="val">${fmtMoney(v.cost)}</span></li>`).join('')}</ul>
       <div class="total-box"><span>Total vet costs</span><b>${fmtMoney(total)}</b></div>
     </div>` : `<div class="empty" style="padding:20px">No visits logged. Hopefully it stays that way.</div>`}
@@ -1372,12 +1373,13 @@ async function saveSymptom(form) {
   const date = String(fd.get('date') || todayISO());
   if (!pigId) { toast('Pick a pig'); return; }
   if (!title) { toast('Add a short title'); return; }
+  const files = Array.from((form.querySelector('input[name=photos]') || {}).files || []);
+  if (!files.length) { toast('Add at least one photo'); return; }
   const btn = form.querySelector('[type=submit]');
   btn.disabled = true; btn.textContent = 'Saving…';
   try {
     const entry = { id: uid(), pigId, title, date, createdAt: new Date().toISOString() };
     await db.put('symptoms', entry);
-    const files = Array.from((form.querySelector('input[name=photos]') || {}).files || []);
     for (const file of files.slice(0, 12)) {
       try {
         const blob = await compressImage(file, 1200, 0.82);
