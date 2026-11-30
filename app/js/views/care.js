@@ -23,13 +23,16 @@ export function careRowHTML(row) {
   const meta = isHouse
     ? `Household · ${everyText(row.task)}`
     : `${esc(row.pigName)} · ${everyText(row.task)}`;
+  const status = row.task.archivedAt || row.state === 'paused'
+    ? carePill(row)
+    : `<span class="due-line ${row.state}">${careLabel(row)}</span>`;
   return `<div class="care-row ${row.state === 'overdue' && !row.task.archivedAt ? 'overdue' : ''}" data-row="${esc(row.task.id)}:${esc(row.pigId || '')}">
     <button type="button" class="care-main" data-action="edit-task" data-task="${esc(row.task.id)}" aria-label="Open ${esc(row.task.name)}">
       <span class="care-icon" aria-hidden="true">${icon(row.task.icon || 'heart')}</span>
       <span class="grow">
         <b>${esc(row.task.name)}</b>
-        <span class="meta">${meta}</span><br>
-        ${carePill(row)} <span class="tiny muted" style="font-weight:700">${careLabel(row)}${row.last ? ' · last ' + esc(fmtShort(row.last.date)) : ''}</span>
+        <span class="meta">${meta}</span>
+        ${status}<span class="tiny muted">${row.last ? ' · last ' + esc(fmtShort(row.last.date)) : ''}</span>
       </span>
     </button>
     <button class="check-btn" type="button" data-action="complete-care" data-task="${esc(row.task.id)}" data-pig="${esc(row.pigId || '')}" aria-label="Mark ${esc(row.task.name)} done today" title="Mark done today">${icon('check')}</button>

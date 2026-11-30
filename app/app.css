@@ -265,6 +265,12 @@ main{padding:6px 20px 24px;outline:none}
 .care-row .grow{flex:1;min-width:0}
 .care-row b{display:block;font-size:.96rem}
 .care-row .meta{font-size:.82rem;color:var(--text-soft);font-weight:700}
+.due-line{display:block;font-size:.84rem;font-weight:900;color:var(--text-soft);margin-top:1px}
+.due-line.overdue{color:var(--danger-ink)}
+.due-line.today{color:var(--accent-soft-ink)}
+.due-line.upcoming{color:var(--ok-ink)}
+.care-row .grow .tiny{font-weight:700}
+
 .pill{display:inline-block;font-size:.78rem;font-weight:900;letter-spacing:.04em;text-transform:uppercase;padding:3px 9px;border-radius:100px;background:var(--bg-alt);color:var(--text-soft);white-space:nowrap}
 .pill.due{background:var(--accent-soft);color:var(--accent-soft-ink)}
 .pill.over{background:var(--danger-soft);color:var(--danger-ink)}
@@ -454,6 +460,28 @@ hr.sep{border:0;border-top:1px solid var(--border);margin:16px 0}
 .checkin .grow{display:flex;flex-direction:column;min-width:0}
 .checkin b{font-size:.92rem}
 .field-row{align-items:flex-end}
+
+
+/* ---------- pass 2: today ---------- */
+.start-card{text-align:center;padding:30px 22px}
+.start-card h2{margin-top:12px}
+.start-card p{font-size:.94rem}
+.empty-art.big{width:78px;height:78px;background:var(--accent-soft);color:var(--accent-soft-ink)}
+.empty-art.big svg{width:38px;height:38px}
+.calm-card{display:flex;align-items:center;gap:14px;padding:16px 18px;box-shadow:none;background:var(--surface-alt)}
+.calm-card .empty-art{margin:0;flex:0 0 auto}
+.calm-card b{font-size:.98rem}
+.count-dot{
+  display:inline-grid;place-items:center;min-width:24px;height:24px;padding:0 7px;
+  border-radius:100px;background:var(--accent);color:var(--accent-ink);
+  font-size:.8rem;font-weight:900;vertical-align:2px;margin-left:6px;
+}
+.weigh-due .btn{margin-left:auto;flex:0 0 auto}
+.more-line{margin:2px 2px 0}
+.strip-note{margin:10px 2px 0;line-height:1.6}
+.backup-nudge{box-shadow:none;background:var(--bg-alt);border:0}
+.backup-nudge .empty-art{margin:0;flex:0 0 auto;background:var(--surface)}
+.backup-nudge b{font-size:.96rem}
 
 /* ---------- pass 2: appearance ---------- */
 /* Palette previews: four swatches (bg, surface, accent, text) per palette. */

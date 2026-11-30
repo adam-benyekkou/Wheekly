@@ -1,9 +1,46 @@
-/* Wheekly — views/home.js */
+/* Wheekly — views/home.js
+   "What do I do right now?" in that order: weight alerts, what is due,
+   the herd, and a gentle backup nudge. Nothing else competes for the top. */
 import { getPigs, careRows, weightsFor } from '../db.js';
 import { esc } from '../text.js';
-import { icon, pigAvatar, pageHead, deltaChip, alertBlock } from '../ui.js';
-import { weightSummary, weightDropAlert, fmtGrams, fmtShort } from '../model.js';
+import { icon, pigAvatar, pageHead, alertBlock } from '../ui.js';
+import { weightSummary, weightDropAlert, fmtGrams, fmtShort, daysBetween, todayISO, plural } from '../model.js';
 import { careRowHTML } from './care.js';
+
+const WEIGH_AFTER_DAYS = 7;
+const BACKUP_AFTER_DAYS = 14;
+
+export function lastExportISO() {
+  try { return localStorage.getItem('wheekly.lastExport') || ''; } catch { return ''; }
+}
+
+function weighRowHTML(pig, days, never) {
+  const when = never
+    ? 'No weigh-in yet'
+    : `Last weighed ${plural(days, 'day', 'days')} ago`;
+  return `<div class="care-row weigh-due">
+    <span class="care-icon" aria-hidden="true">${icon('scale')}</span>
+    <span class="grow"><b>${esc(pig.name)}</b><span class="meta">${esc(when)}</span></span>
+    <a class="btn sm soft" href="#/weigh?pig=${esc(pig.id)}">Weigh</a>
+  </div>`;
+}
+
+function backupNudge(pigs) {
+  const last = lastExportISO();
+  const since = last ? String(last).slice(0, 10) : (pigs[0] ? String(pigs[0].createdAt).slice(0, 10) : todayISO());
+  const days = daysBetween(since, todayISO());
+  if (days < BACKUP_AFTER_DAYS) return '';
+  return `<div class="card backup-nudge">
+    <div class="card-row">
+      <span class="empty-art" aria-hidden="true">${icon('download')}</span>
+      <div class="grow">
+        <b>${last ? `Last backup ${plural(days, 'day', 'days')} ago` : 'No backup yet'}</b>
+        <p class="tiny muted" style="margin:2px 0 0">A single file keeps every photo and weigh-in safe if this browser is ever cleared.</p>
+      </div>
+    </div>
+    <div class="btn-row"><button class="btn ghost sm" data-action="export-backup">${icon('download')} Export backup</button></div>
+  </div>`;
+}
 
 export async function viewHome() {
   const pigs = await getPigs();
@@ -12,65 +49,71 @@ export async function viewHome() {
   const dateLine = new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
 
   if (!pigs.length) {
-    return `${pageHead(greet, 'Wheekly', dateLine)}
-    <div class="card" style="text-align:center;padding:30px 22px">
-      <div class="empty-art" style="width:78px;height:78px;background:var(--rose)">${icon('pig')}</div>
-      <h2 style="margin-top:10px">Start with one small pig</h2>
-      <p class="muted" style="font-size:.92rem">Add a name and a photo. Everything you log after that stays on this device — no account, no cloud.</p>
+    return `${pageHead(greet, 'Today', dateLine)}
+    <div class="card start-card">
+      <div class="empty-art big" aria-hidden="true">${icon('pig')}</div>
+      <h2>Start with one small pig</h2>
+      <p class="muted">A name and a photo is plenty. Everything you log after that stays on this device — no account, no cloud.</p>
       <button class="btn block" data-action="open-pig-form">${icon('plus')} Add your first pig</button>
-      <p class="tiny muted" style="margin:14px 0 0">Weigh-ins, care reminders, symptom photos and vet costs — in one quiet place.</p>
+      <p class="tiny muted center" style="margin:14px 0 0">Weigh-ins, care reminders, symptom photos and vet costs — in one quiet place.</p>
     </div>`;
   }
 
   const rows = await careRows();
   const attention = rows.filter((r) => r.state === 'overdue' || r.state === 'today');
   const alerts = [];
-  const cards = [];
+  const weighDue = [];
+
   for (const pig of pigs) {
     const pts = await weightsFor(pig.id);
-    const sum = weightSummary(pts);
     const alert = weightDropAlert(pts);
     if (alert) alerts.push({ pig, alert });
-    cards.push(`<a class="pig-row" href="#/pig/${esc(pig.id)}">
-      ${pigAvatar(pig)}
-      <span class="grow"><strong>${esc(pig.name)}</strong>
-        <span class="meta">${sum.latest ? fmtGrams(sum.latest.grams) + ' g · ' + fmtShort(sum.latest.at) : 'No weigh-in yet'}</span></span>
-      <span class="last">${sum.latest ? `<b>${fmtGrams(sum.latest.grams)} g</b>${deltaChip(sum.delta)}` : `<span class="pill due">weigh</span>`}</span>
-    </a>`);
+    const sum = weightSummary(pts);
+    const since = sum.latest ? sum.latest.at : String(pig.createdAt).slice(0, 10);
+    const days = daysBetween(since, todayISO());
+    pig._lastAt = sum.latest ? sum.latest.at : null;
+    pig._grams = sum.latest ? sum.latest.grams : null;
+    if (days >= WEIGH_AFTER_DAYS) weighDue.push({ pig, days, never: !sum.latest });
   }
+  weighDue.sort((a, b) => b.days - a.days);
+
+  const todoCount = attention.length + weighDue.length;
+  const shownCare = attention.slice(0, 4);
+  const shownWeigh = weighDue.slice(0, 3);
+
+  const todo = [];
+  if (shownCare.length) todo.push(...shownCare.map((row) => careRowHTML(row)));
+  if (shownWeigh.length) todo.push(...shownWeigh.map(({ pig, days, never }) => weighRowHTML(pig, days, never)));
+  const hidden = todoCount - todo.length;
 
   return `${pageHead(greet, 'Today', dateLine)}
 
-  <div class="pig-strip">
-    ${pigs.map((p) => `<a class="pig-chip" href="#/pig/${esc(p.id)}">${pigAvatar(p)}<span>${esc(p.name)}</span></a>`).join('')}
-    <a class="pig-chip add-chip" href="#/pigs" data-action="open-pig-form"><span class="avatar">+</span><span>Add pig</span></a>
-  </div>
-
-  <div class="section">
-    <div class="card flat" style="background:var(--cream-2);border:0">
-      <div class="card-row">
-        <div class="grow">
-          <span class="eyebrow">Weekly ritual</span>
-          <h2 style="margin:8px 0 2px">Who's on the scale?</h2>
-          <p class="muted" style="margin:0;font-size:.88rem">One step each week is enough to catch a trend early.</p>
-        </div>
-      </div>
-      <div class="btn-row"><a class="btn block" href="#/weigh">${icon('scale')} Start a weigh-in</a></div>
-    </div>
-  </div>
-
   ${alerts.map(({ pig, alert }) => alertBlock(alert, pig.name)).join('')}
 
-  ${attention.length ? `<div class="section">
-    <div class="section-head"><h2>Due today</h2><a href="#/care">All care</a></div>
-    ${attention.slice(0, 3).map(careRowHTML).join('')}
-    ${attention.length > 3 ? `<p class="tiny muted" style="margin:2px 2px 0">+ ${attention.length - 3} more in Care</p>` : ''}
-  </div>` : ''}
-
-  <div class="section">
-    <div class="section-head"><h2>Pigs</h2><a href="#/pigs">Manage</a></div>
-    <div class="pig-list">${cards.join('')}</div>
+  <div class="section" style="margin-top:18px">
+    <div class="section-head">
+      <h2>To do now${todoCount ? ` <span class="count-dot">${todoCount}</span>` : ''}</h2>
+      ${attention.length ? '<a href="#/care">All care</a>' : ''}
+    </div>
+    ${todo.length
+      ? `${todo.join('')}${hidden > 0 ? `<p class="tiny muted more-line">+ ${hidden} more in Care</p>` : ''}`
+      : `<div class="card calm-card">
+          <span class="empty-art" aria-hidden="true">${icon('leaf')}</span>
+          <div>
+            <b>Nothing needs you right now</b>
+            <p class="tiny muted" style="margin:2px 0 0">A good moment to sit with them, or weigh whoever feels lighter.</p>
+          </div>
+        </div>`}
   </div>
 
-  <p class="tiny muted center" style="margin-top:26px">Everything lives in this browser. Back it up from More → Export backup.</p>`;
+  <div class="section">
+    <div class="section-head"><h2>Your herd</h2><a href="#/pigs">Manage</a></div>
+    <div class="pig-strip">
+      ${pigs.map((p) => `<a class="pig-chip" href="#/pig/${esc(p.id)}">${pigAvatar(p)}<span>${esc(p.name)}</span></a>`).join('')}
+      <a class="pig-chip add-chip" href="#/pigs" data-action="open-pig-form"><span class="avatar" aria-hidden="true">+</span><span>Add pig</span></a>
+    </div>
+    <p class="tiny muted strip-note">${pigs.map((p) => `${esc(p.name)}${p._grams ? ' ' + fmtGrams(p._grams) + ' g' : ''}`).join(' · ')}</p>
+  </div>
+
+  ${backupNudge(pigs)}`;
 }
