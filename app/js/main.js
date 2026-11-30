@@ -7,7 +7,7 @@ import { viewHome } from './views/home.js';
 import { viewPigs } from './views/pigs.js';
 import { viewPig } from './views/pig.js';
 import { viewPigPhotos, viewSymptom } from './views/photos.js';
-import { viewWeigh, renderWeighToday, refreshWeigh } from './views/weigh.js';
+import { viewWeigh, renderWeighToday, refreshWeigh, choosePig, selectedWeighPig } from './views/weigh.js';
 import { viewCare } from './views/care.js';
 import { viewSettings } from './views/settings.js';
 import * as actions from './actions.js';
@@ -179,6 +179,7 @@ document.addEventListener('click', async (e) => {
       case 'edit-visit': await actions.editVisit(id.visit); return;
       case 'delete-visit': await actions.deleteVisit(id.visit, id.pig); return;
       case 'edit-weight': await actions.editWeight(id.weight); return;
+      case 'save-weight': await actions.saveWeight(id.pig || selectedWeighPig()); return;
       case 'delete-weight': await actions.deleteWeight(id.weight); return;
       case 'export-pdf': await exportPigPdf(id.pig); return;
       case 'export-backup': await exportBackup(); return;
@@ -208,8 +209,9 @@ document.addEventListener('click', async (e) => {
 });
 
 document.addEventListener('click', (e) => {
+  /* A tap on a pig only selects it — the save button is the one write. */
   const btn = e.target.closest('[data-weigh-pig]');
-  if (btn) actions.saveWeight(btn.dataset.weighPig).catch((err) => reportError(err, t('error.generic')));
+  if (btn) choosePig(btn.dataset.weighPig).catch((err) => reportError(err, t('error.generic')));
 });
 
 document.addEventListener('change', async (e) => {

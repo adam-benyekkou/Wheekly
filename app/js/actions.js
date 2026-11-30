@@ -601,7 +601,7 @@ export async function saveWeight(pigId) {
     },
   });
   await renderWeighFeedback(pigId);
-  await renderWeighToday();
+  await refreshWeigh();
   emit('wheekly:badge');
 }
 
