@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="Wheekly">
+  <!-- Maskable variant: full-bleed cream, face inside the 80 % safe circle. -->
+  <rect width="512" height="512" fill="#FDF7F0"/>
+  <g>
+    <circle cx="158" cy="186" r="52" fill="#E8B4AC"/>
+    <circle cx="354" cy="186" r="52" fill="#E8B4AC"/>
+    <circle cx="256" cy="280" r="140" fill="#F4D3C8"/>
+    <ellipse cx="172" cy="318" rx="28" ry="18" fill="#EFA9A0" opacity="0.55"/>
+    <ellipse cx="340" cy="318" rx="28" ry="18" fill="#EFA9A0" opacity="0.55"/>
+    <circle cx="211" cy="258" r="16" fill="#3B2A22"/>
+    <circle cx="301" cy="258" r="16" fill="#3B2A22"/>
+    <rect x="202" y="298" width="108" height="80" rx="40" fill="#FFFDFB"/>
+    <circle cx="237" cy="338" r="9.5" fill="#3B2A22"/>
+    <circle cx="275" cy="338" r="9.5" fill="#3B2A22"/>
+  </g>
+</svg>

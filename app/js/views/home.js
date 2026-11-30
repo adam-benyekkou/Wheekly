@@ -9,21 +9,42 @@ import {
   weightSummary, weightDropAlert, fmtGrams, fmtDate, fmtShort, daysBetween, todayISO,
   groupCareRows, nextCareGroup, attentionGroups, careLabel, taskTitle,
 } from '../model.js';
-import { t, localeTag } from '../i18n/index.js';
+import { t } from '../i18n/index.js';
 import { everyText } from './care.js';
 
 const WEIGH_AFTER_DAYS = 7;
-const BACKUP_AFTER_DAYS = 14;
+/* A backup is suggested every 30 days — a rhythm, not a reproach. Snoozing
+   hides both lines for two weeks instead of asking again on every visit. */
+const BACKUP_AFTER_DAYS = 30;
+const BACKUP_SNOOZE_DAYS = 14;
 
 export function lastExportISO() {
   try { return localStorage.getItem('wheekly.lastExport') || ''; } catch { return ''; }
 }
 
-function backupNudge(pigs) {
+export function backupSnoozed() {
+  try {
+    const until = localStorage.getItem('wheekly.backupSnooze') || '';
+    if (!until) return false;
+    return daysBetween(String(until).slice(0, 10), todayISO()) < BACKUP_SNOOZE_DAYS;
+  } catch { return false; }
+}
+
+/** How many days since the last backup (or since the first pig was added). */
+export function daysSinceBackup(pigs = []) {
   const last = lastExportISO();
   const since = last ? String(last).slice(0, 10) : (pigs[0] ? String(pigs[0].createdAt).slice(0, 10) : todayISO());
-  const days = daysBetween(since, todayISO());
-  if (days < BACKUP_AFTER_DAYS) return '';
+  return daysBetween(since, todayISO());
+}
+
+export function backupDue(pigs = []) {
+  return !!pigs.length && !backupSnoozed() && daysSinceBackup(pigs) >= BACKUP_AFTER_DAYS;
+}
+
+function backupNudge(pigs) {
+  if (!backupDue(pigs)) return '';
+  const last = lastExportISO();
+  const days = daysSinceBackup(pigs);
   return `<div class="card backup-nudge mt-26">
     <div class="card-row">
       <span class="empty-art" aria-hidden="true">${icon('download')}</span>
@@ -32,7 +53,24 @@ function backupNudge(pigs) {
         <p class="tiny muted mt-2">${esc(t('home.backup_body'))}</p>
       </div>
     </div>
-    <div class="btn-row"><button class="btn ghost sm" data-action="export-backup">${icon('download')} ${esc(t('home.export_backup'))}</button></div>
+    <div class="btn-row">
+      <button class="btn ghost sm" data-action="export-backup">${icon('download')} ${esc(t('home.export_backup'))}</button>
+      <button class="btn ghost sm" data-action="snooze-backup">${esc(t('home.backup_later'))}</button>
+    </div>
+  </div>`;
+}
+
+/** Brand-new pigs: one hairline that leads to the first weigh-in. */
+function firstWeighNudge(pigs) {
+  const never = pigs.filter((p) => p._grams == null);
+  if (!never.length || never.length !== pigs.length) return '';
+  const pig = never[0];
+  return `<div class="section first-weigh">
+    <a class="row" href="#/weigh?pig=${esc(pig.id)}">
+      <span class="grow"><b>${esc(t('home.first_weigh_title', { name: pig.name }))}</b>
+        <span class="meta">${esc(t('home.first_weigh_body'))}</span></span>
+      <span class="check-btn" aria-hidden="true">${icon('scale')}</span>
+    </a>
   </div>`;
 }
 
@@ -114,11 +152,9 @@ function pigCard(pig) {
 
 export async function viewHome() {
   const pigs = await getPigs();
-  const dateLine = new Date().toLocaleDateString(localeTag(), { weekday: 'long', day: 'numeric', month: 'long' });
 
   if (!pigs.length) {
     return `<h1>${esc(t('home.start_title'))}</h1>
-    <p class="next-meta">${esc(dateLine)}</p>
     <div class="card start-card mt-16">
       <div class="empty-art big" aria-hidden="true">${icon('pig')}</div>
       <p class="muted">${esc(t('home.start_body'))}</p>
@@ -169,11 +205,15 @@ export async function viewHome() {
   const hidden = thenItems.length - shownThen.length;
 
 
-  const emptyCalm = !hero && !thenItems.length;
+  /* When nobody has a weigh-in yet, the first-weigh line is the calm message:
+     two "nothing to do" cards under each other read like filler. */
+  const emptyCalm = !hero && !thenItems.length && pigs.some((p) => p._grams != null);
 
   return `${hero}
 
   ${alerts.map(({ pig, alert }) => `<p class="alert-note">${esc(t('alert.compact_name', { name: pig.name, grams: fmtGrams(alert.delta) }))}${esc(t('alert.compact_tail', { date: fmtShort(alert.from.at) }))} <a class="alert-link" href="#/pig/${esc(pig.id)}?tab=weight">${esc(t('home.alert_link'))}</a></p>`).join('')}
+
+  ${firstWeighNudge(pigs)}
 
   ${emptyCalm ? `<div class="card calm-card mt-26">
       <span class="empty-art" aria-hidden="true">${icon('leaf')}</span>

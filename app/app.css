@@ -291,10 +291,10 @@ main{padding:var(--s3) var(--pad) 0;outline:none}
 
 .add-chip .avatar{background:var(--bg-alt);border:2px dashed var(--border-strong);color:var(--text-soft);font-size:1.5rem}
 
-.pig-list{display:grid;gap:var(--s3)}
+.pig-list{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--s3)}
 .pig-row{
   display:flex;align-items:center;gap:var(--s4);background:var(--surface);border:1px solid var(--border);
-  border-radius:var(--r-md);padding:var(--s3) var(--s4);text-decoration:none;min-height:72px;
+  border-radius:var(--r-md);padding:var(--s3) var(--s4);text-decoration:none;min-height:72px;min-width:0;
 }
 .pig-row .grow{flex:1;min-width:0}
 .pig-row strong{display:block;font-size:var(--fs-title);letter-spacing:-.01em}

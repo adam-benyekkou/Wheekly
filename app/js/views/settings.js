@@ -2,10 +2,11 @@
 import { db } from '../db.js';
 import { esc } from '../text.js';
 import { icon } from '../ui.js';
-import { CURRENCIES } from '../model.js';
+import { CURRENCIES, daysBetween, todayISO } from '../model.js';
 import { getCurrency, getDensity } from '../prefs.js';
 import { t, num, getLangPref, localeTag } from '../i18n/index.js';
 import { getTheme, resolveMode } from '../theme.js';
+import { canInstall, isStandalone } from '../install.js';
 import { APP_VERSION } from '../version.js';
 
 const PALETTE_KEYS = {
@@ -19,6 +20,24 @@ const PALETTE_KEYS = {
 /* Swatches are generated from the palette table, never copied as hexes in CSS:
    one source of truth (js/palettes.js), and a palette edit cannot drift. */
 const PALETTES = globalThis.WHEEKLY_PALETTES;
+
+/** Install row: only when the browser can really install, or once it's done. */
+function installCard() {
+  if (isStandalone()) {
+    return `<div class="card flat card-tint">
+      <div class="section-head"><h2>${esc(t('settings.install'))}</h2><span class="pill">${icon('check')} ${esc(t('settings.installed'))}</span></div>
+      <p class="tiny muted m-0">${esc(t('settings.install_body'))}</p>
+    </div>`;
+  }
+  if (canInstall()) {
+    return `<div class="card">
+      <h2 class="h-card">${esc(t('settings.install'))}</h2>
+      <p class="tiny muted mb-8">${esc(t('settings.install_body'))}</p>
+      <button class="btn sm" type="button" data-action="install-app">${esc(t('settings.install_cta'))}</button>
+    </div>`;
+  }
+  return '';
+}
 
 function swatchPreview(id) {
   const pal = PALETTES && PALETTES.PALETTES[id];
@@ -113,6 +132,16 @@ export async function viewSettings() {
   } catch {}
   const currency = getCurrency();
   const controlled = !!(navigator.serviceWorker && navigator.serviceWorker.controller);
+  let lastExport = '';
+  let snoozed = false;
+  try {
+    lastExport = localStorage.getItem('wheekly.lastExport') || '';
+    snoozed = !!localStorage.getItem('wheekly.backupSnooze');
+  } catch { /* storage blocked */ }
+  const backupDays = lastExport
+    ? daysBetween(String(lastExport).slice(0, 10), todayISO())
+    : (pigs.length ? daysBetween(String(pigs[0].createdAt).slice(0, 10), todayISO()) : 0);
+  const backupDue = !!pigs.length && backupDays >= 30 && !snoozed;
   return `<div class="page-head"><div><h1>${esc(t('settings.title'))}</h1><p>${esc(t('settings.sub'))}</p></div></div>
 
   ${appearanceCard()}
@@ -124,6 +153,7 @@ export async function viewSettings() {
   <div class="card">
     <div class="section-head mb-6"><h2>${esc(t('settings.data'))}</h2><span class="pill">${esc(t('pigs.count_short', { n: pigs.length }))}</span></div>
     <p class="tiny muted">${esc(t('settings.weigh_count', { n: weights.length }))} · ${esc(t('settings.symptom_count', { n: symptoms.length }))} · ${esc(t('settings.visit_count', { n: visits.length }))}</p>
+    ${backupDue ? `<p class="notice mt-12"><b>${esc(lastExport ? t('home.backup_last', { n: backupDays }) : t('home.backup_never'))}</b><br>${esc(t('settings.backup_nudge'))}</p>` : ''}
     <div class="btn-row">
       <button class="btn" data-action="export-backup">${icon('download')} ${esc(t('settings.export'))}</button>
       <button class="btn ghost" data-action="pick-import">${icon('upload')} ${esc(t('settings.import'))}</button>
@@ -142,6 +172,8 @@ export async function viewSettings() {
     </div>
   </div>
 
+  ${installCard()}
+
   <div class="card">
     <h2 class="h-card">${esc(t('settings.offline'))}</h2>
     <p class="tiny muted mb-8">${esc(t(controlled ? 'settings.offline_active' : 'settings.offline_installing'))}</p>
@@ -149,7 +181,11 @@ export async function viewSettings() {
     <p class="tiny muted mt-6">${persisted === true
       ? esc(t('settings.storage_persistent'))
       : persisted === false ? esc(t('settings.storage_besteffort')) : ''}</p>
-    <p class="notice mt-12">${esc(t('settings.install_hint'))}</p>
+    ${persisted === false ? `<div class="mt-12">
+      <button class="btn ghost sm" type="button" data-action="request-persist">${esc(t('settings.storage_ask'))}</button>
+      <p class="tiny muted mt-6">${esc(t('settings.storage_ask_body'))}</p>
+    </div>` : ''}
+    ${canInstall() || isStandalone() ? '' : `<p class="notice mt-12">${esc(t('settings.install_hint'))}</p>`}
   </div>
 
   <div class="card">

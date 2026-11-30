@@ -16,6 +16,7 @@ import { exportPigPdf } from './pdf.js';
 import { reportError } from './ui.js';
 import { setTheme } from './theme.js';
 import { setCurrency, setDensity } from './prefs.js';
+import { promptInstall } from './install.js';
 import { t, setLang, applyLang, getLocale, localeTag } from './i18n/index.js';
 
 const viewEl = () => $('#view');
@@ -183,6 +184,23 @@ document.addEventListener('click', async (e) => {
       case 'delete-weight': await actions.deleteWeight(id.weight); return;
       case 'export-pdf': await exportPigPdf(id.pig); return;
       case 'export-backup': await exportBackup(); return;
+      case 'snooze-backup': {
+        try { localStorage.setItem('wheekly.backupSnooze', new Date().toISOString().slice(0, 10)); } catch { /* storage blocked */ }
+        toast(t('home.backup_ok'));
+        await route();
+        return;
+      }
+      case 'request-persist': {
+        const granted = await requestPersistentStorage();
+        toast(t(granted ? 'settings.storage_granted' : 'settings.storage_denied'));
+        await route();
+        return;
+      }
+      case 'install-app': {
+        const outcome = await promptInstall();
+        if (outcome === 'accepted') await route();
+        return;
+      }
       case 'pick-import': $('#import-file').click(); return;
       case 'reset-data': await actions.resetAll(); return;
       case 'set-palette': setTheme({ palette: id.palette }); await route(); return;
@@ -297,10 +315,22 @@ document.addEventListener('submit', async (e) => {
 
 on('wheekly:refresh', () => route());
 on('wheekly:badge', () => refreshBadge());
+/* The install prompt can arrive after Settings was drawn: redraw that one
+   screen so the discreet Install row appears where it belongs. */
+on('wheekly:installable', () => { if (parseRoute()[0] === 'settings') route(); });
 
 /* ------------------------------------------------------------------ */
 /* boot                                                                */
 /* ------------------------------------------------------------------ */
+/** Ask the browser to protect the local database from automatic eviction. */
+async function requestPersistentStorage() {
+  try {
+    if (!navigator.storage || !navigator.storage.persist) return false;
+    if (navigator.storage.persisted && await navigator.storage.persisted()) return true;
+    return await navigator.storage.persist();
+  } catch { return false; }
+}
+
 async function boot() {
   applyStaticI18n();
   try {
@@ -312,7 +342,7 @@ async function boot() {
     return;
   }
   if (navigator.storage && navigator.storage.persist) {
-    navigator.storage.persist().catch(() => {});
+    requestPersistentStorage().catch(() => {});
   }
   window.addEventListener('hashchange', route);
   await route();
