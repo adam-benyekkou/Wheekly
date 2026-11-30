@@ -1,0 +1,53 @@
+/* Wheekly — views/settings.js */
+import { db } from '../db.js';
+import { esc } from '../text.js';
+import { icon } from '../ui.js';
+import { plural } from '../model.js';
+
+export async function viewSettings() {
+  const [pigs, weights, symptoms, visits] = await Promise.all([db.all('pigs'), db.all('weights'), db.all('symptoms'), db.all('visits')]);
+  let storage = '';
+  try {
+    if (navigator.storage && navigator.storage.estimate) {
+      const est = await navigator.storage.estimate();
+      const used = (est.usage / 1048576).toFixed(1);
+      const quota = est.quota >= 1073741824 ? (est.quota / 1073741824).toFixed(1) + ' GB' : Math.round(est.quota / 1048576) + ' MB';
+      storage = `About ${used} MB used of ~${quota} available.`;
+    }
+  } catch {}
+  const controlled = !!(navigator.serviceWorker && navigator.serviceWorker.controller);
+  return `<div class="page-head"><div><span class="eyebrow">Quiet settings</span><h1>More</h1><p>Backup, offline status and the small print.</p></div></div>
+
+  <div class="card">
+    <div class="section-head" style="margin-bottom:6px"><h2>Your data</h2><span class="pill">${plural(pigs.length, 'pig', 'pigs')}</span></div>
+    <p class="tiny muted">${plural(weights.length, 'weigh-in', 'weigh-ins')} · ${plural(symptoms.length, 'symptom entry', 'symptom entries')} · ${plural(visits.length, 'vet visit', 'vet visits')}</p>
+    <div class="btn-row">
+      <button class="btn" data-action="export-backup">${icon('download')} Export backup</button>
+      <button class="btn ghost" data-action="pick-import">${icon('upload')} Import</button>
+    </div>
+    <input id="import-file" type="file" accept="application/json,.json" hidden>
+    <p class="tiny muted" style="margin:12px 0 0">The backup is a single JSON file with your photos inside. Keep it in Drive, iCloud or wherever you keep important things.</p>
+  </div>
+
+  <div class="card">
+    <h2 style="font-size:1.02rem">Offline</h2>
+    <p class="tiny muted" style="margin:0 0 8px">${controlled ? 'Active — this app is cached and opens without a connection.' : 'Still installing. Reload once after the first visit.'}</p>
+    <p class="tiny muted" style="margin:0">${storage}</p>
+    <p class="notice" style="margin-top:12px">On iPhone: Share → Add to Home Screen. On Android: menu → Install app. The log keeps working in airplane mode.</p>
+  </div>
+
+  <div class="card">
+    <h2 style="font-size:1.02rem">Reset</h2>
+    <p class="tiny muted">Deletes every pig, weight, care log, photo and visit on this device. Export a backup first if there's any doubt.</p>
+    <button class="btn danger sm" data-action="reset-data">Erase all data</button>
+  </div>
+
+  <div class="card flat" style="background:var(--cream-2);border:0">
+    <h2 style="font-size:1.02rem">About Wheekly</h2>
+    <p class="tiny muted" style="margin-bottom:6px">MVP · version 0.1.0</p>
+    <p class="tiny muted">A calm log for guinea pig people. It records weight, care, photos and vet costs — it does not diagnose, triage or replace a vet. Google Drive sync is planned for phase 2; today your data stays in this browser.</p>
+    <p class="tiny" style="margin:8px 0 0"><a class="link" href="../">← Back to wheekly.com</a></p>
+  </div>
+
+  <p class="tiny muted center" style="margin-top:20px">Made for guinea pig people. Wheek!</p>`;
+}

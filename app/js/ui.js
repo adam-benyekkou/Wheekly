@@ -1,0 +1,292 @@
+/* Wheekly — ui.js
+   DOM helpers, icons, sheets, toast, image compression. No data access. */
+import { esc } from './text.js';
+import { fmtGrams, fmtShort, fmtDate, plural, uid } from './model.js';
+
+export { esc };
+
+export const $ = (sel, root = document) => root.querySelector(sel);
+export const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
+
+export { uid };
+
+/* ------------------------------------------------------------------ */
+/* object URLs                                                         */
+/* ------------------------------------------------------------------ */
+let liveUrls = [];
+export function blobURL(blob) {
+  if (!blob) return '';
+  const url = URL.createObjectURL(blob);
+  liveUrls.push(url);
+  return url;
+}
+export function revokeUrls() {
+  liveUrls.forEach((u) => URL.revokeObjectURL(u));
+  liveUrls = [];
+}
+
+/* ------------------------------------------------------------------ */
+/* tiny event bus (data layer never imports views)                     */
+/* ------------------------------------------------------------------ */
+export function emit(name, detail) {
+  document.dispatchEvent(new CustomEvent(name, { detail }));
+}
+export function on(name, fn) {
+  document.addEventListener(name, fn);
+}
+
+/* ------------------------------------------------------------------ */
+/* toast                                                               */
+/* ------------------------------------------------------------------ */
+const toastEl = () => document.getElementById('toast');
+
+export function toast(msg, opts = {}) {
+  const el = toastEl();
+  if (!el) return;
+  const { action, onAction, timeout = 2600 } = opts;
+  el.innerHTML = `<span>${esc(msg)}</span>`;
+  el.classList.add('with-action');
+  if (action) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'toast-btn';
+    btn.textContent = action;
+    btn.addEventListener('click', () => {
+      hideToast();
+      if (onAction) onAction();
+    });
+    el.appendChild(btn);
+  } else {
+    el.classList.remove('with-action');
+  }
+  el.classList.add('show');
+  clearTimeout(toast._t);
+  toast._t = setTimeout(hideToast, timeout);
+}
+
+export function hideToast() {
+  const el = toastEl();
+  if (!el) return;
+  clearTimeout(toast._t);
+  el.classList.remove('show');
+}
+
+/* ------------------------------------------------------------------ */
+/* icons                                                               */
+/* ------------------------------------------------------------------ */
+export const ICONS = {
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  check: '<path d="M4.5 12.5 9.5 17.5 19.5 6.5"/>',
+  chevron: '<path d="m9 5 7 7-7 7"/>',
+  back: '<path d="M15 5 8 12l7 7"/>',
+  more: '<circle cx="5.5" cy="12" r="1.4" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none"/><circle cx="18.5" cy="12" r="1.4" fill="currentColor" stroke="none"/>',
+  edit: '<path d="M4 20h4l10-10-4-4L4 16Z"/><path d="m14.5 5.5 4 4"/>',
+  trash: '<path d="M4 7h16"/><path d="M9 7V4.5h6V7"/><path d="M6.5 7 7.6 20h8.8L17.5 7"/><path d="M10 11v5.5M14 11v5.5"/>',
+  camera: '<path d="M4 8.5A2.5 2.5 0 0 1 6.5 6h1L9 4h6l1.5 2h1A2.5 2.5 0 0 1 20 8.5v8A2.5 2.5 0 0 1 17.5 19h-11A2.5 2.5 0 0 1 4 16.5Z"/><circle cx="12" cy="12.5" r="3.5"/>',
+  pdf: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h4"/>',
+  scale: '<path d="M12 4v3"/><rect x="3.5" y="7" width="17" height="13" rx="4"/><path d="M8.4 13.1a4.2 4.2 0 0 1 7.2 0"/><circle cx="12" cy="13.6" r="1.4"/>',
+  heart: '<path d="M20.4 5.9a5 5 0 0 0-7.1 0L12 7.2l-1.3-1.3a5 5 0 1 0-7.1 7.1L12 21l8.4-8a5 5 0 0 0 0-7.1Z"/>',
+  alert: '<path d="M12 8v5"/><circle cx="12" cy="16.6" r=".9" fill="currentColor" stroke="none"/><path d="M10.3 3.9 2.6 17.2A2 2 0 0 0 4.3 20h15.4a2 2 0 0 0 1.7-2.8L13.7 3.9a2 2 0 0 0-3.4 0Z"/>',
+  download: '<path d="M12 4v11"/><path d="m7 11 5 5 5-5"/><path d="M5 20h14"/>',
+  upload: '<path d="M12 16V5"/><path d="m7 9 5-5 5 5"/><path d="M5 20h14"/>',
+  calendar: '<rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M8 3v4M16 3v4M3.5 10h17"/>',
+  pill: '<rect x="2.5" y="8" width="19" height="8" rx="4"/><path d="M12 8v8"/>',
+  pig: '<circle cx="8" cy="6" r="2.2"/><circle cx="16" cy="6" r="2.2"/><path d="M12 8.4c-3.1 0-5.6 2.9-5.6 6.4 0 2.9 2.1 4.9 5.6 4.9s5.6-2 5.6-4.9c0-3.5-2.5-6.4-5.6-6.4Z"/>',
+  scissors: '<circle cx="6" cy="18" r="2.6"/><circle cx="18" cy="18" r="2.6"/><path d="M8.1 16.1 18.5 4M15.9 16.1 5.5 4"/>',
+  basket: '<path d="M4 10h16l-1.6 8.4a2 2 0 0 1-2 1.6H7.6a2 2 0 0 1-2-1.6Z"/><path d="M8.5 10 12 4l3.5 6"/><path d="M9.5 14v2.5M14.5 14v2.5"/>',
+  receipt: '<path d="M6 3h12v18l-3-2-3 2-3-2-3 2Z"/><path d="M9 7.5h6M9 11h6M9 14.5h3"/>',
+  home: '<path d="M3.5 10.4 12 3.5l8.5 6.9V20a1 1 0 0 1-1 1h-5v-6h-5v6h-5a1 1 0 0 1-1-1Z"/>',
+  chart: '<path d="M4 19V5M4 19h16"/><path d="m7 15 4-4 3 2 5-6"/>',
+  leaf: '<path d="M20 4s-2 9-7.5 12.5S5 20 5 20s-.5-4 2-7.5S14 6 20 4Z"/><path d="M4 20c0-5 4-9 9-11"/>',
+  pause: '<rect x="7" y="5" width="3.6" height="14" rx="1.2"/><rect x="13.4" y="5" width="3.6" height="14" rx="1.2"/>',
+  play: '<path d="M8 5.5v13l11-6.5Z"/>',
+  archive: '<rect x="3.5" y="4.5" width="17" height="4" rx="1.5"/><path d="M5 8.5V19a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8.5"/><path d="M10 12h4"/>',
+  note: '<path d="M5 5.5A1.5 1.5 0 0 1 6.5 4h8L19 8.5v10a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 5 18.5Z"/><path d="M14 4v5h5"/>',
+};
+
+export function icon(name, cls = '') {
+  return `<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${ICONS[name] || ''}</svg>`;
+}
+
+/* ------------------------------------------------------------------ */
+/* small render helpers                                                */
+/* ------------------------------------------------------------------ */
+export function pigAvatar(pig, size = '') {
+  const cls = 'avatar' + (size ? ' ' + size : '');
+  if (pig && pig.photo instanceof Blob) {
+    return `<span class="${cls}"><img src="${blobURL(pig.photo)}" alt=""></span>`;
+  }
+  const initial = pig && pig.name ? pig.name.trim().charAt(0).toUpperCase() : '?';
+  return `<span class="${cls}" aria-hidden="true">${esc(initial)}</span>`;
+}
+
+export function pageHead(eyebrow, title, sub) {
+  return `<div class="page-head"><div>${eyebrow ? `<span class="eyebrow">${esc(eyebrow)}</span>` : ''}<h1>${esc(title)}</h1>${sub ? `<p>${esc(sub)}</p>` : ''}</div></div>`;
+}
+
+/* SVG chart: last 8 weigh-ins */
+export function weightChart(points) {
+  if (!points.length) {
+    return `<div class="empty" style="padding:18px 14px"><span class="empty-art">${icon('chart')}</span>No weigh-ins yet. The chart draws itself after the second one.</div>`;
+  }
+  const pts = points.slice(-8);
+  const W = 320, H = 138, L = 10, R = 14, T = 16, B = 26;
+  const xs = pts.map((p, i) => (pts.length === 1 ? W / 2 : L + (i * (W - L - R)) / (pts.length - 1)));
+  let min = Math.min(...pts.map((p) => p.grams));
+  let max = Math.max(...pts.map((p) => p.grams));
+  if (max - min < 40) { min -= 20; max += 20; }
+  const padY = (max - min) * 0.18;
+  min -= padY; max += padY;
+  const y = (g) => T + (1 - (g - min) / (max - min)) * (H - T - B);
+  const xy = pts.map((p, i) => [xs[i], y(p.grams)]);
+
+  let line = `M${xy[0][0].toFixed(1)},${xy[0][1].toFixed(1)}`;
+  if (xy.length === 2) {
+    line += ` L${xy[1][0].toFixed(1)},${xy[1][1].toFixed(1)}`;
+  } else {
+    for (let i = 0; i < xy.length - 1; i++) {
+      const [x0, y0] = xy[i], [x1, y1] = xy[i + 1];
+      const mx = (x0 + x1) / 2;
+      line += ` C${mx.toFixed(1)},${y0.toFixed(1)} ${mx.toFixed(1)},${y1.toFixed(1)} ${x1.toFixed(1)},${y1.toFixed(1)}`;
+    }
+  }
+  const area = `${line} L${xy[xy.length - 1][0].toFixed(1)},${H - B} L${xy[0][0].toFixed(1)},${H - B} Z`;
+  const dots = xy.map(([cx, cy], i) =>
+    `<circle class="dot${i === xy.length - 1 ? ' last' : ''}" cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${i === xy.length - 1 ? 4.4 : 3.2}"/>`).join('');
+  const first = pts[0], last = pts[pts.length - 1];
+  const lastVal = `<text x="${xy[xy.length - 1][0]}" y="${(xy[xy.length - 1][1] - 9).toFixed(1)}" text-anchor="${xy.length > 4 ? 'end' : 'middle'}">${fmtGrams(last.grams)} g</text>`;
+  const firstVal = (xy.length > 1 && Math.abs(xy[0][0] - xy[xy.length - 1][0]) > 70)
+    ? `<text x="${xy[0][0]}" y="${(xy[0][1] - 9).toFixed(1)}" text-anchor="start">${fmtGrams(first.grams)} g</text>`
+    : '';
+  const dateLabels = xy.length > 1
+    ? `<text x="${L}" y="${H - 8}" text-anchor="start">${esc(fmtShort(first.at))}</text>
+       <text x="${W - R}" y="${H - 8}" text-anchor="end">${esc(fmtShort(last.at))}</text>`
+    : `<text x="${W / 2}" y="${H - 8}" text-anchor="middle">${esc(fmtShort(last.at))}</text>`;
+  return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Weight trend: ${pts.map((p) => fmtGrams(p.grams) + ' grams on ' + fmtShort(p.at)).join(', ')}">
+    <defs><linearGradient id="wgrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#D98C8C" stop-opacity=".22"/><stop offset="100%" stop-color="#D98C8C" stop-opacity="0"/>
+    </linearGradient></defs>
+    <path class="grid" d="M${L},${H - B} H${W - R}"/>
+    <path class="area" d="${area}"/>
+    <path class="line" d="${line}"/>
+    ${dots}${firstVal}${lastVal}
+    ${dateLabels}
+  </svg>`;
+}
+
+export function deltaChip(delta) {
+  if (delta == null) return '';
+  if (delta === 0) return `<span class="delta">no change</span>`;
+  const cls = delta < 0 ? 'down' : 'up';
+  const arrow = delta < 0 ? '↓' : '↑';
+  return `<span class="delta ${cls}">${arrow} ${fmtGrams(Math.abs(delta))} g</span>`;
+}
+
+export function alertBlock(alert, pigName) {
+  if (!alert) return '';
+  return `<div class="alert">${icon('alert')}<div><b>Gentle heads-up — consider a check-in with your vet.</b>
+    ${esc(pigName)} is ${fmtGrams(alert.delta)} g lighter than on ${esc(fmtDate(alert.from.at))} (${plural(alert.days, 'day', 'days')}). Weight can wobble with appetite, heat or a new food — this is a log, not a diagnosis.</div></div>`;
+}
+
+/* ------------------------------------------------------------------ */
+/* sheets                                                              */
+/* ------------------------------------------------------------------ */
+const modalRoot = () => document.getElementById('modal-root');
+
+export function openSheet(html, label = 'Dialog') {
+  const root = modalRoot();
+  if (!root) return;
+  root.innerHTML = `<div class="backdrop" data-action="close-sheet"></div>
+    <div class="sheet" role="dialog" aria-modal="true" aria-label="${esc(label)}">
+      <div class="sheet-grip"></div>${html}</div>`;
+  root.classList.add('open');
+  document.body.style.overflow = 'hidden';
+  setTimeout(() => {
+    const first = root.querySelector('input:not([type=file]):not([type=hidden]), select, textarea');
+    if (first) first.focus({ preventScroll: true });
+  }, 220);
+}
+
+export function closeSheet() {
+  const root = modalRoot();
+  if (!root) return;
+  root.classList.remove('open');
+  root.innerHTML = '';
+  document.body.style.overflow = '';
+}
+
+export function sheetHead(title) {
+  return `<div class="sheet-head"><h2>${esc(title)}</h2><button class="sheet-close" data-action="close-sheet" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>`;
+}
+
+/**
+ * Small confirm sheet. Resolves to the `value` of the clicked button
+ * (defaults true/false), or null when dismissed.
+ */
+export function confirmSheet({ title, body = '', okLabel = 'Confirm', cancelLabel = 'Cancel', danger = false, extra = null }) {
+  return new Promise((resolve) => {
+    let settled = false;
+    const done = (value) => {
+      if (settled) return;
+      settled = true;
+      closeSheet();
+      resolve(value);
+    };
+    openSheet(`${sheetHead(title)}
+      <div class="confirm-body">${body}</div>
+      <div class="btn-row" style="flex-direction:column">
+        <button class="btn block ${danger ? 'danger' : ''}" type="button" data-confirm="yes">${esc(okLabel)}</button>
+        ${extra ? `<button class="btn block ghost" type="button" data-confirm="extra">${esc(extra.label)}</button>` : ''}
+        <button class="btn block ghost" type="button" data-confirm="no">${esc(cancelLabel)}</button>
+      </div>`, title);
+    const root = modalRoot();
+    root.addEventListener('click', (ev) => {
+      const btn = ev.target.closest('[data-confirm]');
+      if (btn) {
+        const v = btn.dataset.confirm;
+        done(v === 'yes' ? true : v === 'extra' ? (extra && extra.value) : false);
+      } else if (ev.target.closest('[data-action="close-sheet"]')) {
+        done(null);
+      } else if (!root.contains(ev.target)) {
+        done(null);
+      }
+    });
+  });
+}
+
+/* ------------------------------------------------------------------ */
+/* images                                                              */
+/* ------------------------------------------------------------------ */
+export async function compressImage(file, maxDim = 1200, quality = 0.82) {
+  if (!file || !file.type.startsWith('image/')) throw new Error('Not an image');
+  let bmp;
+  let objectUrl = null;
+  try {
+    bmp = await createImageBitmap(file);
+  } catch {
+    bmp = await new Promise((resolve, reject) => {
+      const img = new Image();
+      img.onload = () => resolve(img);
+      img.onerror = reject;
+      objectUrl = URL.createObjectURL(file);
+      img.src = objectUrl;
+    });
+  }
+  try {
+    const w = bmp.width || bmp.naturalWidth, h = bmp.height || bmp.naturalHeight;
+    const scale = Math.min(1, maxDim / Math.max(w, h));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(w * scale));
+    canvas.height = Math.max(1, Math.round(h * scale));
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#FFFDFB';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(bmp, 0, 0, canvas.width, canvas.height);
+    const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', quality));
+    if (!blob) throw new Error('Could not process that photo');
+    return blob;
+  } finally {
+    if (objectUrl) URL.revokeObjectURL(objectUrl);
+    if (bmp && typeof bmp.close === 'function') bmp.close();
+  }
+}

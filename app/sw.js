@@ -1,13 +1,28 @@
 /* Wheekly service worker — app shell offline after the first visit.
-   Bump CACHE_VERSION when shipping changes to app.css / app.js / index.html. */
-const CACHE_VERSION = 'wheekly-v1.0.1';
+   Bump CACHE_VERSION when shipping changes to any cached file. */
+const CACHE_VERSION = 'wheekly-v1.1.0';
 const RUNTIME_CACHE = 'wheekly-runtime-v1';
 const APP_SHELL = [
   './',
   './index.html',
   './app.css',
-  './app.js',
   './manifest.webmanifest',
+  './js/main.js',
+  './js/db.js',
+  './js/model.js',
+  './js/ui.js',
+  './js/text.js',
+  './js/forms.js',
+  './js/actions.js',
+  './js/backup.js',
+  './js/pdf.js',
+  './js/views/home.js',
+  './js/views/pigs.js',
+  './js/views/pig.js',
+  './js/views/weigh.js',
+  './js/views/care.js',
+  './js/views/photos.js',
+  './js/views/settings.js',
   './fonts/nunito-latin.woff2',
   './icons/icon-192.png',
   './icons/icon-512.png',
@@ -82,8 +97,7 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Optional cross-origin assets (jsPDF from the CDN): keep a copy so the PDF export
-  // still works offline after it has been used once.
+  // Optional cross-origin assets: keep a copy so the second use works offline.
   event.respondWith((async () => {
     const cached = await caches.match(request, { ignoreSearch: true });
     if (cached) return cached;
