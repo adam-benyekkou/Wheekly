@@ -188,24 +188,10 @@
   }
   .price-inner b{font-weight:900}
 
-  /* ---------- waitlist ---------- */
-  .wl{text-align:center}
-  .wl h2{max-width:20ch;margin-left:auto;margin-right:auto}
-  .wl p.sub{color:var(--brown-soft);max-width:42ch;margin:0 auto 26px}
-  form{
-    display:flex;flex-wrap:wrap;gap:10px;justify-content:center;
-    max-width:480px;margin:0 auto;
-  }
-  input[type=email]{
-    flex:1 1 240px;min-width:0;font-family:inherit;font-size:1rem;
-    padding:15px 18px;border-radius:100px;border:2px solid var(--line);
-    background:var(--white);color:var(--ink);
-  }
-  input[type=email]::placeholder{color:#B9A697}
-  input[type=email]:focus{outline:none;border-color:var(--rose-deep)}
-  form .btn{flex:0 0 auto}
-  .alt{margin:18px 0 0;font-size:.92rem;color:var(--brown-soft)}
-  .alt a{color:var(--rose-deep);font-weight:800}
+  /* ---------- join ---------- */
+  .join{text-align:center}
+  .join h2{max-width:20ch;margin-left:auto;margin-right:auto}
+  .join p.sub{color:var(--brown-soft);max-width:42ch;margin:0 auto 26px}
 
   footer{
     padding:26px 0 40px;border-top:1px solid var(--line);
@@ -229,7 +215,7 @@
 <header>
   <div class="wrap nav">
     <a class="brand" href="#top"><span class="brand-mark" aria-hidden="true"></span>Wheekly</a>
-    <a class="nav-link" href="#waitlist">Join the beta →</a>
+    <a class="nav-link" href="#join">Join the beta →</a>
   </div>
 </header>
 
@@ -243,7 +229,7 @@
         <h1>The little weekly weigh-in that keeps your pig thriving.</h1>
         <p class="lede">Weigh your guinea pig in ten seconds. Wheekly remembers the numbers, draws the trend, and keeps the whole family in the loop — with a tidy one-page history whenever your vet would like one.</p>
         <div class="cta-row">
-          <a class="btn" href="#waitlist">Get early access</a>
+          <a class="btn" href="#join">Get early access</a>
           <a class="btn btn-ghost" href="#how">See how it works</a>
         </div>
         <p class="micro">Android-first PWA · no install from the Play Store · works offline</p>
@@ -340,20 +326,12 @@
     </div>
   </div>
 
-  <!-- WAITLIST -->
-  <section class="wl band" id="waitlist">
+  <!-- JOIN -->
+  <section class="join band" id="join">
     <div class="wrap narrow">
       <h2>Want in on the beta?</h2>
-      <p class="sub">Leave your email and we'll send one message when the Android build is ready. No newsletter, no spam, no pig facts you didn't ask for.</p>
-
-      <!-- Replace YOUR_FORM_ID below with your real Formspree form ID (e.g. action="https://formspree.io/f/xbjnqkdo") -->
-      <form action="https://formspree.io/f/YOUR_FORM_ID" method="POST">
-        <input type="email" name="email" placeholder="you@example.com" aria-label="Your email address" required>
-        <input type="hidden" name="_subject" value="Wheekly beta signup">
-        <button class="btn" type="submit">Join the waitlist</button>
-      </form>
-
-      <p class="alt">Or ping us on <a href="https://www.reddit.com/r/guineapigs/" rel="noopener">r/guineapigs</a> — we're there most days.</p>
+      <p class="sub">No forms, no mailing list — just come say hi.</p>
+      <a class="btn" href="https://www.reddit.com/r/guineapigs/" rel="noopener">Join us on r/guineapigs</a>
     </div>
   </section>
 
