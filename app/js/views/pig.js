@@ -123,11 +123,15 @@ export async function viewPig(id) {
     const paused = pigRows.filter((r) => r.state === 'paused');
     const fresh = pigRows.filter((r) => r.state !== 'paused');
     body = `<div class="section mt-8">
-      <div class="section-head"><h2>Care for ${esc(pig.name)}</h2><a href="#/care">All care</a></div>
+      <div class="section-head">
+        <h2>Care for ${esc(pig.name)}</h2>
+        <span class="head-actions">
+          <a class="link" href="#/care">All care</a>
+          <button class="icon-btn sm add-btn" type="button" data-action="open-task-form" aria-label="New care task">${icon('plus')}</button>
+        </span>
+      </div>
       ${fresh.length ? fresh.map((row) => careRowHTML(row)).join('') : `<div class="empty"><span class="empty-art">${icon('leaf')}</span>No care tasks for ${esc(pig.name)} yet.</div>`}
       ${paused.length ? `<div class="care-group"><h2>Paused</h2>${paused.map((row) => careRowHTML(row)).join('')}</div>` : ''}
-      ${due.length ? '' : '<p class="notice">Nothing due today. Everything is on schedule.</p>'}
-      <div class="btn-row"><button class="btn ghost block" data-action="open-task-form">${icon('plus')} New care task</button></div>
     </div>`;
   }
 

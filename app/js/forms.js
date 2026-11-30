@@ -104,7 +104,7 @@ export function taskFormHTML(task = null, pigs = []) {
   ${editing ? `<div class="btn-row"><button class="btn block ghost" type="button" data-action="toggle-task-pause" data-task="${esc(task.id)}">${task.paused ? 'Resume task' : 'Pause task'}</button></div>
   <div class="btn-row"><button class="btn block ghost" type="button" data-action="toggle-task-archive" data-task="${esc(task.id)}">${task.archivedAt ? 'Unarchive task' : 'Archive task'}</button></div>
   <div class="btn-row"><button class="btn block danger" type="button" data-action="delete-task" data-task="${esc(task.id)}">Delete task</button></div>
-  <p class="tiny muted mt-10">Archiving keeps the history and the PDF; deleting asks whether to keep the past check-ins.</p>` : ''}`;
+  <p class="tiny muted mt-10">Archiving keeps the history and the PDF; deleting asks whether to keep the past check-ins. On the Care list, the <b>⋯</b> menu logs another day, skips one turn or undoes the last tick.</p>` : ''}`;
 }
 
 /* ------------------------------------------------------------------ */

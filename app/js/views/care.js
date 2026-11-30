@@ -4,7 +4,7 @@
    single-pig tasks stay plain rows. */
 import { careRows, getPigs } from '../db.js';
 import { esc } from '../text.js';
-import { icon, pageHead } from '../ui.js';
+import { icon } from '../ui.js';
 import { careLabel, everyLabel, fmtShort, groupCareRows, taskEvery } from '../model.js';
 
 export function carePill(row) {
@@ -154,14 +154,15 @@ export async function viewCare() {
       ${items.length ? items.map((g) => careGroupHTML(g)).join('') : emptyHtml || ''}
     </div>`;
 
-  return `${pageHead('Care', 'Due and overdue, at a glance.')}
-    <div class="btn-row care-new"><button class="btn ghost block" data-action="open-task-form">${icon('plus')} New care task</button></div>
+  return `<div class="page-head">
+      <div><h1>Care</h1><p>Everything due, in one list.</p></div>
+      <button class="icon-btn add-btn" type="button" data-action="open-task-form" aria-label="New care task">${icon('plus')}</button>
+    </div>
 
     ${group('To do', split.attention, EMPTY_TODO, 'care-todo', '', true)}
     ${group('Coming up', split.upcoming, '', 'care-upcoming', 'care-upcoming-head')}
     ${split.paused.length ? group('Paused', split.paused) : ''}
     ${split.archived.length ? group('Archived', split.archived) : ''}
 
-    ${!pigs.length ? `<p class="notice">Add a pig and the per-pig defaults (vitamin C, nail trim) will appear here.</p>` : ''}
-    <p class="notice">Tap a task to edit it: frequency, which pigs it follows, pause, archive. The <b>⋯</b> menu logs a different day, skips one turn or undoes the last tick.</p>`;
+    ${!pigs.length ? `<p class="notice">Add a pig and the per-pig defaults (vitamin C, nail trim) will appear here.</p>` : ''}`;
 }
