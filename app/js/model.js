@@ -85,9 +85,17 @@ export function fmtGrams(g) {
   return Math.round(g).toLocaleString('en-US');
 }
 
-export function fmtMoney(n) {
+export const CURRENCIES = ['EUR', 'USD', 'GBP', 'CHF', 'CAD'];
+
+/** EUR for French browsers, USD otherwise. Pure; used when nothing is saved. */
+export function defaultCurrency(locale = '') {
+  return /^fr\b/i.test(String(locale)) ? 'EUR' : 'USD';
+}
+
+export function fmtMoney(n, currency = 'USD') {
+  const code = CURRENCIES.includes(currency) ? currency : 'USD';
   return new Intl.NumberFormat('en-US', {
-    style: 'currency', currency: 'USD',
+    style: 'currency', currency: code,
     minimumFractionDigits: Number.isInteger(Number(n)) ? 0 : 2,
   }).format(Number(n) || 0);
 }

@@ -7,6 +7,7 @@ import {
   weightSummary, weightDropAlert, fmtGrams, fmtDate, fmtShort, fmtMoney, ageLabel, plural, todayISO, daysBetween, careLabel,
 } from '../model.js';
 import { careRowHTML } from './care.js';
+import { getCurrency } from '../prefs.js';
 
 const SEGMENTS = [
   ['weight', 'Weight', 'scale'],
@@ -53,6 +54,8 @@ export async function viewPig(id) {
   const pig = await db.get('pigs', id);
   if (!pig) return missingPig();
   const tab = tabFromHash();
+  const currency = getCurrency();
+  const money = (n) => fmtMoney(n, currency);
   const [pts, rows, visits] = await Promise.all([
     weightsFor(id), tasksForPig(id), db.byIndex('visits', 'pigId', id),
   ]);
@@ -149,11 +152,11 @@ export async function viewPig(id) {
         <ul class="log-list">${visits.map((v) => `<li class="log-item visit-item">
           <span class="when"><b>${esc(v.reason || 'Visit')}</b><span>${esc(fmtDate(v.date))}${v.treatment ? ' · ' + esc(v.treatment) : ''}</span>
           ${v.invoice ? `<a class="invoice-thumb" href="${blobURL(v.invoice)}" target="_blank" rel="noopener"><img src="${blobURL(v.invoice)}" alt="Invoice"><span>invoice</span></a>` : ''}</span>
-          <span class="val">${fmtMoney(v.cost)}</span>
+          <span class="val">${money(v.cost)}</span>
           <button class="icon-btn sm" type="button" data-action="edit-visit" data-visit="${esc(v.id)}" aria-label="Edit visit">${icon('edit')}</button>
           <button class="icon-btn sm" type="button" data-action="delete-visit" data-visit="${esc(v.id)}" aria-label="Delete visit">${icon('trash')}</button>
         </li>`).join('')}</ul>
-        <div class="total-box"><span>Total vet costs</span><b>${fmtMoney(total)}</b></div>
+        <div class="total-box"><span>Total vet costs</span><b>${money(total)}</b></div>
       </div>` : `<div class="empty"><span class="empty-art">${icon('receipt')}</span>No visits logged. Hopefully it stays that way.</div>`}
       <div class="btn-row"><button class="btn ghost block" data-action="open-visit-form" data-pig="${esc(pig.id)}">${icon('receipt')} Add a vet visit</button></div>
       <div class="btn-row"><button class="btn ghost block" data-action="export-pdf" data-pig="${esc(pig.id)}">${icon('pdf')} Export the PDF history</button></div>

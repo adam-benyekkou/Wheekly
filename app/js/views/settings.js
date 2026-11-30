@@ -2,7 +2,8 @@
 import { db } from '../db.js';
 import { esc } from '../text.js';
 import { icon } from '../ui.js';
-import { plural } from '../model.js';
+import { plural, CURRENCIES } from '../model.js';
+import { getCurrency } from '../prefs.js';
 import { getTheme, paletteOf, resolveMode } from '../theme.js';
 
 const PALETTE_META = {
@@ -51,6 +52,7 @@ function appearanceCard() {
 export async function viewSettings() {
   const [pigs, weights, symptoms, visits] = await Promise.all([db.all('pigs'), db.all('weights'), db.all('symptoms'), db.all('visits')]);
   let storage = '';
+  let persisted = null;
   try {
     if (navigator.storage && navigator.storage.estimate) {
       const est = await navigator.storage.estimate();
@@ -58,7 +60,9 @@ export async function viewSettings() {
       const quota = est.quota >= 1073741824 ? (est.quota / 1073741824).toFixed(1) + ' GB' : Math.round(est.quota / 1048576) + ' MB';
       storage = `About ${used} MB used of ~${quota} available.`;
     }
+    if (navigator.storage && navigator.storage.persisted) persisted = await navigator.storage.persisted();
   } catch {}
+  const currency = getCurrency();
   const controlled = !!(navigator.serviceWorker && navigator.serviceWorker.controller);
   return `<div class="page-head"><div><span class="eyebrow">Quiet settings</span><h1>More</h1><p>Appearance, backup, offline status and the small print.</p></div></div>
 
@@ -76,9 +80,23 @@ export async function viewSettings() {
   </div>
 
   <div class="card">
+    <h2 style="font-size:1.02rem">Money</h2>
+    <div class="field">
+      <label for="currency-select">Currency for vet costs</label>
+      <select id="currency-select" name="currency">
+        ${CURRENCIES.map((c) => `<option value="${c}" ${c === currency ? 'selected' : ''}>${c}</option>`).join('')}
+      </select>
+      <div class="hint">Used on visits and in the PDF. Dates and grams stay as they are.</div>
+    </div>
+  </div>
+
+  <div class="card">
     <h2 style="font-size:1.02rem">Offline</h2>
     <p class="tiny muted" style="margin:0 0 8px">${controlled ? 'Active — this app is cached and opens without a connection.' : 'Still installing. Reload once after the first visit.'}</p>
     <p class="tiny muted" style="margin:0">${storage}</p>
+    <p class="tiny muted" style="margin:6px 0 0">${persisted === true
+      ? 'Storage is persistent — the browser will not clear it to free space.'
+      : persisted === false ? 'Storage is best-effort: a full device could clear it. A backup is the real safety net.' : ''}</p>
     <p class="notice" style="margin-top:12px">On iPhone: Share → Add to Home Screen. On Android: menu → Install app. The log keeps working in airplane mode.</p>
   </div>
 

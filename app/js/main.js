@@ -14,6 +14,7 @@ import { exportBackup, importBackup } from './backup.js';
 import { exportPigPdf } from './pdf.js';
 import { reportError } from './ui.js';
 import { setTheme } from './theme.js';
+import { setCurrency } from './prefs.js';
 
 const viewEl = () => $('#view');
 
@@ -137,6 +138,11 @@ document.addEventListener('change', async (e) => {
     if (block) block.hidden = input.value === 'household';
     return;
   }
+  if (input.id === 'currency-select') {
+    const code = setCurrency(input.value);
+    toast(`Vet costs will show in ${code}`);
+    return;
+  }
   if (input.id === 'import-file' && input.files && input.files[0]) {
     await importBackup(input.files[0]);
     input.value = '';
@@ -222,7 +228,31 @@ async function boot() {
   renderWeighToday();
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
     navigator.serviceWorker.register('./sw.js').then((reg) => {
-      reg.addEventListener('updatefound', () => {});
+      const announce = () => {
+        if (!navigator.serviceWorker.controller) return;
+        if (document.getElementById('update-banner')) return;
+        const el = document.createElement('div');
+        el.id = 'update-banner';
+        el.className = 'update-banner';
+        el.setAttribute('role', 'status');
+        el.innerHTML = '<span>Update available — reload to get the new version.</span><button class="btn sm" type="button">Reload</button>';
+        el.querySelector('button').addEventListener('click', () => {
+          if (reg.waiting) reg.waiting.postMessage({ type: 'SKIP_WAITING' });
+          location.reload();
+        });
+        document.body.appendChild(el);
+      };
+      const hadController = !!navigator.serviceWorker.controller;
+      navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadController) announce(); });
+      reg.addEventListener('updatefound', () => {
+        const worker = reg.installing;
+        if (!worker) return;
+        worker.addEventListener('statechange', () => {
+          if (worker.state === 'installed' && navigator.serviceWorker.controller) announce();
+        });
+      });
+      if (reg.waiting) announce();
+      reg.update().catch(() => {});
     }).catch((err) => console.warn('SW registration failed', err));
   }
 }

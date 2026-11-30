@@ -375,6 +375,16 @@ main{padding:6px 20px 24px;outline:none}
 .sheet .btn-row{margin-top:18px}
 .sheet .btn-row .btn{flex:1}
 
+/* ---------- update banner ---------- */
+.update-banner{
+  position:fixed;left:12px;right:12px;bottom:calc(var(--nav-h) + var(--safe-b) + 10px);z-index:70;
+  display:flex;align-items:center;gap:12px;justify-content:space-between;
+  background:var(--surface);border:1.5px solid var(--accent);border-radius:18px;
+  padding:8px 8px 8px 16px;box-shadow:var(--shadow);font-size:.9rem;font-weight:700;
+  max-width:696px;margin:0 auto;
+}
+.update-banner .btn{flex:0 0 auto}
+
 /* ---------- toast ---------- */
 .toast{
   position:fixed;left:50%;bottom:calc(var(--nav-h) + var(--safe-b) + 14px);transform:translate(-50%,20px);

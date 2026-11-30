@@ -6,6 +6,7 @@ import { db, weightsFor } from './db.js';
 import { esc } from './text.js';
 import { toast } from './ui.js';
 import { fmtDate, fmtGrams, fmtMoney, ageLabel, plural, todayISO } from './model.js';
+import { getCurrency } from './prefs.js';
 
 const JSPDF_URL = new URL('../vendor/jspdf.umd.min.js', import.meta.url).href;
 let jspdfPromise = null;
@@ -51,6 +52,7 @@ export async function gatherPigHistory(pigId) {
 
 export async function exportPigPdf(pigId) {
   const data = await gatherPigHistory(pigId);
+  const money = (n) => fmtMoney(n, getCurrency());
   if (!data.pig) { toast('Pig not found'); return; }
   toast('Preparing PDF…');
   try {
@@ -103,12 +105,12 @@ export async function exportPigPdf(pigId) {
     heading('Vet visits & costs');
     if (data.visits.length) {
       data.visits.forEach((v) => {
-        line(fmtDate(v.date) + '   —   ' + (v.reason || 'Visit') + '   —   ' + fmtMoney(v.cost), { bold: true });
+        line(fmtDate(v.date) + '   —   ' + (v.reason || 'Visit') + '   —   ' + money(v.cost), { bold: true });
         if (v.treatment) line(v.treatment, { indent: 4, size: 9 });
         if (v.invoice) line('Invoice photo attached in the app.', { indent: 4, size: 8.5 });
       });
       y += 2;
-      line('Total vet costs: ' + fmtMoney(data.total), { bold: true, size: 11 });
+      line('Total vet costs: ' + money(data.total), { bold: true, size: 11 });
     } else line('No vet visits recorded.');
 
     heading('Notes');
@@ -131,14 +133,14 @@ export function printableHistory(data) {
   const rows = data.weights.slice(-40).map((w) => `<tr><td>${esc(fmtDate(w.at))}</td><td>${fmtGrams(w.grams)} g</td></tr>`).join('');
   const care = data.careLogs.map((c) => `<tr><td>${esc(fmtDate(c.date))}</td><td>${esc(c.name)}</td></tr>`).join('');
   const syms = data.symptoms.map((s) => `<tr><td>${esc(fmtDate(s.date))}</td><td>${esc(s.title)}</td><td>${s.photoCount}</td></tr>`).join('');
-  const visits = data.visits.map((v) => `<tr><td>${esc(fmtDate(v.date))}</td><td>${esc(v.reason || '')}</td><td>${esc(v.treatment || '')}</td><td>${fmtMoney(v.cost)}</td></tr>`).join('');
+  const visits = data.visits.map((v) => `<tr><td>${esc(fmtDate(v.date))}</td><td>${esc(v.reason || '')}</td><td>${esc(v.treatment || '')}</td><td>${money(v.cost)}</td></tr>`).join('');
   const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Wheekly — ${esc(data.pig.name)}</title>
   <style>body{font-family:system-ui,sans-serif;color:#3E2C24;margin:28px;line-height:1.45}h1{font-size:22px;margin:0}h2{font-size:14px;text-transform:uppercase;letter-spacing:.06em;color:#8A6F60;border-bottom:1px solid #EADCCF;padding-bottom:4px;margin:22px 0 8px}table{width:100%;border-collapse:collapse;font-size:12px}td,th{text-align:left;padding:4px 6px;border-bottom:1px solid #F1E6DA;vertical-align:top}.muted{color:#8A6F60;font-size:12px}.total{font-weight:700;margin-top:10px}@media print{body{margin:14mm}}</style></head>
   <body><h1>${esc(data.pig.name)}</h1><p class="muted">${data.pig.birthdate ? 'Born ' + esc(fmtDate(data.pig.birthdate)) : ''} ${esc(ageLabel(data.pig.birthdate) || '')} · Exported ${esc(fmtDate(todayISO()))}</p>
   <h2>Weight</h2>${rows ? `<table>${rows}</table>` : '<p class="muted">No weigh-ins.</p>'}
   <h2>Care</h2>${care ? `<table>${care}</table>` : '<p class="muted">No care logged.</p>'}
   <h2>Symptom timeline</h2>${syms ? `<table><tr><th>Date</th><th>Entry</th><th>Photos</th></tr>${syms}</table>` : '<p class="muted">No entries.</p>'}
-  <h2>Vet visits &amp; costs</h2>${visits ? `<table><tr><th>Date</th><th>Reason</th><th>Treatment</th><th>Cost</th></tr>${visits}</table><p class="total">Total: ${fmtMoney(data.total)}</p>` : '<p class="muted">No visits.</p>'}
+  <h2>Vet visits &amp; costs</h2>${visits ? `<table><tr><th>Date</th><th>Reason</th><th>Treatment</th><th>Cost</th></tr>${visits}</table><p class="total">Total: ${money(data.total)}</p>` : '<p class="muted">No visits.</p>'}
   <h2>Notes</h2><p>${esc(data.pig.notes || '—')}</p>
   <p class="muted" style="margin-top:26px">Wheekly keeps a record, not a diagnosis. Printed from the local copy of your data.</p>
   </body></html>`;
