@@ -48,8 +48,9 @@ Règles :
   accents libres. Toute nouvelle paire utilisée dans un composant doit être ajoutée au test.
 - **L'ambre porte le retard, le rouge est réservé à l'alerte de poids.** `warn*` pour
   « 32 days late », `danger*` pour une chute de poids. Jamais l'inverse.
-- **Pas de dégradé décoratif.** Le seul dégradé toléré est le remplissage sous la courbe
-  de poids, et il est supprimable sans perte d'information.
+- **Pas de dégradé décoratif.** Le remplissage sous la courbe de poids a été supprimé en
+  incrément 4 : la courbe se lit à la ligne, aux points et aux deux étiquettes, et le
+  `<linearGradient>` n'existe plus dans `ui.js`.
 - **Accent = interaction.** L'accent colore l'onglet actif, le focus, le lien ; pas les
   fonds de carte. Une carte teintée veut dire « priorité », pas « décoration ».
 
@@ -60,8 +61,13 @@ Deux familles maximum. Une seule si la direction le permet.
 | Direction | Display | Texte / UI | Poids | Coût (woff2 latin) |
 |---|---|---|---|---|
 | A — Quiet Ledger | Nunito | Nunito | 600 / 800 / 900 | 1 fichier, déjà dans `app/fonts` |
-| B — One Hand (recommandée) | Newsreader | Hanken Grotesk | 400–600 / 500–700 | 129 Ko + 34 Ko |
+| B — One Hand (recommandée, retenue) | Nunito 800 | Nunito 400–700 | 400–800 | 1 fichier, 38 Ko |
 | C — Field Notes | Fraunces | Nunito + Fraunces | 400 / 600 / 800 | 66 Ko |
+
+Décision : la direction B est livrée avec **Nunito seule** (le fichier déjà présent dans
+`app/fonts/nunito-latin.woff2`, subset latin + U+202F). Deux familles coûteraient 163 Ko de
+réseau pour un gain que la maquette ne montre pas ; une seule famille tient la promesse
+« doux et cosy » et laisse les tokens décider de la hiérarchie.
 
 Échelle cible (px, mobile) :
 

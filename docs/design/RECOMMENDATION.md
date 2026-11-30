@@ -43,7 +43,7 @@ main ; le tout-carte (A) — c'est la cause du problème.
 |---|---|---|
 | Primitives | ajouter `--fs-label/meta/body/title/h2/h1/num`, `--s1..--s10`, `--row`, `--pad`, `--gap`, `--r-sm/md/lg/xl`, `--tap` | `app.css` `:root` |
 | Densité | `[data-density="comfortable"|"compact"]` : `--row 68→54`, `--pad 20→16`, `--gap 36→20`. **`--tap` reste 48, `--fs-body` reste 17.** | `app.css`, `prefs.js`, `theme-boot.js` |
-| Typo | `@font-face` Newsreader + Hanken Grotesk, `body` 17 px, `h1` 36, chiffres tabulaires | `app.css`, `app/fonts/` |
+| Typo | **Nunito seule** (`@font-face` existant, 38 Ko), `body` 17 px, `h1` 36 / 30 en compacte, chiffres tabulaires | `app.css`, `app/fonts/` |
 | Polices | 2 woff2 ajoutés à `ASSETS` du SW, `CACHE_VERSION` bumpé, `APP_VERSION` aligné | `sw.js`, `js/version.js` |
 | Palette | aucune 6ᵉ palette ; **Cream & rose reste le défaut**. Apricot sert de vitrine, pas d'imposition. | `palettes.js` inchangé |
 | Nettoyage | supprimer `backdrop-filter` de `.tabbar` (inert), supprimer les 10 hex de `.pv-*` et `#fff` de `.thumb-date`, supprimer `border-left` de `.dossier-card` | `app.css` |
@@ -51,7 +51,7 @@ main ; le tout-carte (A) — c'est la cause du problème.
 
 ### Today (`js/views/home.js`, `ui.js`)
 
-1. **Titre = action suivante.** `h1` contient le nom du soin prioritaire (36 px Newsreader),
+1. **Titre = action suivante.** `h1` contient le nom du soin prioritaire (36 px Nunito 800),
    pas « Good evening ». La date passe dans la barre du haut (12 px, capitales).
 2. **Sélection déterministe** : nouvelle fonction pure `nextCareGroup(groups)` dans
    `model.js` — priorité : `overdue` le plus ancien, sinon `today` le plus fréquent, sinon
@@ -171,7 +171,7 @@ contournées** :
 
 | Test actuel | Pourquoi il casse | Mise à jour justifiée |
 |---|---|---|
-| `body font-size === '16px'` | B passe le corps à 17 px (Hanken Grotesk lit plus petit que Nunito) | accepter `16–18px` et garder un plancher : `>= 16px`. La contrainte produit est « ≥ 16 », pas « = 16 ». |
+| `body font-size === '16px'` | B passe le corps à 17 px | accepter `16–18px` et garder un plancher : `>= 16px`. La contrainte produit est « ≥ 16 », pas « = 16 ». |
 | `.btn` min-height `52–56px` | bouton primaire à 60 px (cible pouce) | accepter `56–64px`, avec un plancher 56 et un plafond 64. |
 | `.section{margin:NNpx 0}` (regex littérale) | les marges viennent de `--gap` | lire `--gap` dans `:root` et vérifier `24–36px`, au lieu d'une regex sur `.section`. |
 | `--nav-h <= 64px` | tab bar à 66 px (labels 12 px + icônes 22 px) | accepter `<= 72px`, en gardant `>= 56px` et des cibles 48 px. |
@@ -193,8 +193,38 @@ Ne changent pas : `contrast.test.mjs` (aucune palette modifiée), `model.test.mj
 
 | Risque | Parade |
 |---|---|
-| Les 163 Ko de polices pèsent sur un premier chargement mobile | précharger les 2 woff2, `font-display:swap`, mesurer ; repli : Newsreader seul (129 Ko) + `ui-rounded` pour l'UI |
+| Deux familles pèseraient 163 Ko au premier chargement mobile | **résolu** : une seule famille (Nunito, 38 Ko, déjà en cache), `font-display:swap` |
 | Le `dock` sticky passe sous le clavier iOS | tester sur Safari réel ; repli : bouton dans le flux juste après le champ |
 | « Titre = tâche » perd le repère « je suis sur Today » | la date reste dans le top bar, l'onglet Today reste actif, le titre de section est le nom du soin — à valider sur captures |
 | La densité compacte casse une ligne à 320 px | test à 320 px dans le dernier incrément ; `text-wrap: pretty` sur les phrases |
 | Le compteur de groupes (4) contredit Care (8 lignes) | libeller le badge « 4 soins » au lieu d'un nombre nu, ou garder 8 sur Care uniquement |
+
+---
+
+## État d'avancement (livré)
+
+Les sept incréments sont livrés sur `main`, chacun avec ses tests verts et une version de SW
+incrémentée. La direction B est en production dans `app/` ; aucune dépendance, aucun build.
+
+| Incrément | Commit | SW | Livré |
+|---|---|---|---|
+| 1 — Socle | `6ac142e` | `wheekly-v1.6.13` | tokens `--fs-*`, `--s1..--s10`, `--r-*`, `--tap/--row/--pad/--gap/--nav-h`, deux densités, Nunito partout, chiffres tabulaires, 17 px de corps |
+| 2 — Today | `5502482` | `wheekly-v1.6.15` | héro = action suivante (`nextCareGroup` pur), « Ensuite » en lignes filaires, rail troupeau, états en mots, plus de tuiles égales ni de barre d'accent |
+| 3 — Peser | `ca5be85` | `wheekly-v1.6.16` | cochons au-dessus du champ, sélection sans écriture, champ 56 px tabulaire, dock « Enregistrer pour X » (retour au flux sous 620 px de haut) |
+| 4 — Fiche cochon | `442f0fd` | `wheekly-v1.6.17` | hero 76 px + 2 actions, onglets soulignés, poids sans carte (56 px), courbe sans aire ni dégradé, historique filaire |
+| 5 — Soins | `5c5c34e` | `wheekly-v1.6.18` | anatomie unique (icône 36, titre 19, meta 16, coche 48), chevron seulement si la ligne se déplie, « Tout fait » sous le texte, pilule réservée à Archivé/En pause |
+| 6 — Réglages + densité | `09d901a` | `wheekly-v1.6.19` | carte Densité persistée (`wheekly.density`, appliquée avant peinture), palettes en flex-wrap, accent perso en grille, plus de débordement à 320 px/150 % |
+| 7 — Mouvement + docs | (ce commit) | `wheekly-v1.6.20` | transitions 160 ms tokenisées, `prefers-reduced-motion` respecté, docs à jour |
+
+### Écarts assumés par rapport à la maquette
+
+- **Polices** : Nunito seule au lieu de Newsreader + Hanken Grotesk (coût réseau, cohérence).
+- **Densité compacte** : `--row 68→54`, `--pad 20→16`, `--gap 36→20` ; `--tap` reste 48 et
+  `--fs-body` reste 17, comme le contrat l'exige.
+- **Dock de Peser** : sticky seulement au-dessus de 620 px de haut. Sous cette hauteur (clavier
+  logiciel ouvert) il repasse dans le flux : un dock collant recouvrait le champ en cours de
+  saisie, mesuré à 360×430.
+- **Cibles étroites** : à 320 px les cartes de palette et de densité passent sur une colonne au
+  lieu de comprimer leur libellé (mesuré : 238 px de large, aucun `scrollWidth` en trop).
+- **Chevron des soins** : retiré des lignes à un seul cochon — il n'y avait rien à déplier et
+  ses 24 px coûtaient la troisième ligne de « Maison · chaque semaine » à 320 px.

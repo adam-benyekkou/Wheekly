@@ -64,18 +64,17 @@ function appearanceCard() {
 /** Comfortable / Compact — rhythm only, persisted before paint. */
 function densityCard() {
   const density = getDensity();
-  const option = (value, label, sub, lines) => `<button class="density-card ${value}" type="button"
+  const option = (value, label, lines) => `<button class="density-card ${value}" type="button"
       data-action="set-density" data-density="${value}" aria-pressed="${density === value}">
       <span class="preview" aria-hidden="true">${'<i></i>'.repeat(lines)}</span>
       <b>${esc(label)}</b>
-      <span>${esc(sub)}</span>
     </button>`;
   return `<div class="card">
     <h2 class="h-card">${esc(t('settings.density'))}</h2>
     <p class="tiny muted mb-8">${esc(t('settings.density_body'))}</p>
     <div class="density-grid" role="group" aria-label="${esc(t('settings.density'))}">
-      ${option('comfortable', t('settings.density.comfortable'), t('settings.density.comfortable_sub'), 3)}
-      ${option('compact', t('settings.density.compact'), t('settings.density.compact_sub'), 4)}
+      ${option('comfortable', t('settings.density.comfortable'), 3)}
+      ${option('compact', t('settings.density.compact'), 4)}
     </div>
   </div>`;
 }

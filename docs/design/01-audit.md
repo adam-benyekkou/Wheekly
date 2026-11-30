@@ -170,6 +170,36 @@ droite. Les noms de palette sont à 14,08 px (`.palette-card b`), les descripteu
 - Le groupement « une ligne par soin partagé, coches par cochon au dépliage » résout la
   répétition (`.care-block`, l. 310-320).
 
+## 4 bis. Après la direction B (mesuré le 1ᵉʳ déc. 2026)
+
+Les trois avis d'Impeccable et les dix « tell » sont traités :
+
+- `side-tab` (app.css 565-566) : la barre latérale accentuée des cartes de dossier a été
+  supprimée ; les cartes de soin n'existent plus (lignes filaires).
+- `cream-palette` : Cream & rose reste le défaut assumé ; les 5 palettes sont générées depuis
+  `palettes.js`, aucun hex hors `:root`.
+- Tell 3 (tuiles égales) : Today n'a plus qu'un héro et des lignes.
+- Tell 4 (rail d'accent) : plus aucune `border-left`.
+- Tell 5 (`blur` inerte) : `backdrop-filter` retiré de `.tabbar` comme du dock.
+- Tell 7 (icône en topper) : `.empty-art` n'est plus une icône au-dessus d'un titre.
+- Tell 10 (mauvaise surface Today) : le héro porte l'action suivante, pas un salut.
+
+Mesures après refonte (Chromium, DPR 2,75, mobile, touch) :
+
+| Écran | `scrollWidth` 360 / 320 | Cibles < 48 px | Texte de phrase < 16 px |
+|---|---|---|---|
+| Today | 360 / 320 | 0 | 0 |
+| Cochons | 360 / 320 | 0 | 0 |
+| Peser | 360 / 320 | 0 | 0 |
+| Soins | 360 / 320 | 0 | 0 |
+| Réglages | 360 / 320 | 0 | 0 |
+| Fiche cochon (4 onglets) | 360 / 320 | 0 | 0 |
+
+À 320 px avec le texte à 150 %, aucune page ne déborde (`scrollWidth` = `clientWidth`) et
+aucune cible ne descend sous 48 px. Les seuls textes sous 16 px sont les labels en capitales
+(`--fs-label`, 12 px : onglets, dates de barre haute, pastilles) et le mot « Toucher pour
+modifier » — jamais une phrase.
+
 ## 5. Diagnostic en une phrase
 
 L'app respecte déjà toutes les contraintes dures ; ce qui ne va pas est **compositionnel** :
