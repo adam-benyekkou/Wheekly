@@ -31,7 +31,7 @@ const px = (value) => {
   return null;
 };
 
-const TOUCH_TARGETS = ['.check-btn', '.more-btn', '.icon-btn', '.sheet-close', '.btn.sm', '.tabbar a'];
+const TOUCH_TARGETS = ['.check-btn', '.more-btn', '.icon-btn', '.sheet-close', '.btn.sm', '.tabbar a', '.group-done', '.link-plain', '.pig-choose button'];
 const PRIMARY = ['.btn', '.btn.block'];
 
 test('body text is 16 px and secondary text is at least 13.5 px', () => {
@@ -67,6 +67,14 @@ test('list rows are comfortable and the tab bar stays slim', () => {
   assert.ok(nav <= 64, `--nav-h is ${nav}px`);
   const label = px(decl('.tabbar a', 'font-size'));
   assert.ok(label >= 12, `tab label is ${label}px`);
+});
+
+test('the tab bar is flat: no raised Weigh button, an accent pill when active', () => {
+  assert.ok(!/tab-primary/.test(css), 'the elevated tab-primary rules are gone');
+  const pill = css.match(/\.tabbar a\.active::before\{([^}]*)\}/);
+  assert.ok(pill, 'active tab has a soft pill');
+  assert.match(pill[1], /accent-soft/, 'pill uses the soft accent token');
+  assert.match(css, /\.tabbar a\.tab-disabled\{[^}]*opacity/, 'disabled tabs are dimmed');
 });
 
 test('side gutter and section rhythm stay in the mobile range', () => {

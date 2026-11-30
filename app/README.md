@@ -24,7 +24,11 @@ open it once and it keeps working offline.
   (**chosen pigs** or **household**), a **start date** and a pause flag. Tap a task to open its
   sheet: edit, pick several pigs with chips, pause/resume, archive/unarchive, delete (with the
   choice to keep or drop its history). The tick marks *today* and updates the row in place — no
-  scroll jump. The `⋯` menu offers **done on another date**, **skip this time** and **undo last**.
+  scroll jump. A per-pig task shared by several pigs is folded into **one line**
+  (« Vitamin C · Choupi, Pico, Mochi ») with the **most pressing** status, a **Done for all** button
+  that logs every pig still due (one Undo in the toast removes the whole batch) and a chevron that
+  unfolds the individual ticks. Household tasks and single-pig tasks stay plain rows. The `⋯` menu
+  offers **done on another date**, **skip this time** and **undo last**.
   Three defaults are seeded on first run: vitamin C (daily, per pig), nail trim (every 4 weeks, per
   pig), cage clean (weekly, household). No push notifications by design.
 - **Symptom dossiers** — one dossier per thing you noticed (title, status open/resolved, start
@@ -60,7 +64,8 @@ app/
 │   ├── theme-boot.js     applies the saved theme before the first paint; follows the OS
 │   ├── theme.js          theme API for the UI (get/set/apply, custom accent)
 │   ├── prefs.js          small local preferences (currency)
-│   ├── model.js          pure functions: dates, due dates, labels, migration, validation, alerts
+│   ├── model.js          pure functions: dates, due dates, labels, grouping, migration, validation, alerts
+│   ├── version.js        APP_VERSION shown in Settings (suffix == CACHE_VERSION, tested)
 │   ├── db.js             IndexedDB schema (v2), transactions, derived reads
 │   ├── backup.js         export / atomic validated import
 │   ├── pdf.js            per-pig PDF (local jsPDF) + printable fallback
@@ -79,6 +84,24 @@ app/
   serve static files.
 - **`model.js` is pure** (no DOM, no IndexedDB) which is why due dates, migration, alerts and backup
   validation are unit tested.
+
+## UI components (what to reuse)
+
+- **Care row** — `.care-row` holds three things: `.care-main` (the whole left side, opens the task
+  sheet, chevron on the right), `.check-btn` (an empty 48 px circle that fills and shows the tick on
+  tap, `aria-label="Mark <task> done today"`) and `.more-btn` (the `⋯` menu).
+- **Care group** — `.care-block[data-group-block]` > `.care-group-row` (name, pig names, aggregate
+  amber status, `Done for all`, chevron with `aria-expanded`) + `.care-children[hidden]` with the
+  individual `.care-row`s. `refreshCare(taskId)` rebuilds the block in place.
+- **Page head** — `.page-head` (h1 + one short line) with an optional `.icon-btn.add-btn` for a
+  discreet “new” action. No eyebrow/overline anywhere.
+- **Log row** — `.log-item-btn` makes a whole weigh-in or vet visit row a button that opens its edit
+  sheet (the sheet owns Delete + confirmation); a trailing chevron is the affordance.
+- **Palette card** — `.palette-card` with `.palette-preview` (three swatches labelled Background /
+  Surface / Accent) and `.palette-check`, shown only on `[aria-pressed="true"]`.
+- **Tab bar** — flat `.tabbar`, no raised button; `.active` paints a soft `--accent-soft` pill behind
+  the icon, `.tab-disabled` dims Weigh/Care before the first pig (`aria-disabled="true"`, tap opens
+  the add-pig sheet).
 
 ## Data model (IndexedDB `wheekly`, version 2)
 
@@ -99,6 +122,15 @@ visit    { id, pigId, date, reason, treatment, cost, invoice: Blob|null, created
 (task, pig) plus the frequency; without a log it is the anchor — `max(task.startDate, pig
 createdAt)` — so a task created today, or a pig added today, never invents a pile of overdue
 reminders. Household tasks produce one row with `pigId = null`.
+
+**One counter** — `todoCount(rows)` in `model.js` is the only definition of “to do now”: live
+(not archived), not paused, overdue or due today. The Care tab badge and the “To do now” counter on
+Today both call it. Weigh-ins due are listed separately on Today and never inflate the Care badge;
+with no pigs at all the badge stays hidden and the Weigh/Care tabs are disabled.
+
+**Grouping** — `groupCareRows(rows)` folds the per-pig rows of one task into a single group
+(aggregate state = the most late pig, `due` = the pigs still due). Paused and archived tasks are
+never folded, so pausing one task cannot hide another. Pure and unit tested.
 
 **v1 → v2 migration** runs inside `onupgradeneeded` (`db.js`) on the same pure code as a v1 backup
 import: `everyDays` becomes `every {n,unit}` (28 → 4 weeks, 30 → 1 month), `scope:'pig'` becomes
@@ -163,7 +195,7 @@ palette previews.
    `borderStrong` for control outlines and `shadow`/`overlay` as `r, g, b` strings).
 2. Add its id to `PALETTE_IDS` in `js/theme.js` and a label in `PALETTE_META` in
    `js/views/settings.js`.
-3. Add four preview swatches (`.pv-<id> i`) in `app.css`.
+3. Add three preview swatches (`.pv-<id> i`) in `app.css` — background, surface, accent.
 4. Run `node --test`: `tests/contrast.test.mjs` checks every text/background pair on every palette
    at 4.5:1 (3:1 for control outlines) and will name any pair that fails.
 
@@ -174,20 +206,23 @@ cd app
 node --test          # or: npm test
 ```
 
-50 tests, no browser needed:
+64 tests, no browser needed:
 
 - `tests/model.test.mjs` — due dates (day / week / month, month ends, pause, startDate, no log),
   DST-safe day differences, v1 → v2 migration, the weight alert (single reading, same-day pair,
-  > 14 day window, % vs grams), the 10 % weigh-in guard.
+  > 14 day window, % vs grams), the 10 % weigh-in guard, `todoCount` and `groupCareRows`
+  (1 pig, several pigs, some late and some ahead, paused, archived, mixed scope).
 - `tests/validation.test.mjs` — id validation and the shape of an imported snapshot (including
   that `pigIds` is a real array).
 - `tests/contrast.test.mjs` — WCAG contrast for all five palettes and seven custom accents on light
-  and dark (text 4.5:1, UI 3:1).
+  and dark (text 4.5:1, UI 3:1), plus the amber “late” pill (warn ink on warn soft) in every palette.
 - `tests/theme.test.mjs` — no hard-coded colours in `app.css`, base 16 px / secondary ≥ 13 px /
   tab labels ≥ 12 px, theme boot order, service-worker precache list.
+- `tests/version.test.mjs` — `APP_VERSION` equals the `CACHE_VERSION` suffix in `sw.js`.
 - `tests/currency.test.mjs` — EUR default for French locales, currency formatting and fallback.
 - `tests/sizing.test.mjs` — body 16 px, secondary ≥ 13.5 px, primary buttons 52–56 px, all touch
-  targets ≥ 48 px, list rows ≥ 64 px, tab bar ≤ 64 px, 20 px gutter, top/bottom safe areas.
+  targets ≥ 48 px (check circles, Done for all, restore link, pig buttons), list rows ≥ 64 px,
+  flat tab bar ≤ 64 px with an accent pill and a dimmed disabled state, 20 px gutter, safe areas.
 
 Browser flows (create/edit/delete, weigh with Undo, care tick without scroll jump, dossiers,
 backup round-trip, offline reload) are checked manually in Chromium with Android emulation.
@@ -200,8 +235,10 @@ touch emulation on, Android Chrome user agent.
 - Body 16 px; secondary text 14 px; tab labels 12.8 px; chart labels 12 px.
 - Side gutter 20 px (`main`), section rhythm 26 px, list rows 84–90 px for care and 64 px minimum
   for history rows.
-- Primary buttons 52 px (54 px full-width), icon buttons 48 px, check buttons 48 px, tab bar 60 px
-  plus `env(safe-area-inset-bottom)`.
+- Primary buttons 52 px (54 px full-width), icon buttons 48 px, check buttons 48 px, a flat tab bar
+  60 px plus `env(safe-area-inset-bottom)`. On the weigh screen the three pig buttons (96 px) sit
+  **above** the number field; at a 400 px visual viewport (keyboard open) all three and the field
+  stay visible, and the page scrolls if a fourth pig is added.
 - `viewport-fit=cover`, `-webkit-text-size-adjust:100%` and `env(safe-area-inset-top/bottom)` are
   reserved, so a notched phone does not clip the header or the tab bar.
 - Android text scaling is simulated by raising the root font size to 112.5 %, 125 % and 150 %;

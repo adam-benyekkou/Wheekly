@@ -14,16 +14,15 @@ export async function viewWeigh() {
   }
   const params = new URLSearchParams((location.hash.split('?')[1]) || '');
   const preselect = params.get('pig') || '';
-  return `${pageHead('Who is on the scale?', 'Put the pig on the scale first — then tap their face.')}
+  return `${pageHead('Who is on the scale?', 'Tap a pig to save the number.')}
     <div class="weigh-card">
+      <div class="pig-choose">
+        ${pigs.map((p) => `<button type="button" data-weigh-pig="${esc(p.id)}" class="${p.id === preselect ? 'preselected' : ''}" aria-label="Save this weight for ${esc(p.name)}">${pigAvatar(p, 'md')}<span>${esc(p.name)}</span></button>`).join('')}
+      </div>
       <label class="sr-only" for="grams">Weight in grams</label>
       <div class="grams-wrap">
         <input class="grams-input" id="grams" type="number" inputmode="numeric" pattern="[0-9]*" min="50" max="3000" step="1" placeholder="0" enterkeyhint="done" autocomplete="off">
         <span class="unit" aria-hidden="true">g</span>
-      </div>
-      <div class="choose-label">Who was it?</div>
-      <div class="pig-choose">
-        ${pigs.map((p) => `<button type="button" data-weigh-pig="${esc(p.id)}" class="${p.id === preselect ? 'preselected' : ''}" aria-label="Save this weight for ${esc(p.name)}">${pigAvatar(p, 'md')}<span>${esc(p.name)}</span></button>`).join('')}
       </div>
       <details class="details weigh-more">
         <summary>Backdate this weigh-in</summary>
