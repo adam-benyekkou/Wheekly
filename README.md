@@ -4,6 +4,10 @@ A gentle weekly weigh-in / health log PWA for guinea pigs — Android-first.
 
 **Landing page: [https://adam-benyekkou.github.io/Wheekly/](https://adam-benyekkou.github.io/Wheekly/)**
 
+**App (PWA, installable): [https://adam-benyekkou.github.io/Wheekly/app/](https://adam-benyekkou.github.io/Wheekly/app/)**
+
+Works offline, your data stays on your device. On Android: open the link in Chrome → menu → Install app.
+
 ## Features
 
 - **Weight trends** — weekly weigh-ins charted per pig, so small drops get noticed early
