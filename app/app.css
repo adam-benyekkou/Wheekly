@@ -281,40 +281,63 @@ main{padding:var(--s3) var(--pad) 0;outline:none}
 .avatar-stack .avatar:first-child{margin-left:0}
 .avatar-stack .avatar.more{background:var(--bg-alt);color:var(--text-soft);font-size:.75rem}
 
-/* the herd rail: cards with the weight and its delta, not truncated chips */
-.rail{display:flex;gap:var(--s2);overflow-x:auto;padding:2px 0 var(--s2);scrollbar-width:none;margin:0 calc(var(--pad) * -1);padding-left:var(--pad);padding-right:var(--pad)}
-.rail::-webkit-scrollbar{display:none}
-.pig-card{
-  /* Width in rem, not px: at 150 % text the card grows with its own numbers
-     instead of clipping "1 010 g" and "+30 g" inside 108 px. */
-  flex:0 0 auto;width:6.75rem;min-height:7.375rem;max-width:100%;padding:var(--s2) var(--s3) var(--s3);border-radius:var(--r-md);
-  background:var(--surface);border:1px solid var(--border);text-decoration:none;
-  display:flex;flex-direction:column;justify-content:space-between;
+/* the herd: a grid, never a sideways rail. Every Chon is on the screen.
+   Column floor in rem so the cards grow with the text instead of clipping it.
+   124 px is the narrowest card that still holds "Mademoiselle" on one line at
+   16 px: 2 columns at 320–420 px, 3 from ~428 px, 1 full-width column with the
+   card laid out as a row from 150 % text.
+   No overflow-x here on purpose — a cut card is the bug this replaces. */
+.herd{
+  display:grid;
+  grid-template-columns:repeat(auto-fill,minmax(min(100%,7.75rem),1fr));
+  gap:var(--s2);
+  align-items:stretch;
+  container-type:inline-size;
 }
-.pig-card .avatar{width:44px;height:44px;font-size:1.15rem}
-.pig-card b{display:block;font-size:var(--fs-meta);font-weight:var(--fw-head);margin-top:var(--s2);line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pig-card{
+  min-width:0;min-height:var(--tap);max-width:100%;padding:var(--s2) var(--s2) var(--s3);border-radius:var(--r-md);
+  background:var(--surface);border:1px solid var(--border);text-decoration:none;
+  display:flex;flex-direction:column;justify-content:flex-start;gap:var(--s1);
+}
+.pig-card .avatar{width:44px;height:44px;font-size:1.15rem;flex:0 0 auto}
+.pig-card .pig-text{display:block;min-width:0}
+/* Names wrap instead of being clipped: no nowrap, no ellipsis. A very long
+   single word breaks rather than leaving the card. */
+.pig-card .pig-name{display:block;font-size:var(--fs-meta);font-weight:var(--fw-head);margin-top:var(--s1);line-height:1.25;overflow-wrap:break-word}
 .pig-card .grams{
   display:block;font-size:1.3rem;line-height:1.15;font-weight:var(--fw-num);color:var(--text);
   font-variant-numeric:tabular-nums;letter-spacing:-.01em;white-space:nowrap;
 }
-.pig-card .delta-line{display:block;font-size:var(--fs-meta);line-height:1.25;font-weight:700;color:var(--ok-ink);font-variant-numeric:tabular-nums}
+.pig-card .delta-line{display:block;font-size:var(--fs-meta);line-height:1.25;font-weight:700;color:var(--ok-ink);font-variant-numeric:tabular-nums;white-space:nowrap}
 .pig-card .delta-line.down{color:var(--warn-ink)}
+/* At 150–200 % text the grid falls to one column: the card then reads as a
+   row (avatar left) so a full-width name is not a tower of two words. */
+@container (max-width:14rem){
+  .pig-card{flex-direction:row;align-items:center;gap:var(--s3)}
+  .pig-card .pig-name{margin-top:0}
+}
 .pig-card.add-chip{background:var(--bg-alt);border-style:dashed;border-color:var(--border-strong);align-items:center;justify-content:center;gap:var(--s2);color:var(--text-soft);font-weight:700;font-size:var(--fs-meta);text-align:center}
 .pig-card.add-chip .avatar{background:var(--surface);border:1.5px dashed var(--border-strong);color:var(--text-soft);font-size:1.4rem;margin:0 auto}
 
 .add-chip .avatar{background:var(--bg-alt);border:2px dashed var(--border-strong);color:var(--text-soft);font-size:1.5rem}
 
-.pig-list{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--s3)}
+.pig-list{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--s3);container-type:inline-size}
 .pig-row{
   display:flex;align-items:center;gap:var(--s4);background:var(--surface);border:1px solid var(--border);
   border-radius:var(--r-md);padding:var(--s3) var(--s4);text-decoration:none;min-height:72px;min-width:0;
 }
 .pig-row .grow{flex:1;min-width:0}
-.pig-row strong{display:block;font-size:var(--fs-title);letter-spacing:-.01em}
+.pig-row strong{display:block;font-size:var(--fs-title);letter-spacing:-.01em;overflow-wrap:break-word}
 .pig-row .meta{font-size:var(--fs-meta);color:var(--text-soft);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pig-row .last{text-align:right;flex:0 0 auto;min-width:0;max-width:40%}
 .pig-row .last b{display:block;font-size:var(--fs-meta);font-variant-numeric:tabular-nums}
 .pig-row .last span{display:block;font-size:var(--fs-meta);color:var(--text-soft);font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* 150–200 % text: the date slides under the name instead of squeezing it into
+   a 68 px column (where "Morticia" used to spill over the card edge). */
+@container (max-width:14rem){
+  .pig-row{flex-wrap:wrap}
+  .pig-row .last{flex:1 1 100%;max-width:100%;text-align:left;padding-left:calc(48px + var(--s4))}
+}
 
 /* ---------- weight ---------- */
 .big-value{

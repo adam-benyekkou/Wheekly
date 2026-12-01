@@ -161,9 +161,11 @@ function pigCard(pig) {
   const deltaLine = delta == null || delta === 0
     ? ''
     : `<span class="delta-line${delta < 0 ? ' down' : ''}">${delta < 0 ? '−' : '+'}${fmtGrams(Math.abs(delta))} g</span>`;
-  return `<a class="pig-card" href="#/pig/${esc(pig.id)}">
+  /* The full name always travels with the card (title + aria-label) so a
+     wrapped or narrow card never hides who it is. */
+  return `<a class="pig-card" href="#/pig/${esc(pig.id)}" title="${esc(pig.name)}" aria-label="${esc(pig.name)}">
     ${pigAvatar(pig, 'md')}
-    <span><b>${esc(pig.name)}</b>${grams ? `<span class="grams">${esc(grams)}</span>` : ''}${deltaLine}</span>
+    <span class="pig-text"><b class="pig-name">${esc(pig.name)}</b>${grams ? `<span class="grams">${esc(grams)}</span>` : ''}${deltaLine}</span>
   </a>`;
 }
 
@@ -245,7 +247,7 @@ export async function viewHome() {
 
   <div class="section">
     <div class="section-head"><h2>${esc(t('home.herd'))}</h2><a href="#/pigs">${esc(t('home.manage'))}</a></div>
-    <div class="rail">
+    <div class="herd">
       ${pigs.map(pigCard).join('')}
       <a class="pig-card add-chip" href="#/pigs" data-action="open-pig-form"><span class="avatar" aria-hidden="true">+</span><span>${esc(t('home.add_pig'))}</span></a>
     </div>
