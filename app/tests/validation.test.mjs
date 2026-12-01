@@ -50,7 +50,7 @@ test('validateSnapshot accepts a well-formed v2 snapshot', () => {
 test('validateSnapshot rejects a pigIds that is not an array (the export bug class)', () => {
   const snap = validSnapshot();
   snap.tasks[0].pigIds = { 0: ID };
-  assert.ok(validateSnapshot(snap).some((e) => e.includes('liste de chons invalide')));
+  assert.ok(validateSnapshot(snap).some((e) => e.includes('liste de Chons invalide')));
 });
 
 test('validateSnapshot rejects hostile ids and bad frequencies', () => {

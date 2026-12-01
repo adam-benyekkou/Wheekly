@@ -102,10 +102,10 @@ test('French plurals: 0 and 1 singular, 2 and more plural', () => {
   assert.equal(t('every.n_week', { n: 4 }), 'toutes les 4 semaines');
   assert.equal(t('age.months', { n: 1 }), '1 mois');
   assert.equal(t('age.months', { n: 7 }), '7 mois');
-  /* Counts read "aucun" at zero, never "0 chon". */
-  assert.equal(t('pigs.count', { n: 0 }), 'Aucun chon dans la famille');
-  assert.equal(t('pigs.count', { n: 1 }), '1 chon dans la famille');
-  assert.equal(t('pigs.count', { n: 4 }), '4 chons dans la famille');
+  /* Counts read "aucun" at zero, never "0 Chon"; « Chon » keeps its capital. */
+  assert.equal(t('pigs.count', { n: 0 }), 'Aucun Chon dans la famille');
+  assert.equal(t('pigs.count', { n: 1 }), '1 Chon dans la famille');
+  assert.equal(t('pigs.count', { n: 4 }), '4 Chons dans la famille');
   assert.equal(t('settings.visit_count', { n: 0 }), 'aucune visite véto');
   assert.equal(t('alert.days_ago', { n: 1 }), 'il y a 1 jour');
   assert.equal(t('alert.days_ago', { n: 7 }), 'il y a 7 jours');

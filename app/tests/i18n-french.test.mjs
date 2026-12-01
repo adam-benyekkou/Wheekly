@@ -60,15 +60,28 @@ test('the French dictionary contains no common English word', () => {
   assert.deepEqual(found, [], `English left in the French UI:\n${found.join('\n')}`);
 });
 
-/* The household animal is a « chon ». « cochon d’Inde » stays: that is the
-   species, named in the title and the about text. */
-test('the French UI says « chon », never « cochon », outside the species', () => {
+/* The household animal is a « Chon », written like a name: capital C even
+   mid-sentence. « cochon d’Inde » stays: that is the species, named in the
+   title and the about text. */
+test('the French UI says « Chon », never « cochon », outside the species', () => {
   const problems = [];
   const species = /cochons?\s+d[’']Inde/gi;
   for (const [key, text] of frEntries()) {
     if (/cochon/i.test(text.replace(species, ''))) problems.push(`${key}: ${text}`);
   }
   assert.deepEqual(problems, []);
+});
+
+test('the French UI always capitalises « Chon » and « Chons »', () => {
+  const problems = [];
+  const species = /cochons?\s+d[’']Inde/gi;
+  for (const [key, text] of frEntries()) {
+    /* \bchons?\b without the i flag only matches the lowercase spellings. */
+    for (const word of text.replace(species, '').match(/\bchons?\b/g) || []) {
+      problems.push(`${key}: “${word}” in ${text}`);
+    }
+  }
+  assert.deepEqual(problems, [], `lowercase Chon in the French UI:\n${problems.join('\n')}`);
 });
 
 test('the French UI uses French typography', () => {
