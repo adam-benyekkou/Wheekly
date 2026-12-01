@@ -83,7 +83,6 @@ export async function viewWeigh() {
     <div class="dock"><button class="btn block" id="weigh-save" type="button" data-action="save-weight" data-pig="${esc(selected.id)}">${esc(t('weigh.save_for', { name: selected.name }))}</button></div>
 
     <div id="weigh-feedback" class="weigh-feedback" role="status" aria-live="polite"></div>
-    <p class="notice">${esc(t('weigh.notice'))}</p>
     <div class="section">
       <div class="section-head"><h2>${esc(t('weigh.today_entries'))}</h2></div>
       <div id="weigh-today"><span class="tiny muted">${esc(t('weigh.nothing_today'))}</span></div>
