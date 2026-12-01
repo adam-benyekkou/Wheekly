@@ -125,7 +125,7 @@ img,svg{max-width:100%}
 button{font:inherit;color:inherit}
 a{color:inherit}
 h1,h2,h3,h4{margin:0 0 .35em;line-height:var(--lh-tight);letter-spacing:-.015em;font-weight:var(--fw-head)}
-h1{font-size:var(--fs-h1)}
+h1{font-size:var(--fs-h1);overflow-wrap:break-word}
 h2{font-size:var(--fs-h2)}
 h3{font-size:var(--fs-title)}
 p{margin:0 0 .9em}
@@ -189,6 +189,7 @@ main{padding:var(--s3) var(--pad) 0;outline:none}
 
 /* ---------- shared type / sections ---------- */
 .page-head{display:flex;align-items:flex-start;justify-content:space-between;gap:var(--s3);margin:var(--s2) 0 var(--s3)}
+.page-head>div{min-width:0}
 .page-head p{margin:var(--s1) 0 0;color:var(--text-soft);font-size:var(--fs-meta);font-weight:600}
 .page-head .icon-btn{margin-top:2px}
 .kicker{font-size:var(--fs-label);font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--text-soft)}

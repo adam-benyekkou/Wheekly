@@ -84,6 +84,5 @@ export async function viewSymptom(id) {
           <button class="icon-btn sm" type="button" data-action="delete-checkin" data-photo="${esc(p.id)}" data-symptom="${esc(entry.id)}" aria-label="${esc(t('symptom.delete_checkin_aria', { date: fmtDate(p.takenAt) }))}">${icon('trash')}</button>
         </div>`).join('')}</div></div>` : `<div class="empty">${esc(t('symptom.no_photos'))}</div>`}
     </div>
-    <button class="btn danger block sm" data-action="delete-symptom" data-symptom="${esc(entry.id)}">${esc(t('symptom.delete_dossier'))}</button>
-    <p class="notice">${esc(t('symptom.notice'))}</p>`;
+    <button class="btn danger block sm" data-action="delete-symptom" data-symptom="${esc(entry.id)}">${esc(t('symptom.delete_dossier'))}</button>`;
 }
