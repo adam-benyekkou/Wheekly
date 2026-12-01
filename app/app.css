@@ -164,10 +164,12 @@ b,strong{font-weight:var(--fw-head)}
 }
 .brand-mark::before{left:7px}
 .brand-mark::after{right:7px}
-.topbar-end{display:flex;align-items:center;gap:var(--s2);flex:0 0 auto;min-width:0}
+.topbar-end{display:flex;align-items:center;gap:var(--s2);flex:0 1 auto;min-width:0;overflow:hidden}
 .topbar-date{
-  font-size:var(--fs-label);font-weight:700;letter-spacing:.08em;text-transform:uppercase;
-  color:var(--text-soft);white-space:nowrap;
+  /* A date is a label, not a headline: capped like the tab labels so 200 %
+     system text can never push the header wider than the screen. */
+  font-size:min(var(--fs-label),13px);font-weight:700;letter-spacing:.08em;text-transform:uppercase;
+  color:var(--text-soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;
 }
 
 .icon-btn{
@@ -299,9 +301,9 @@ main{padding:var(--s3) var(--pad) 0;outline:none}
 .pig-row .grow{flex:1;min-width:0}
 .pig-row strong{display:block;font-size:var(--fs-title);letter-spacing:-.01em}
 .pig-row .meta{font-size:var(--fs-meta);color:var(--text-soft);font-weight:600}
-.pig-row .last{text-align:right;flex:0 0 auto}
+.pig-row .last{text-align:right;flex:0 0 auto;min-width:0;max-width:46%}
 .pig-row .last b{display:block;font-size:var(--fs-meta);font-variant-numeric:tabular-nums}
-.pig-row .last span{font-size:var(--fs-meta);color:var(--text-soft);font-weight:600}
+.pig-row .last span{display:block;font-size:var(--fs-meta);color:var(--text-soft);font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
 /* ---------- weight ---------- */
 .big-value{
