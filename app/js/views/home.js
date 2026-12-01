@@ -11,6 +11,7 @@ import {
 } from '../model.js';
 import { t } from '../i18n/index.js';
 import { everyText, careGroupHTML } from './care.js';
+import { calmTodayCard } from '../empty-state.js';
 
 const WEIGH_AFTER_DAYS = 7;
 /* A backup is suggested every 30 days — a rhythm, not a reproach. Snoozing
@@ -234,10 +235,7 @@ export async function viewHome() {
 
   ${firstWeighNudge(pigs)}
 
-  ${emptyCalm ? `<div class="card calm-card mt-26">
-      <span class="empty-art" aria-hidden="true">${icon('leaf')}</span>
-      <div><b>${esc(t('home.nothing_title'))}</b><p class="tiny muted mt-2">${esc(t('home.nothing_body'))}</p></div>
-    </div>` : ''}
+  ${emptyCalm ? calmTodayCard(icon('leaf')) : ''}
 
   ${shownThen.length ? `<div class="section">
     <div class="section-head"><h2>${esc(t('home.then'))}</h2><a href="#/care">${esc(t('home.all_care'))}</a></div>
