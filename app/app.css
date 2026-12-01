@@ -781,10 +781,17 @@ hr.sep{border:0;border-top:1px solid var(--rule);margin:var(--s4) 0}
 .next-under .link-plain{padding:var(--s2) var(--s3);min-height:48px}
 /* One tap per pig, under the bulk button — never a row of tiny targets. */
 .hero-one-line{margin:var(--s3) 0 0}
-.hero-pigs{display:flex;flex-wrap:wrap;gap:var(--s2)}
-.hero-pig{flex:0 1 auto;min-height:48px;padding:0 var(--s4);gap:var(--s2);justify-content:space-between}
-.hero-pig .hero-pig-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:14ch}
+.hero-pigs{display:flex;flex-wrap:wrap;gap:var(--s2);margin-top:var(--s2)}
+/* Two per line at 320 px; `.next-action .btn` asks for 100 % width, so the
+   per-pig taps opt out explicitly. */
+.next-action .hero-pig{width:auto;flex:1 1 auto;min-width:0;max-width:47%;min-height:48px;padding:0 var(--s4);gap:var(--s2);justify-content:space-between}
+.hero-pig .hero-pig-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .hero-pig svg{width:16px;height:16px;flex:0 0 auto}
+/* Under 340 px two chips per line leave ~76 px for a name: the names would
+   be cut. One tap per line instead, full width, nothing truncated. */
+@media (max-width:340px){
+  .next-action .hero-pig{max-width:100%;flex-basis:100%}
+}
 .rows{border-top:1px solid var(--rule)}
 .row{
   display:flex;align-items:center;gap:var(--s3);min-height:var(--row);transition:background-color var(--dur) var(--ease);
