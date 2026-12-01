@@ -153,7 +153,9 @@ b,strong{font-weight:var(--fw-head)}
 }
 .brand{
   display:flex;align-items:center;gap:var(--s2);min-height:48px;
-  font-weight:var(--fw-head);font-size:1.1875rem;letter-spacing:-.015em;text-decoration:none;
+  /* Wordmark, capped like the other labels: at 200 % system text it must not
+     push the date and the gear off a 320 px header. */
+  font-weight:var(--fw-head);font-size:min(1.1875rem,22px);letter-spacing:-.015em;text-decoration:none;
 }
 .brand-mark{
   width:26px;height:26px;flex:0 0 auto;border-radius:50% 50% 46% 46%;
@@ -729,6 +731,54 @@ html{scroll-padding-bottom:104px}
   background:var(--accent);color:var(--accent-ink);font-size:.6875rem;font-weight:800;display:grid;place-items:center;padding:0 4px;
   border:2px solid var(--surface);
 }
+
+/* ---------- settings gear ---------- */
+/* Settings are one tap from every screen, never a sixth tab. 48 × 48 like
+   every other icon button; the date beside it keeps the leftover width. */
+.cog-btn{border:0;background:transparent;color:var(--text-soft)}
+.cog-btn:hover{background:var(--bg-alt);color:var(--text)}
+.cog-btn svg{fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.settings-back-row{display:flex;margin:var(--s2) 0 0}
+
+/* ---------- vet tab ---------- */
+.vet-filter{
+  display:flex;gap:var(--s2);overflow-x:auto;overscroll-behavior-x:contain;
+  margin:0 calc(var(--pad) * -1);padding:var(--s1) var(--pad) var(--s2);
+  scrollbar-width:none;-webkit-overflow-scrolling:touch;
+}
+.vet-filter::-webkit-scrollbar{display:none}
+.vet-chip{
+  flex:0 0 auto;display:inline-flex;align-items:center;gap:var(--s1);
+  min-height:48px;padding:0 var(--s3);border-radius:var(--r-pill);
+  border:1px solid var(--border);background:var(--surface);color:var(--text-soft);
+  font:inherit;font-weight:700;font-size:var(--fs-meta);cursor:pointer;
+}
+.vet-chip[aria-pressed="true"]{background:var(--accent-soft);border-color:transparent;color:var(--accent-soft-ink)}
+.vet-chip-avatar{width:30px;height:30px}
+.vet-year{margin:var(--gap) 0 0}
+.vet-year:first-child{margin-top:var(--s3)}
+.vet-list{list-style:none;margin:0;padding:0}
+.vet-item{
+  display:grid;gap:2px;width:100%;min-height:64px;padding:var(--s3) 0;
+  background:none;border:0;border-bottom:1px solid var(--rule);
+  text-align:left;font:inherit;color:inherit;cursor:pointer;
+}
+.vet-item:active{background:var(--bg-alt)}
+.vet-line{display:flex;align-items:center;gap:var(--s2);min-width:0}
+.vet-avatar{width:30px;height:30px;flex:0 0 auto}
+.vet-name{
+  font-weight:700;font-size:var(--fs-meta);color:var(--text-soft);
+  min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+}
+.vet-amount{margin-left:auto;font-weight:800;white-space:nowrap;font-variant-numeric:tabular-nums}
+.vet-reason{font-size:var(--fs-title);font-weight:700;line-height:var(--lh-tight);overflow-wrap:anywhere}
+.vet-meta{display:flex;align-items:center;gap:var(--s2);flex-wrap:wrap;font-size:var(--fs-meta);color:var(--text-soft)}
+.vet-attach{
+  display:inline-flex;align-items:center;gap:3px;padding:2px var(--s2);border-radius:var(--r-pill);
+  background:var(--accent-soft);color:var(--accent-soft-ink);
+  font-size:var(--fs-label);font-weight:800;letter-spacing:.04em;text-transform:uppercase;
+}
+.vet-attach svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 
 /* ---------- misc ---------- */
 .kv{display:flex;justify-content:space-between;gap:var(--s3);padding:var(--s2) 0;border-bottom:1px solid var(--rule);font-size:var(--fs-meta)}

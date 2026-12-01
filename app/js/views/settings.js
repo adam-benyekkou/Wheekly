@@ -147,7 +147,10 @@ export async function viewSettings() {
     ? daysBetween(String(lastExport).slice(0, 10), todayISO())
     : (pigs.length ? daysBetween(String(pigs[0].createdAt).slice(0, 10), todayISO()) : 0);
   const backupDue = !!pigs.length && backupDays >= 30 && !snoozed;
-  return `<div class="page-head"><div><h1>${esc(t('settings.title'))}</h1><p>${esc(t('settings.sub'))}</p></div></div>
+  return `<div class="settings-back-row">
+    <button class="btn ghost sm" type="button" data-action="settings-back">${icon('back')} ${esc(t('settings.back'))}</button>
+  </div>
+  <div class="page-head"><div><h1>${esc(t('settings.title'))}</h1><p>${esc(t('settings.sub'))}</p></div></div>
 
   ${appearanceCard()}
 

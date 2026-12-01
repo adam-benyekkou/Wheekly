@@ -137,6 +137,128 @@ export async function exportPigPdf(pigId) {
   }
 }
 
+/* ------------------------------------------------------------------ */
+/* family vet invoices                                                  */
+/* ------------------------------------------------------------------ */
+/** Every visit of every Chon, newest first, with the family total. */
+export async function gatherFamilyVisits() {
+  const [pigs, visits] = await Promise.all([db.all('pigs'), db.all('visits')]);
+  const byId = new Map(pigs.map((pig) => [pig.id, pig]));
+  const rows = visits
+    .filter((v) => byId.has(v.pigId))
+    .sort((a, b) => String(b.date).localeCompare(String(a.date)))
+    .map((v) => ({ ...v, pigName: byId.get(v.pigId).name }));
+  return { pigs, visits: rows, total: rows.reduce((n, v) => n + (Number(v.cost) || 0), 0) };
+}
+
+/**
+ * One PDF for the whole family: every visit, grouped by year with that year's
+ * total, then the family total. Same layout rules as the per-Chon export.
+ */
+export async function exportVetPdf() {
+  const data = await gatherFamilyVisits();
+  const money = (n) => fmtMoney(n, getCurrency());
+  if (!data.visits.length) { toast(t('vet.empty')); return; }
+  toast(t('toast.pdf_preparing'));
+  try {
+    const JsPDF = await loadJsPDF();
+    const doc = new JsPDF({ unit: 'mm', format: 'a4' });
+    const M = 16, W = 210;
+    let y = 20;
+    const ensure = (h) => { if (y + h > 282) { doc.addPage(); y = 20; } };
+    const heading = (text, note) => {
+      ensure(14); y += 3;
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(11.5); doc.setTextColor(92, 64, 51);
+      doc.text(pdfSafe(text), M, y);
+      if (note) {
+        doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.setTextColor(138, 111, 96);
+        doc.text(pdfSafe(note), W - M, y, { align: 'right' });
+      }
+      y += 2;
+      doc.setDrawColor(234, 220, 207); doc.setLineWidth(0.4); doc.line(M, y, W - M, y); y += 6;
+    };
+    const line = (text, opts = {}) => {
+      doc.setFont('helvetica', opts.bold ? 'bold' : 'normal'); doc.setFontSize(opts.size || 9.5); doc.setTextColor(62, 44, 36);
+      const safe = pdfSafe(text).replace(/[\u2018\u2019]/g, "'").replace(/[\u201C\u201D]/g, '"');
+      const rows = doc.splitTextToSize(safe, W - 2 * M - (opts.indent || 0));
+      ensure(rows.length * 4.6 + 2);
+      doc.text(rows, M + (opts.indent || 0), y);
+      y += rows.length * 4.6 + 1.4;
+    };
+
+    doc.setFillColor(243, 211, 208); doc.roundedRect(M, y - 8, W - 2 * M, 26, 5, 5, 'F');
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(17); doc.setTextColor(92, 64, 51);
+    doc.text(pdfSafe(t('vet.title')), M + 6, y + 6);
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.setTextColor(138, 111, 96);
+    doc.text(pdfSafe(t('vet.count', { n: data.visits.length })), M + 6, y + 12);
+    doc.text(pdfSafe(t('pdf.exported', { date: fmtDate(todayISO()) })), W - M - 6, y + 12, { align: 'right' });
+    y += 28;
+
+    const years = new Map();
+    for (const visit of data.visits) {
+      const year = (String(visit.date).match(/^(\d{4})/) || [])[1] || '';
+      if (!years.has(year)) years.set(year, { year, visits: [], total: 0 });
+      const bucket = years.get(year);
+      bucket.visits.push(visit);
+      bucket.total += Number(visit.cost) || 0;
+    }
+    [...years.values()].sort((a, b) => String(b.year).localeCompare(String(a.year))).forEach((bucket) => {
+      heading(bucket.year || t('vet.no_date'), t('vet.year_total', { money: money(bucket.total) }));
+      bucket.visits.forEach((v) => {
+        line(fmtDate(v.date) + '   ·   ' + v.pigName + '   ·   ' + (v.reason || t('pdf.visit')) + '   ·   ' + money(v.cost), { bold: true });
+        if (v.treatment) line(v.treatment, { indent: 4, size: 9 });
+        if (v.invoice) line(t('pdf.invoice_attached'), { indent: 4, size: 8.5 });
+      });
+      y += 2;
+    });
+    ensure(16);
+    line(t('pdf.total', { money: money(data.total) }), { bold: true, size: 12 });
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(150, 128, 113);
+    doc.text(pdfSafe(t('pdf.footer')), M, 288);
+
+    doc.save(`wheekly-veto-${todayISO()}.pdf`);
+    toast(t('toast.pdf_saved'));
+  } catch (err) {
+    console.warn('jsPDF unavailable, falling back to print view', err);
+    printableVetHistory(data);
+    toast(t('toast.pdf_fallback'));
+  }
+}
+
+/** The no-library fallback for the family list: one printable table. */
+export function printableVetHistory(data) {
+  const money = (n) => fmtMoney(n, getCurrency());
+  const years = [];
+  for (const visit of data.visits) {
+    const year = (String(visit.date).match(/^(\d{4})/) || [])[1] || '';
+    const last = years[years.length - 1];
+    if (last && last.year === year) last.visits.push(visit);
+    else years.push({ year, visits: [visit] });
+  }
+  const sections = years.map((bucket) => {
+    const total = bucket.visits.reduce((n, v) => n + (Number(v.cost) || 0), 0);
+    const rows = bucket.visits.map((v) => `<tr><td>${esc(fmtDate(v.date))}</td><td>${esc(v.pigName)}</td><td>${esc(v.reason || '')}</td><td>${esc(v.treatment || '')}</td><td>${money(v.cost)}</td></tr>`).join('');
+    return `<h2>${esc(bucket.year)} <span class="total">${esc(t('vet.year_total', { money: money(total) }))}</span></h2>
+    <table><tr><th>${esc(t('pdf.date_col'))}</th><th>${esc(t('vet.chon_col'))}</th><th>${esc(t('pdf.reason_col'))}</th><th>${esc(t('pdf.treatment_col'))}</th><th>${esc(t('pdf.cost_col'))}</th></tr>${rows}</table>`;
+  }).join('');
+  const html = `<!DOCTYPE html><html lang="${esc(document.documentElement.lang || 'fr')}"><head><meta charset="utf-8"><title>Wheekly — ${esc(t('vet.title'))}</title>
+  <style>body{font-family:system-ui,sans-serif;color:#3E2C24;margin:28px;line-height:1.45}h1{font-size:22px;margin:0}h2{font-size:14px;text-transform:uppercase;letter-spacing:.06em;color:#8A6F60;border-bottom:1px solid #EADCCF;padding-bottom:4px;margin:22px 0 8px;display:flex;justify-content:space-between;gap:12px}table{width:100%;border-collapse:collapse;font-size:12px}td,th{text-align:left;padding:4px 6px;border-bottom:1px solid #F1E6DA;vertical-align:top}.muted{color:#8A6F60;font-size:12px}.total{font-weight:700;margin-top:10px;text-transform:none;letter-spacing:0}@media print{body{margin:14mm}}</style></head>
+  <body><h1>${esc(t('vet.title'))}</h1><p class="muted">${esc(t('vet.count', { n: data.visits.length }))} · ${esc(t('pdf.exported', { date: fmtDate(todayISO()) }))}</p>
+  ${sections}
+  <p class="total">${esc(t('pdf.total', { money: money(data.total) }))}</p>
+  <p class="muted mt-26">${esc(t('pdf.printed_from'))}</p>
+  </body></html>`;
+  const frame = document.createElement('iframe');
+  frame.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;';
+  document.body.appendChild(frame);
+  const doc = frame.contentDocument;
+  doc.open(); doc.write(html); doc.close();
+  frame.onload = () => {
+    try { frame.contentWindow.focus(); frame.contentWindow.print(); } catch (e) { console.warn(e); }
+    setTimeout(() => frame.remove(), 2000);
+  };
+}
+
 export function printableHistory(data) {
   const money = (n) => fmtMoney(n, getCurrency());
   const rows = data.weights.slice(-40).map((w) => `<tr><td>${esc(fmtDate(w.at))}</td><td>${fmtGrams(w.grams)} g</td></tr>`).join('');

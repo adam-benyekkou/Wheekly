@@ -208,7 +208,10 @@ export function weightFormHTML(pig, weight) {
 export function visitFormHTML(pigId, pigs, visit = null, lockPig = false) {
   const editing = !!(visit && visit.id);
   const chosenPig = (visit && visit.pigId) || pigId || (pigs[0] && pigs[0].id) || '';
-  const locked = !editing && lockPig ? pigs.find((p) => p.id === chosenPig) : null;
+  /* An existing visit already belongs to one Chon: editing never asks again.
+     A new one asks from Véto, and not from the Chon's own page. */
+  const owner = pigs.find((p) => p.id === chosenPig);
+  const locked = owner && (editing || lockPig) ? owner : null;
   return `${sheetHead(t(editing ? 'form.visit.edit_title' : 'form.visit.title'))}
   <form data-form="visit" data-id="${esc(visit && visit.id || '')}" data-pig="${esc(chosenPig)}" novalidate>
     <div class="field"><span class="field-label">${esc(t('form.symptom.pig'))}</span>

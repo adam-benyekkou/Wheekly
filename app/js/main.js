@@ -9,10 +9,11 @@ import { viewPig } from './views/pig.js';
 import { viewPigPhotos, viewSymptom } from './views/photos.js';
 import { viewWeigh, renderWeighToday, refreshWeigh, choosePig, selectedWeighPig } from './views/weigh.js';
 import { viewCare } from './views/care.js';
+import { viewVet, applyVetFilter } from './views/vet.js';
 import { viewSettings } from './views/settings.js';
 import * as actions from './actions.js';
 import { exportBackup, importBackup } from './backup.js';
-import { exportPigPdf } from './pdf.js';
+import { exportPigPdf, exportVetPdf } from './pdf.js';
 import { reportError } from './ui.js';
 import { setTheme } from './theme.js';
 import { setCurrency, setDensity } from './prefs.js';
@@ -61,6 +62,7 @@ export async function route() {
         break;
       case 'weigh': html = await viewWeigh(); tab = 'weigh'; break;
       case 'care': html = await viewCare(); tab = 'care'; break;
+      case 'vet': html = await viewVet(); tab = 'vet'; break;
       case 'symptom': html = await viewSymptom(parts[1]); tab = 'pigs'; break;
       case 'settings': html = await viewSettings(); tab = 'settings'; break;
       default: html = await viewHome(); tab = 'home';
@@ -76,6 +78,10 @@ export async function route() {
     dateEl.textContent = new Date().toLocaleDateString(localeTag(), { weekday: 'short', day: 'numeric', month: 'short' });
   }
   $$('.tabbar a').forEach((a) => a.classList.toggle('active', a.dataset.tab === tab));
+  /* Settings live behind the gear: on their own screen it would point at the
+     page already open. */
+  const cog = $('#settings-cog');
+  if (cog) cog.hidden = parts[0] === 'settings';
   window.scrollTo({ top: 0 });
   /* Announce the new view and move the reading position to it. */
   const headingEl = viewEl().querySelector('h1');
@@ -140,6 +146,13 @@ document.addEventListener('click', async (e) => {
   try {
     switch (action) {
       case 'close-sheet': closeSheet(); return;
+      case 'open-settings': location.hash = '#/settings'; return;
+      case 'settings-back': {
+        /* Browser back is the same gesture: the gear pushed a hash route. */
+        if (history.length > 1) history.back();
+        else location.hash = '#/';
+        return;
+      }
       case 'reload-app': location.reload(); return;
       case 'open-pig-form': e.preventDefault(); await actions.openPigForm(); return;
       case 'edit-pig': await actions.openPigForm(id.pig); return;
@@ -185,6 +198,8 @@ document.addEventListener('click', async (e) => {
       case 'save-weight': await actions.saveWeight(id.pig || selectedWeighPig()); return;
       case 'delete-weight': await actions.deleteWeight(id.weight); return;
       case 'export-pdf': await exportPigPdf(id.pig); return;
+      case 'export-vet-pdf': await exportVetPdf(); return;
+      case 'vet-filter': await applyVetFilter(id.pig || ''); return;
       case 'export-backup': await exportBackup(); return;
       case 'snooze-backup': {
         try { localStorage.setItem('wheekly.backupSnooze', new Date().toISOString().slice(0, 10)); } catch { /* storage blocked */ }
