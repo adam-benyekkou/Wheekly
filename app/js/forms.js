@@ -86,8 +86,13 @@ export function taskFormHTML(task = null, pigs = []) {
         <label><input type="radio" name="scope" value="household" ${scope === 'household' ? 'checked' : ''}><span>${esc(t('form.task.scope_household'))}<small>${esc(t('form.task.scope_household_sub'))}</small></span></label>
       </div>
       <div id="task-pigs-block"${scope === 'household' ? ' hidden' : ''}>
-        <div class="chip-pick" id="task-pigs">
-          ${pigs.length ? pigs.map((p) => `<label class="chip"><input type="checkbox" name="pigIds" value="${esc(p.id)}" ${chosen.includes(p.id) ? 'checked' : ''}><span>${esc(p.name)}</span></label>`).join('') : `<span class="tiny muted">${esc(t('form.task.no_pig_chip'))}</span>`}
+        <div class="pig-checks" id="task-pigs">
+          ${pigs.length ? pigs.map((p) => `<label class="pig-check">
+            <input type="checkbox" name="pigIds" value="${esc(p.id)}" ${chosen.includes(p.id) ? 'checked' : ''}>
+            <span class="pig-check-avatar" aria-hidden="true">${esc((p.name || '?').trim().charAt(0).toUpperCase())}</span>
+            <span class="pig-check-name">${esc(p.name)}</span>
+            <span class="pig-check-mark" aria-hidden="true">${icon('check')}</span>
+          </label>`).join('') : `<span class="tiny muted">${esc(t('form.task.no_pig_chip'))}</span>`}
         </div>
         <div class="hint">${esc(t('form.task.chip_hint'))}</div>
       </div>

@@ -98,6 +98,17 @@ test('custom accents never break the late-care pill', () => {
   }
 });
 
+test('the pig checkbox stays readable in every palette', () => {
+  /* .pig-check: checked row paints accentSoft, the box paints accentInk on
+     accent, the initial paints accentSoftInk on surface. */
+  for (const [id, palette] of Object.entries(PALETTES)) {
+    assert.ok(contrast(palette.accentInk, palette.accent) >= 4.5, `${id}: box check`);
+    assert.ok(contrast(palette.accentSoftInk, palette.surface) >= 4.5, `${id}: checked initial`);
+    assert.ok(contrast(palette.text, palette.surface) >= 4.5, `${id}: unchecked name`);
+    assert.ok(contrast(palette.borderStrong, palette.surface) >= 3, `${id}: box outline`);
+  }
+});
+
 test('paletteFor falls back to cream and honours a stored custom accent', () => {
   assert.equal(paletteFor('nope').name, PALETTES.cream.name);
   assert.equal(paletteFor('custom', '#55704F', 'light').custom, true);
