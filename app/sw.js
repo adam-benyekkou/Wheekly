@@ -1,6 +1,6 @@
 /* Wheekly service worker — app shell offline after the first visit.
    Bump CACHE_VERSION when shipping changes to any cached file. */
-const CACHE_VERSION = 'wheekly-v1.6.34';
+const CACHE_VERSION = 'wheekly-v1.6.35';
 const RUNTIME_CACHE = 'wheekly-runtime-v1';
 const APP_SHELL = [
   './',
@@ -41,9 +41,12 @@ const APP_SHELL = [
 ];
 
 self.addEventListener('install', (event) => {
+  /* `cache: 'reload'` on every shell request: the HTTP cache can still hold
+     the previous version for a few minutes after a deploy, and a fresh cache
+     filled with old files is worse than no cache at all. */
   event.waitUntil(
     caches.open(CACHE_VERSION)
-      .then((cache) => cache.addAll(APP_SHELL))
+      .then((cache) => cache.addAll(APP_SHELL.map((url) => new Request(url, { cache: 'reload' }))))
       .then(() => self.skipWaiting())
   );
 });
