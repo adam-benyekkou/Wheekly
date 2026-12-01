@@ -1,7 +1,7 @@
 {
   "name": "Wheekly — carnet de santé pour cochons d’Inde",
   "short_name": "Wheekly",
-  "description": "Un carnet de santé discret et local pour cochons d’Inde : pesées, rappels de soins, photos de suivi et frais véto. Tes données restent sur ton appareil.",
+  "description": "Un carnet de santé local pour cochons d’Inde : pesées, soins, photos de suivi et frais véto. Tes données restent sur ton appareil.",
   "id": "./",
   "start_url": "./",
   "scope": "./",
