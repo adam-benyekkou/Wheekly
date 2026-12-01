@@ -251,6 +251,9 @@ export async function undoLast(taskId, pigId) {
     await db.del('logs', last.id);
     const row = await careRowFor(taskId, pigId || null);
     if (row) updateCareRowEl(row);
+    /* The home hero names the pigs still to do: after an undo it has to be
+       rebuilt, not just patched — otherwise the undone pig stays missing. */
+    await refreshCare(taskId);
     badge();
     toast(t('toast.undo_done'));
   }, t('error.generic'));
