@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import {
   addDays, addMonths, addFrequency, daysBetween, everyFromDays, taskV1ToV2, migrateV1Snapshot,
   computeCareRows, careLabel, weightDropAlert, weightGuard, weightSummary, everyLabel, todoCount,
-  groupCareRows, aggregateCareState, nextCareGroup, everyDays,
+  groupCareRows, aggregateCareState, nextCareGroup, everyDays, attentionGroups,
 } from '../js/model.js';
 
 /* ------------------------------------------------------------------ */
@@ -417,6 +417,117 @@ test('aggregateCareState prefers overdue, then today, then the nearest upcoming'
   assert.equal(aggregateCareState([{ state: 'upcoming', delta: 4 }, { state: 'upcoming', delta: 2 }]).delta, 2);
   assert.equal(aggregateCareState([{ state: 'overdue', delta: -2 }, { state: 'overdue', delta: -9 }]).delta, -9);
   assert.equal(aggregateCareState([]).state, 'upcoming');
+});
+
+/* ------------------------------------------------------------------ */
+/* ticking a shared task, one pig at a time                            */
+/* ------------------------------------------------------------------ */
+
+/** Simulate a check-in: append a log, recompute, regroup (what the app does). */
+function tick({ tasks, logs, pigId, date = TODAY }) {
+  const next = [...logs, { id: 'l' + logs.length + ':' + pigId, taskId: tasks[0].id, pigId, date }];
+  const groups = groupCareRows(computeCareRows({ tasks, pigs: PIGS3, logs: next, today: TODAY }), TODAY);
+  return { tasks, logs: next, groups };
+}
+
+const vitaminForThree = () => [{
+  id: 'vit', name: 'Vitamin C', scope: 'pigs', pigIds: ['p1', 'p2', 'p3'],
+  every: { n: 1, unit: 'day' }, startDate: TODAY, firstDue: TODAY,
+  paused: false, archivedAt: null,
+}];
+
+test('a shared daily task shrinks pig by pig until the line is gone', () => {
+  const tasks = vitaminForThree();
+  let state = { tasks, logs: [] };
+  let groups = groupCareRows(computeCareRows({ ...state, pigs: PIGS3, today: TODAY }), TODAY);
+  assert.equal(groups[0].state, 'today');
+  assert.deepEqual(groups[0].dueNames, ['Choupi', 'Mochi', 'Pico'], 'all three wait at first');
+  assert.deepEqual(groups[0].doneToday, []);
+
+  /* First pig: the line still exists, but only for the two left. */
+  state = tick({ ...state, pigId: 'p1' });
+  groups = state.groups;
+  assert.equal(groups[0].state, 'today', 'the two remaining pigs keep the line due');
+  assert.deepEqual(groups[0].dueNames, ['Mochi', 'Pico'], 'the ticked pig is not proposed again');
+  assert.deepEqual(groups[0].doneToday.map((r) => r.pigName), ['Choupi']);
+  assert.equal(groups[0].due.length, 2, '"Done for all" only covers what is left');
+
+  /* Second pig. */
+  state = tick({ ...state, pigId: 'p2' });
+  groups = state.groups;
+  assert.deepEqual(groups[0].dueNames, ['Mochi']);
+  assert.deepEqual(groups[0].doneToday.map((r) => r.pigName), ['Choupi', 'Pico']);
+
+  /* Last pig: the line leaves the to-do lists on its own. */
+  state = tick({ ...state, pigId: 'p3' });
+  groups = state.groups;
+  assert.deepEqual(groups[0].due, []);
+  assert.equal(attentionGroups(groups).length, 0, 'nothing left to do');
+  assert.equal(nextCareGroup(groups), null, 'the hero moves on');
+  assert.equal(groups[0].state, 'upcoming');
+});
+
+test('each pig keeps its own check-in and its own next due date', () => {
+  const tasks = [{ id: 'vit', name: 'Vitamin C', scope: 'pigs', pigIds: ['p1', 'p2', 'p3'], every: { n: 3, unit: 'day' }, startDate: '2026-11-01', paused: false, archivedAt: null }];
+  const logs = [
+    { id: 'a', taskId: 'vit', pigId: 'p1', date: '2026-11-27' },
+    { id: 'b', taskId: 'vit', pigId: 'p2', date: '2026-11-30' },
+    { id: 'c', taskId: 'vit', pigId: 'p3', date: '2026-11-20' },
+  ];
+  const rows = computeCareRows({ tasks, pigs: PIGS3, logs, today: TODAY });
+  const byPig = new Map(rows.map((r) => [r.pigId, r]));
+  assert.equal(byPig.get('p1').due, '2026-11-30');
+  assert.equal(byPig.get('p2').due, '2026-12-03');
+  assert.equal(byPig.get('p3').due, '2026-11-23');
+  assert.equal(byPig.get('p3').state, 'overdue');
+  const [g] = groupCareRows(rows, TODAY);
+  assert.deepEqual(g.dueNames, ['Choupi', 'Mochi'], 'the pig due today and the late one, not the one done today');
+});
+
+test('undoing the last check-in puts exactly that pig back on the line', () => {
+  const tasks = vitaminForThree();
+  let state = tick({ tasks, logs: [], pigId: 'p1' });
+  state = tick({ ...state, pigId: 'p2' });
+  assert.deepEqual(state.groups[0].dueNames, ['Mochi']);
+
+  /* Undo the last check-in (p2): remove precisely that log, recompute. */
+  const undone = state.logs.filter((l) => !(l.taskId === 'vit' && l.pigId === 'p2'));
+  const groups = groupCareRows(computeCareRows({ tasks, pigs: PIGS3, logs: undone, today: TODAY }), TODAY);
+  assert.deepEqual(groups[0].dueNames, ['Mochi', 'Pico']);
+  assert.deepEqual(groups[0].doneToday.map((r) => r.pigName), ['Choupi']);
+});
+
+test('a household task stays one plain line and leaves once ticked', () => {
+  const tasks = [{ id: 'cage', name: 'Cage clean', scope: 'household', pigIds: [], every: { n: 1, unit: 'week' }, startDate: TODAY, firstDue: TODAY, paused: false, archivedAt: null }];
+  let rows = computeCareRows({ tasks, pigs: PIGS3, logs: [], today: TODAY });
+  let groups = groupCareRows(rows, TODAY);
+  assert.equal(groups.length, 1);
+  assert.equal(groups[0].shared, false);
+  assert.equal(groups[0].rows[0].pigId, null);
+  assert.equal(groups[0].state, 'today');
+
+  rows = computeCareRows({ tasks, pigs: PIGS3, logs: [{ id: 'x', taskId: 'cage', pigId: null, date: TODAY }], today: TODAY });
+  groups = groupCareRows(rows, TODAY);
+  assert.equal(groups[0].state, 'upcoming');
+  assert.equal(attentionGroups(groups).length, 0);
+  assert.equal(groups[0].rows[0].due, '2026-12-07', 'next due is the tap day plus one week');
+});
+
+test('an anchored task keeps its free frequency and is spent pig by pig', () => {
+  const tasks = [{
+    id: 'vit', name: 'Vitamin C', scope: 'pigs', pigIds: ['p1', 'p2', 'p3'],
+    every: { n: 10, unit: 'day' }, startDate: '2026-11-10', firstDue: '2026-11-20',
+    paused: false, archivedAt: null,
+  }];
+  let groups = groupCareRows(computeCareRows({ tasks, pigs: PIGS3, logs: [], today: TODAY }), TODAY);
+  assert.ok(groups[0].rows.every((r) => r.anchored && r.state === 'today' && r.delta === 0), 'never late, never amber');
+
+  const state = tick({ tasks, logs: [], pigId: 'p2', date: TODAY });
+  const row = state.groups[0].rows.find((r) => r.pigId === 'p2');
+  assert.equal(row.anchored, false, 'the first tick spends the anchor for that pig only');
+  assert.equal(row.due, '2026-12-10', 'next due = tap day + 10 days, frequency untouched');
+  assert.equal(state.groups[0].due.find((r) => r.pigId === 'p1').anchored, true, 'other pigs keep theirs');
+  assert.deepEqual(state.groups[0].dueNames, ['Choupi', 'Mochi']);
 });
 
 /* ------------------------------------------------------------------ */

@@ -69,6 +69,7 @@ export async function route() {
     console.error(err);
     html = `<div class="empty"><span class="empty-art">${icon('alert')}</span>${t('app.load_error')}<br><small>${String(err.message || err).replace(/[<>&]/g, '')}</small></div>`;
   }
+  viewEl().dataset.route = parts[0] || 'home';
   viewEl().innerHTML = html;
   const dateEl = $('#topbar-date');
   if (dateEl) {

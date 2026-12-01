@@ -60,6 +60,17 @@ test('the French dictionary contains no common English word', () => {
   assert.deepEqual(found, [], `English left in the French UI:\n${found.join('\n')}`);
 });
 
+/* The household animal is a « chon ». « cochon d’Inde » stays: that is the
+   species, named in the title and the about text. */
+test('the French UI says « chon », never « cochon », outside the species', () => {
+  const problems = [];
+  const species = /cochons?\s+d[’']Inde/gi;
+  for (const [key, text] of frEntries()) {
+    if (/cochon/i.test(text.replace(species, ''))) problems.push(`${key}: ${text}`);
+  }
+  assert.deepEqual(problems, []);
+});
+
 test('the French UI uses French typography', () => {
   const problems = [];
   for (const [key, text] of frEntries()) {

@@ -302,8 +302,14 @@ export function aggregateCareState(rows = []) {
  *
  * Each group keeps the row order of computeCareRows, the aggregate state of
  * its most pressing pig, and the rows still due (used by "Done for all").
+ *
+ * Ticking a shared task for one pig must leave a line that speaks about the
+ * pigs still to do: `due` / `dueNames` hold only the pigs due now, and
+ * `doneToday` holds the ones already ticked today (shown folded, never
+ * proposed again). When every pig is done, `due` is empty and the group drops
+ * out of the "to do" lists by itself.
  */
-export function groupCareRows(rows = []) {
+export function groupCareRows(rows = [], today = todayISO()) {
   const groups = [];
   const byTask = new Map();
   for (const row of rows || []) {
@@ -322,20 +328,21 @@ export function groupCareRows(rows = []) {
     }
     group.rows.push(row);
   }
+  const isDue = (r) => r.state === 'overdue' || r.state === 'today';
   for (const group of groups) {
-    if (group.state) {
+    if (!group.state) {
+      group.shared = group.rows.length > 1;
+      const aggregate = aggregateCareState(group.rows);
+      group.state = aggregate.state;
+      group.delta = aggregate.delta;
       group.pigIds = group.rows.map((r) => r.pigId);
-      group.pigNames = group.rows.map((r) => r.pigName);
-      group.due = group.rows.filter((r) => r.state === 'overdue' || r.state === 'today');
-      continue;
+      group.pigNames = group.rows.map((r) => r.pigName).sort((a, b) => a.localeCompare(b));
     }
-    group.shared = group.rows.length > 1;
-    const aggregate = aggregateCareState(group.rows);
-    group.state = aggregate.state;
-    group.delta = aggregate.delta;
-    group.pigIds = group.rows.map((r) => r.pigId);
-    group.pigNames = group.rows.map((r) => r.pigName).sort((a, b) => a.localeCompare(b));
-    group.due = group.rows.filter((r) => r.state === 'overdue' || r.state === 'today');
+    group.due = group.rows.filter(isDue);
+    group.duePigIds = group.due.map((r) => r.pigId);
+    group.dueNames = group.due.map((r) => r.pigName).sort((a, b) => a.localeCompare(b));
+    group.doneToday = group.rows.filter((r) => !isDue(r) && r.last
+      && String(r.last.date) === String(today));
   }
   return groups;
 }

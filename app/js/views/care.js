@@ -5,7 +5,7 @@
 import { careRows, getPigs } from '../db.js';
 import { esc } from '../text.js';
 import { icon, emit } from '../ui.js';
-import { careLabel, everyLabel, fmtShort, groupCareRows, taskEvery, taskTitle } from '../model.js';
+import { careLabel, everyLabel, fmtShort, groupCareRows, taskEvery, taskTitle, todayISO } from '../model.js';
 import { t } from '../i18n/index.js';
 
 export function carePill(row) {
@@ -22,15 +22,24 @@ export function everyText(task) {
   return everyLabel(taskEvery(task));
 }
 
+/* A pig ticked today keeps its next date, but says so first: the check shows
+   somewhere, and the line is never read as "still to do". */
+function doneTodayHTML(row, today) {
+  return row.last && String(row.last.date) === String(today)
+    ? `<span class="done-today">${esc(t('care.done_today'))}</span>`
+    : '';
+}
+
 function statusHTML(row, opts = {}) {
   const archived = row.task.archivedAt;
   return archived || row.state === 'paused'
     ? carePill(row)
-    : `<span class="due-line ${row.state}">${esc(careLabel(row))}</span>`;
+    : `${doneTodayHTML(row, opts.today)}<span class="due-line ${row.state}">${esc(careLabel(row))}</span>`;
 }
 
 export function careRowHTML(row, opts = {}) {
   const compact = !!opts.compact;
+  const today = opts.today || todayISO();
   const showLast = opts.showLast === true;
   const isHouse = row.pigId == null;
   const title = taskTitle(row.task);
@@ -43,7 +52,7 @@ export function careRowHTML(row, opts = {}) {
       <span class="grow">
         <b>${esc(title)}</b>
         <span class="meta">${esc(meta)}</span>
-        ${statusHTML(row)}${showLast && row.last ? `<span class="tiny muted">${esc(t('care.last_done_short', { date: fmtShort(row.last.date) }))}</span>` : ''}
+        ${statusHTML(row, { today })}${showLast && row.last ? `<span class="tiny muted">${esc(t('care.last_done_short', { date: fmtShort(row.last.date) }))}</span>` : ''}
       </span>
     </button>
     <button class="check-btn" type="button" data-action="complete-care" data-task="${esc(row.task.id)}" data-pig="${esc(row.pigId || '')}" aria-label="${esc(t('care.mark_done_aria', { name: title }))}" title="${esc(t('care.mark_done_title'))}">${icon('check')}</button>
@@ -61,8 +70,13 @@ export function careGroupHTML(group, opts = {}) {
   const task = group.task;
   const title = taskTitle(task);
   const label = careLabel({ state: group.state, delta: group.delta });
-  const names = group.pigNames.join(', ');
   const due = group.due || [];
+  /* A line that is due speaks only about the pigs still to do: the ones ticked
+     today keep their own log and their own next date, and are named once,
+     folded, instead of being proposed again. */
+  const pending = due.length ? due : group.rows;
+  const names = (due.length ? group.dueNames : group.pigNames).join(', ');
+  const doneToday = group.doneToday || [];
   const id = `care-kids-${esc(task.id)}`;
   return `<div class="care-block" data-group-block="${esc(task.id)}">
     <div class="care-row care-group-row ${group.state === 'overdue' ? 'overdue' : ''}">
@@ -81,7 +95,8 @@ export function careGroupHTML(group, opts = {}) {
       </div>
     </div>
     <div class="care-children" id="${id}" hidden>
-      ${group.rows.map((row) => careRowHTML(row, opts)).join('')}
+      ${pending.map((row) => careRowHTML(row, opts)).join('')}
+      ${doneToday.length ? `<p class="care-done-note tiny muted">${esc(t('care.done_today_names', { names: doneToday.map((r) => r.pigName).sort((a, b) => a.localeCompare(b)).join(', ') }))}</p>` : ''}
     </div>
   </div>`;
 }
@@ -124,9 +139,12 @@ async function currentGroups() {
  */
 export async function refreshCare(taskId) {
   /* Today is composed around the next action: a check there changes the
-     headline itself, so the whole view is rebuilt instead of patching a row. */
-  if (!document.getElementById('care-todo') && !document.querySelector('[data-group-block]')
-    && document.querySelector('#view .next-title')) {
+     headline itself, so the whole view is rebuilt instead of patching a row.
+     `data-route` is set by the router, so a folded group on the home screen
+     never blocks the refresh of the hero above it. */
+  const view = document.getElementById('view');
+  if ((view && view.dataset.route === 'home') || (!document.getElementById('care-todo')
+    && !document.querySelector('[data-group-block]') && document.querySelector('#view .next-title'))) {
     emit('wheekly:refresh');
     return;
   }

@@ -10,7 +10,7 @@ import {
   groupCareRows, nextCareGroup, attentionGroups, careLabel, taskTitle,
 } from '../model.js';
 import { t } from '../i18n/index.js';
-import { everyText } from './care.js';
+import { everyText, careGroupHTML } from './care.js';
 
 const WEIGH_AFTER_DAYS = 7;
 /* A backup is suggested every 30 days — a rhythm, not a reproach. Snoozing
@@ -74,12 +74,21 @@ function firstWeighNudge(pigs) {
   </div>`;
 }
 
-/** Who a care group is for, and how often — one meta line. */
+/** Who a care group is still for, and how often — one meta line. */
 function groupMeta(group) {
   const names = group.shared
-    ? group.pigNames.join(', ')
+    ? ((group.due && group.due.length ? group.dueNames : group.pigNames).join(', '))
     : (group.rows[0] && group.rows[0].pigId == null ? t('care.household') : (group.rows[0] ? group.rows[0].pigName : ''));
   return `${names} · ${everyText(group.task)}`;
+}
+
+/** One tap per pig, under the bulk button: the same gesture as the care list. */
+function pigQuickDone(group) {
+  return `<div class="hero-pigs">${group.due.map((row) => `<button class="btn ghost sm hero-pig" type="button"
+      data-action="complete-care" data-task="${esc(group.task.id)}" data-pig="${esc(row.pigId || '')}"
+      aria-label="${esc(t('care.done_for_one_aria', { name: taskTitle(group.task), who: row.pigName }))}">
+      <span class="hero-pig-name">${esc(row.pigName)}</span>${icon('check')}
+    </button>`).join('')}</div>`;
 }
 
 function lastDoneOf(group) {
@@ -95,9 +104,18 @@ function heroCare(group) {
   const why = late
     ? `<p class="next-why">${esc(t('home.next_last', { date: fmtShort(last).replace(/\.$/, '') }))} <span class="late">${esc(careLabel({ state: group.state, delta: group.delta }))}.</span></p>`
     : `<p class="next-why">${esc(last ? t('home.next_last', { date: fmtShort(last).replace(/\.$/, '') }) : t('home.next_never'))} ${esc(t('home.next_today'))}</p>`;
-  const action = group.shared
-    ? `<button class="btn block" type="button" data-action="complete-care-group" data-task="${esc(group.task.id)}">${esc(t('home.done_all'))}</button>`
-    : `<button class="btn block" type="button" data-action="complete-care" data-task="${esc(group.task.id)}" data-pig="${esc((group.rows[0] && group.rows[0].pigId) || '')}">${esc(t('home.done_one'))}</button>`;
+  const due = group.due || [];
+  let action;
+  if (!group.shared) {
+    action = `<button class="btn block" type="button" data-action="complete-care" data-task="${esc(group.task.id)}" data-pig="${esc((group.rows[0] && group.rows[0].pigId) || '')}">${esc(t('home.done_one'))}</button>`;
+  } else if (due.length <= 1) {
+    /* One pig left: the bulk gesture and the single one are the same tap. */
+    action = `<button class="btn block" type="button" data-action="complete-care" data-task="${esc(group.task.id)}" data-pig="${esc((due[0] && due[0].pigId) || '')}">${esc(t('home.done_one'))}</button>`;
+  } else {
+    action = `<button class="btn block" type="button" data-action="complete-care-group" data-task="${esc(group.task.id)}">${esc(t('home.done_all'))}</button>
+      <p class="tiny muted hero-one-line">${esc(t('home.done_for_one'))}</p>
+      ${pigQuickDone(group)}`;
+  }
   return `<h1 class="next-title">${esc(title)}</h1>
     <p class="next-meta">${esc(groupMeta(group))}</p>
     ${why}
@@ -112,18 +130,15 @@ function heroWeigh(pig, days, never) {
     <div class="next-action"><a class="btn block" href="#/weigh?pig=${esc(pig.id)}">${esc(t('pig.weigh'))}</a></div>`;
 }
 
-/** A hairline "Then" row: the whole line opens the task, the circle ticks it. */
+/** A hairline "Then" row: the whole line opens the task, the circle ticks it.
+    A task shared by several pigs uses the care screen's own fold-out block,
+    so one pig can be ticked from Today and the line keeps only the rest. */
 function thenRowCare(group) {
+  if (group.shared) return careGroupHTML(group, { compact: true });
   const title = taskTitle(group.task);
   const state = careLabel({ state: group.state, delta: group.delta });
   const cls = group.state === 'overdue' ? 'late' : 'now';
-  const main = group.shared
-    ? `<button class="care-main" type="button" data-action="toggle-care-group" data-task="${esc(group.task.id)}"
-         aria-expanded="false" aria-controls="care-kids-${esc(group.task.id)}" aria-label="${esc(t('care.show_pigs_aria', { name: title }))}">
-        <span class="grow"><b>${esc(title)}</b><span class="meta">${esc(groupMeta(group))}</span><span class="meta ${cls}">${esc(state)}</span></span>
-      </button>
-      <button class="check-btn" type="button" data-action="complete-care-group" data-task="${esc(group.task.id)}" aria-label="${esc(t('care.done_for_all_aria', { name: title, names: group.pigNames.join(', ') }))}">${icon('check')}</button>`
-    : `<button class="care-main" type="button" data-action="edit-task" data-task="${esc(group.task.id)}" aria-label="${esc(t('care.open_aria', { name: title }))}">
+  const main = `<button class="care-main" type="button" data-action="edit-task" data-task="${esc(group.task.id)}" aria-label="${esc(t('care.open_aria', { name: title }))}">
         <span class="grow"><b>${esc(title)}</b><span class="meta">${esc(groupMeta(group))}</span><span class="meta ${cls}">${esc(state)}</span></span>
       </button>
       <button class="check-btn" type="button" data-action="complete-care" data-task="${esc(group.task.id)}" data-pig="${esc((group.rows[0] && group.rows[0].pigId) || '')}" aria-label="${esc(t('care.mark_done_aria', { name: title }))}">${icon('check')}</button>`;
@@ -139,14 +154,15 @@ function thenRowWeigh(pig, days, never) {
 }
 
 function pigCard(pig) {
-  const grams = pig._grams ? `${fmtGrams(pig._grams)} g` : '—';
+  /* No weight yet: the card says nothing rather than a dash, like the list. */
+  const grams = pig._grams ? `${fmtGrams(pig._grams)} g` : '';
   const delta = pig._delta;
   const deltaLine = delta == null || delta === 0
     ? ''
     : `<span class="delta-line${delta < 0 ? ' down' : ''}">${delta < 0 ? '−' : '+'}${fmtGrams(Math.abs(delta))} g</span>`;
   return `<a class="pig-card" href="#/pig/${esc(pig.id)}">
     ${pigAvatar(pig, 'md')}
-    <span><b>${esc(pig.name)}</b><span class="grams">${esc(grams)}</span>${deltaLine}</span>
+    <span><b>${esc(pig.name)}</b>${grams ? `<span class="grams">${esc(grams)}</span>` : ''}${deltaLine}</span>
   </a>`;
 }
 

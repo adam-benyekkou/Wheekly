@@ -276,7 +276,9 @@ main{padding:var(--s3) var(--pad) 0;outline:none}
 .rail{display:flex;gap:var(--s2);overflow-x:auto;padding:2px 0 var(--s2);scrollbar-width:none;margin:0 calc(var(--pad) * -1);padding-left:var(--pad);padding-right:var(--pad)}
 .rail::-webkit-scrollbar{display:none}
 .pig-card{
-  flex:0 0 auto;width:108px;min-height:118px;padding:var(--s2) var(--s3) var(--s3);border-radius:var(--r-md);
+  /* Width in rem, not px: at 150 % text the card grows with its own numbers
+     instead of clipping "1 010 g" and "+30 g" inside 108 px. */
+  flex:0 0 auto;width:6.75rem;min-height:7.375rem;max-width:100%;padding:var(--s2) var(--s3) var(--s3);border-radius:var(--r-md);
   background:var(--surface);border:1px solid var(--border);text-decoration:none;
   display:flex;flex-direction:column;justify-content:space-between;
 }
@@ -300,8 +302,8 @@ main{padding:var(--s3) var(--pad) 0;outline:none}
 }
 .pig-row .grow{flex:1;min-width:0}
 .pig-row strong{display:block;font-size:var(--fs-title);letter-spacing:-.01em}
-.pig-row .meta{font-size:var(--fs-meta);color:var(--text-soft);font-weight:600}
-.pig-row .last{text-align:right;flex:0 0 auto;min-width:0;max-width:46%}
+.pig-row .meta{font-size:var(--fs-meta);color:var(--text-soft);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pig-row .last{text-align:right;flex:0 0 auto;min-width:0;max-width:40%}
 .pig-row .last b{display:block;font-size:var(--fs-meta);font-variant-numeric:tabular-nums}
 .pig-row .last span{display:block;font-size:var(--fs-meta);color:var(--text-soft);font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
@@ -439,6 +441,9 @@ html{scroll-padding-bottom:104px}
 .due-line.overdue{color:var(--warn-ink);font-weight:700}
 .due-line.today{color:var(--accent-soft-ink);font-weight:700}
 .due-line.upcoming{color:var(--text-soft)}
+/* A pig ticked today: the check shows, the next date stays underneath. */
+.done-today{display:inline-block;font-size:var(--fs-meta);font-weight:700;color:var(--ok-ink);margin-top:2px}
+.care-done-note{padding:var(--s2) 0 var(--s2) var(--s2);margin:0}
 .care-row .grow .tiny{font-weight:600;color:var(--text-soft)}
 
 /* a per-pig task shared by several pigs: one line, fold-out children */
@@ -774,6 +779,12 @@ hr.sep{border:0;border-top:1px solid var(--rule);margin:var(--s4) 0}
 .next-action .btn{width:100%}
 .next-under{display:flex;justify-content:center;margin-top:var(--s3)}
 .next-under .link-plain{padding:var(--s2) var(--s3);min-height:48px}
+/* One tap per pig, under the bulk button — never a row of tiny targets. */
+.hero-one-line{margin:var(--s3) 0 0}
+.hero-pigs{display:flex;flex-wrap:wrap;gap:var(--s2)}
+.hero-pig{flex:0 1 auto;min-height:48px;padding:0 var(--s4);gap:var(--s2);justify-content:space-between}
+.hero-pig .hero-pig-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:14ch}
+.hero-pig svg{width:16px;height:16px;flex:0 0 auto}
 .rows{border-top:1px solid var(--rule)}
 .row{
   display:flex;align-items:center;gap:var(--s3);min-height:var(--row);transition:background-color var(--dur) var(--ease);
