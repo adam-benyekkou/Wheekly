@@ -97,23 +97,23 @@ export async function exportPigPdf(pigId) {
       const last = data.weights[data.weights.length - 1];
       line(t('pdf.latest', { grams: fmtGrams(last.grams), date: fmtDate(last.at) }), { bold: true });
       data.weights.slice(-24).forEach((w) => {
-        line(fmtDate(w.at) + '   —   ' + fmtGrams(w.grams) + ' g');
+        line(fmtDate(w.at) + '   ·   ' + fmtGrams(w.grams) + ' g');
       });
       if (data.weights.length > 24) line(t('pdf.earlier', { n: data.weights.length - 24 }), { size: 8.5 });
     } else line(t('pdf.no_weights'));
 
     heading(t('pdf.care'));
-    if (data.careLogs.length) data.careLogs.forEach((c) => line(fmtDate(c.date) + '   —   ' + c.name));
+    if (data.careLogs.length) data.careLogs.forEach((c) => line(fmtDate(c.date) + '   ·   ' + c.name));
     else line(t('pdf.no_care'));
 
     heading(t('pdf.symptoms'));
-    if (data.symptoms.length) data.symptoms.forEach((s) => line(fmtDate(s.date) + '   —   ' + s.title + ' (' + t('pdf.photo', { n: s.photoCount }) + ')'));
+    if (data.symptoms.length) data.symptoms.forEach((s) => line(fmtDate(s.date) + '   ·   ' + s.title + ' (' + t('pdf.photo', { n: s.photoCount }) + ')'));
     else line(t('pdf.no_symptoms'));
 
     heading(t('pdf.visits'));
     if (data.visits.length) {
       data.visits.forEach((v) => {
-        line(fmtDate(v.date) + '   —   ' + (v.reason || t('pdf.visit')) + '   —   ' + money(v.cost), { bold: true });
+        line(fmtDate(v.date) + '   ·   ' + (v.reason || t('pdf.visit')) + '   ·   ' + money(v.cost), { bold: true });
         if (v.treatment) line(v.treatment, { indent: 4, size: 9 });
         if (v.invoice) line(t('pdf.invoice_attached'), { indent: 4, size: 8.5 });
       });

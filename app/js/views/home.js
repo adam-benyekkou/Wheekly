@@ -211,7 +211,10 @@ export async function viewHome() {
 
   return `${hero}
 
-  ${alerts.map(({ pig, alert }) => `<p class="alert-note">${esc(t('alert.compact_name', { name: pig.name, grams: fmtGrams(alert.delta) }))}${esc(t('alert.compact_tail', { date: fmtShort(alert.from.at) }))} <a class="alert-link" href="#/pig/${esc(pig.id)}?tab=weight">${esc(t('home.alert_link'))}</a></p>`).join('')}
+  ${alerts.map(({ pig, alert }) => {
+    const tail = t('alert.compact_tail', { date: fmtShort(alert.from.at) }).replace(/\.\s*\.$/, '.');
+    return `<p class="alert-note">${esc(t('alert.compact_name', { name: pig.name, grams: fmtGrams(alert.delta) }))}${esc(tail)} <a class="alert-link" href="#/pig/${esc(pig.id)}?tab=weight">${esc(t('home.alert_link'))}</a></p>`;
+  }).join('')}
 
   ${firstWeighNudge(pigs)}
 

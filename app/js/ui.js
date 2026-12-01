@@ -189,7 +189,7 @@ export function weightChart(points, opts = {}) {
     const visible = `<circle class="dot${last ? ' last' : ''}" cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${last ? 4.6 : 3.4}"/>`;
     if (!opts.interactive || !p.id) return visible;
     return `<g class="chart-point" data-action="edit-weight" data-weight="${esc(p.id)}" tabindex="0" role="button" aria-label="${esc(t('chart.edit_aria', { grams: fmtGrams(p.grams), date: fmtDate(p.at) }))}">
-      <circle class="dot-hit" cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="24"/>${visible}</g>`;
+      <circle class="dot-hit" cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="28"/>${visible}</g>`;
   }).join('');
   const first = pts[0], last = pts[pts.length - 1];
   const lastVal = `<text class="point-label" x="${Math.min(W - R, Math.max(R, xy[xy.length - 1][0])).toFixed(1)}" y="${Math.max(12, xy[xy.length - 1][1] - 12).toFixed(1)}" text-anchor="${xy.length > 4 ? 'end' : 'middle'}">${fmtGrams(last.grams)} g</text>`;
