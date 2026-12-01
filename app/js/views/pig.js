@@ -126,7 +126,7 @@ export async function viewPig(id) {
         <h2>${esc(t('pig.care_head', { name: pig.name }))}</h2>
         <span class="head-actions">
           <a class="link" href="#/care">${esc(t('home.all_care'))}</a>
-          <button class="icon-btn sm add-btn" type="button" data-action="open-task-form" aria-label="${esc(t('pig.new_task'))}">${icon('plus')}</button>
+          <button class="icon-btn sm add-btn" type="button" data-action="open-task-form" data-pig="${esc(pig.id)}" aria-label="${esc(t('pig.new_task'))}">${icon('plus')}</button>
         </span>
       </div>
       ${fresh.length ? fresh.map((row) => careRowHTML(row)).join('') : `<div class="empty"><span class="empty-art">${icon('leaf')}</span>${esc(t('pig.no_care', { name: pig.name }))}</div>`}
@@ -149,7 +149,7 @@ export async function viewPig(id) {
 
   if (tab === 'vet') {
     body = `<div class="section mt-8">
-      <div class="section-head"><h2>${esc(t('pig.vet_costs'))}</h2><button class="link" data-action="open-visit-form" data-pig="${esc(pig.id)}">${esc(t('pig.add_visit'))}</button></div>
+      <div class="section-head"><h2>${esc(t('pig.vet_costs'))}</h2></div>
       ${visits.length ? `<div class="card">
         <ul class="log-list">${visits.map((v) => `<li class="visit-li">
           <button class="log-item log-item-btn visit-item" type="button" data-action="edit-visit" data-visit="${esc(v.id)}" aria-label="${esc(t('pig.edit_visit_aria', { reason: v.reason || t('pig.visit') }))}">
@@ -166,6 +166,5 @@ export async function viewPig(id) {
     </div>`;
   }
 
-  return `${head}${segs}${body}
-  <p class="notice">${esc(t('pig.notice'))}</p>`;
+  return `${head}${segs}${body}`;
 }

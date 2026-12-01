@@ -13,6 +13,14 @@ const optional = () => `<span class="muted label-plain">${esc(t('common.optional
 /* Picking the Chon a dossier or a visit belongs to. A native <select> cannot
    show a photo, so the same .pig-check rows as the care scope carry the face.
    The radios keep the `pigId` field every form already reads. */
+function lockedPigRow(pig) {
+  return `<div class="pig-locked">
+            ${pigAvatar(pig, 'xs', { cls: 'pig-check-avatar' })}
+            <span class="pig-check-name">${esc(pig.name)}</span>
+            <input type="hidden" name="pigId" value="${esc(pig.id)}">
+          </div>`;
+}
+
 function pigChoiceRows(pigs, chosen, disabled = false) {
   return `<div class="pig-checks" role="radiogroup">${pigs.map((p) => `<label class="pig-check">
             <input type="radio" name="pigId" value="${esc(p.id)}" ${p.id === chosen ? 'checked' : ''} ${disabled ? 'disabled' : ''} required>
@@ -61,8 +69,11 @@ export function pigFormHTML(pig = null) {
 /* ------------------------------------------------------------------ */
 const ICON_CHOICES = ['heart', 'pill', 'scissors', 'basket', 'home', 'note', 'leaf', 'scale', 'camera', 'receipt'];
 
-export function taskFormHTML(task = null, pigs = []) {
+export function taskFormHTML(task = null, pigs = [], lockedPig = null) {
   const editing = !!(task && task.id);
+  /* A task created from a Chon's page is already for that Chon: no scope
+     question, no picker. Editing keeps the full form, a task can be shared. */
+  const locked = !editing && !!lockedPig;
   const ev = normalizeEvery(editing ? taskEvery(task) : { n: 1, unit: 'week' });
   const scope = editing && task.scope === 'household' ? 'household' : 'pigs';
   const chosen = editing && Array.isArray(task.pigIds) ? task.pigIds : [];
@@ -92,7 +103,11 @@ export function taskFormHTML(task = null, pigs = []) {
       <div class="hint" id="task-every-hint" aria-live="polite">${esc(everyTitle(ev))}</div>
     </div>
 
-    <div class="field" id="task-pigs-field"><label>${esc(t('form.task.for_whom'))}</label>
+    ${locked ? `<div class="field"><span class="field-label">${esc(t('form.task.for_whom'))}</span>
+      ${lockedPigRow(lockedPig)}
+      <input type="hidden" name="scope" value="pigs">
+      <input type="hidden" name="pigIds" value="${esc(lockedPig.id)}">
+    </div>` : `<div class="field" id="task-pigs-field"><label>${esc(t('form.task.for_whom'))}</label>
       <div class="radio-cards">
         <label><input type="radio" name="scope" value="pigs" ${scope === 'pigs' ? 'checked' : ''}><span>${esc(t('form.task.scope_pigs'))}<small>${esc(t('form.task.scope_pigs_sub'))}</small></span></label>
         <label><input type="radio" name="scope" value="household" ${scope === 'household' ? 'checked' : ''}><span>${esc(t('form.task.scope_household'))}<small>${esc(t('form.task.scope_household_sub'))}</small></span></label>
@@ -108,7 +123,7 @@ export function taskFormHTML(task = null, pigs = []) {
         </div>
         <div class="hint">${esc(t('form.task.chip_hint'))}</div>
       </div>
-    </div>
+    </div>`}
 
     <div class="field"><label for="task-first-due">${esc(t('form.task.start'))}</label>
       <input id="task-first-due" name="firstDue" type="date" value="${esc(prefill)}" data-prefill="${esc(prefill)}">
@@ -128,13 +143,15 @@ export function taskFormHTML(task = null, pigs = []) {
 /* ------------------------------------------------------------------ */
 /* symptom dossier + check-ins                                         */
 /* ------------------------------------------------------------------ */
-export function symptomFormHTML(pigId, pigs, symptom = null) {
+export function symptomFormHTML(pigId, pigs, symptom = null, lockPig = false) {
   const editing = !!(symptom && symptom.id);
   const chosenPig = (symptom && symptom.pigId) || pigId || (pigs[0] && pigs[0].id) || '';
+  /* Launched from a Chon's page, the dossier is already for that Chon. */
+  const locked = !editing && lockPig ? pigs.find((p) => p.id === chosenPig) : null;
   return `${sheetHead(t(editing ? 'form.symptom.edit_title' : 'form.symptom.new_title'))}
   <form data-form="symptom" data-id="${esc(symptom && symptom.id || '')}" data-pig="${esc(chosenPig)}" novalidate>
     <div class="field"><span class="field-label">${esc(t('form.symptom.pig'))}</span>
-      ${pigChoiceRows(pigs, chosenPig, editing)}</div>
+      ${locked ? lockedPigRow(locked) : pigChoiceRows(pigs, chosenPig, editing)}</div>
     <div class="field"><label for="sym-title">${esc(t('form.symptom.what'))}</label>
       <input id="sym-title" name="title" type="text" required maxlength="80" placeholder="${esc(t('form.symptom.what_ph'))}" autocomplete="off" value="${esc(symptom && symptom.title || '')}"></div>
     <div class="field"><label for="sym-date">${esc(t('form.symptom.day0'))}</label>
@@ -188,13 +205,14 @@ export function weightFormHTML(pig, weight) {
 /* ------------------------------------------------------------------ */
 /* vet visits                                                          */
 /* ------------------------------------------------------------------ */
-export function visitFormHTML(pigId, pigs, visit = null) {
+export function visitFormHTML(pigId, pigs, visit = null, lockPig = false) {
   const editing = !!(visit && visit.id);
   const chosenPig = (visit && visit.pigId) || pigId || (pigs[0] && pigs[0].id) || '';
+  const locked = !editing && lockPig ? pigs.find((p) => p.id === chosenPig) : null;
   return `${sheetHead(t(editing ? 'form.visit.edit_title' : 'form.visit.title'))}
   <form data-form="visit" data-id="${esc(visit && visit.id || '')}" data-pig="${esc(chosenPig)}" novalidate>
     <div class="field"><span class="field-label">${esc(t('form.symptom.pig'))}</span>
-      ${pigChoiceRows(pigs, chosenPig)}</div>
+      ${locked ? lockedPigRow(locked) : pigChoiceRows(pigs, chosenPig)}</div>
     <div class="field"><label for="visit-date">${esc(t('common.date'))}</label>
       <input id="visit-date" name="date" type="date" value="${esc(visit && visit.date || todayISO())}" max="${todayISO()}" required></div>
     <div class="field"><label for="visit-reason">${esc(t('form.visit.reason'))}</label>

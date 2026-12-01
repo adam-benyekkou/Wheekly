@@ -57,15 +57,20 @@ export async function viewWeigh() {
   const sums = {};
   for (const p of pigs) sums[p.id] = weightSummary(await weightsFor(p.id));
   const selected = pigs.find((p) => p.id === wanted) || pigs[0];
+  /* Came from a Chon's page (?pig=): the screen is already for that Chon,
+     so the picker is not asked again. Without a pig, the usual row shows. */
+  const locked = !!wanted && pigs.some((p) => p.id === wanted);
 
   return `<div class="page-head"><div>
       <h1>${esc(t('weigh.title'))}</h1>
       <p id="weigh-selected">${selectedLine(selected, sums[selected.id] || { latest: null })}</p>
     </div></div>
 
-    <div class="pig-choose" role="group" aria-label="${esc(t('weigh.pick'))}">
+    ${locked
+      ? `<div class="pig-locked" role="group" aria-label="${esc(t('weigh.pick'))}">${pigAvatar(selected, 'sm', { cls: 'pig-check-avatar' })}<span class="pig-check-name">${esc(selected.name)}</span></div>`
+      : `<div class="pig-choose" role="group" aria-label="${esc(t('weigh.pick'))}">
       ${pigs.map((p) => `<button type="button" data-weigh-pig="${esc(p.id)}" aria-pressed="${p.id === selected.id}">${pigAvatar(p, 'md')}<span>${esc(p.name)}</span></button>`).join('')}
-    </div>
+    </div>`}
 
     <div class="weigh-card">
       <div class="weigh-label"><label for="grams">${esc(t('weigh.grams'))}</label><span class="edit">${esc(t('weigh.tap_edit'))}</span></div>

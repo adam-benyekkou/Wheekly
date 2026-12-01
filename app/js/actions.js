@@ -112,9 +112,10 @@ export async function deletePig(pigId) {
 /* ------------------------------------------------------------------ */
 /* care                                                                */
 /* ------------------------------------------------------------------ */
-export async function openTaskForm(taskId = '') {
+export async function openTaskForm(taskId = '', pigId = '') {
   const [task, pigs] = await Promise.all([taskId ? db.get('tasks', taskId) : null, getPigs()]);
-  openSheet(taskFormHTML(task, pigs), task ? taskTitle(task) : t('form.task.new_title'));
+  const lockedPig = !task && pigId ? pigs.find((p) => p.id === pigId) || null : null;
+  openSheet(taskFormHTML(task, pigs, lockedPig), task ? taskTitle(task) : t('form.task.new_title'));
 }
 
 export async function saveTask(form) {
@@ -355,7 +356,9 @@ export async function deleteTask(taskId) {
 export async function openSymptomForm(pigId = '') {
   const pigs = await getPigs();
   if (!pigs.length) { toast(t('toast.add_pig_first')); return; }
-  openSheet(symptomFormHTML(pigId || pigs[0].id, pigs), t('form.symptom.new_title'));
+  const known = !!pigId && pigs.some((p) => p.id === pigId);
+  const chosen = known ? pigId : (pigId ? '' : pigs[0].id);
+  openSheet(symptomFormHTML(chosen, pigs, null, known), t('form.symptom.new_title'));
 }
 
 export async function editSymptom(symptomId) {
@@ -495,7 +498,9 @@ export async function deleteSymptom(symptomId) {
 export async function openVisitForm(pigId = '') {
   const pigs = await getPigs();
   if (!pigs.length) { toast(t('toast.add_pig_first')); return; }
-  openSheet(visitFormHTML(pigId || pigs[0].id, pigs), t('form.visit.title'));
+  const known = !!pigId && pigs.some((p) => p.id === pigId);
+  const chosen = known ? pigId : (pigId ? '' : pigs[0].id);
+  openSheet(visitFormHTML(chosen, pigs, null, known), t('form.visit.title'));
 }
 
 export async function editVisit(visitId) {

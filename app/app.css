@@ -598,6 +598,8 @@ html{scroll-padding-bottom:104px}
   cursor:pointer;font-size:var(--fs-meta);font-weight:700;text-transform:none;letter-spacing:0;
   transition:background-color var(--dur) var(--ease),border-color var(--dur) var(--ease),transform var(--dur) var(--ease);
 }
+.pig-locked{display:flex;align-items:center;gap:var(--s3);min-height:52px;padding:var(--s2) var(--s3);margin-top:var(--s2);background:var(--bg-alt);border:1px solid var(--border);border-radius:var(--r-md);font-size:var(--fs-meta);font-weight:700;color:var(--text)}
+.pig-locked .pig-check-avatar{flex:0 0 auto;background:var(--surface);color:var(--text-soft);font-size:var(--fs-meta);font-weight:800;text-transform:uppercase}
 .pig-check input{
   position:absolute;inset-inline-start:var(--s3);top:50%;
   inline-size:1px;block-size:1px;margin:0;opacity:0;appearance:none;-webkit-appearance:none;

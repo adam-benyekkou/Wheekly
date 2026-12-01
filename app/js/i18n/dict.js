@@ -146,7 +146,6 @@ export const DICT = {
     'pig.new_dossier': 'Nouveau suivi photo',
     'pig.full_timeline': 'Ouvrir toute la chronologie',
     'pig.vet_costs': 'Véto et frais',
-    'pig.add_visit': 'Ajouter une visite',
     'pig.no_visits': 'Aucune visite notée.',
     'pig.add_visit_btn': 'Ajouter une visite véto',
     'pig.export_pdf': 'Exporter l’historique PDF',
@@ -154,7 +153,6 @@ export const DICT = {
     'pig.invoice': 'facture',
     'pig.visit': 'Visite',
     'pig.edit_visit_aria': 'Modifier la visite : {reason}',
-    'pig.notice': 'Wheekly garde une trace, pas un diagnostic. Si quelque chose t’inquiète, appelle ton vétérinaire.',
     'pig.dossier_meta_days': {
       one: ' · {n} jour depuis le jour 0',
       other: ' · {n} jours depuis le jour 0',
@@ -791,7 +789,6 @@ export const DICT = {
     'pig.new_dossier': 'New symptom dossier',
     'pig.full_timeline': 'Open the full timeline',
     'pig.vet_costs': 'Vet & costs',
-    'pig.add_visit': 'Add visit',
     'pig.no_visits': 'No visits logged.',
     'pig.add_visit_btn': 'Add a vet visit',
     'pig.export_pdf': 'Export the PDF history',
@@ -799,7 +796,6 @@ export const DICT = {
     'pig.invoice': 'invoice',
     'pig.visit': 'Visit',
     'pig.edit_visit_aria': 'Edit visit: {reason}',
-    'pig.notice': 'Wheekly keeps a record, not a diagnosis. If something worries you, call your vet.',
     'pig.dossier_meta_days': { one: ' · {n} day since Day 0', other: ' · {n} days since Day 0' },
     'pig.started': 'started {date}',
 

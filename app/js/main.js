@@ -144,7 +144,7 @@ document.addEventListener('click', async (e) => {
       case 'open-pig-form': e.preventDefault(); await actions.openPigForm(); return;
       case 'edit-pig': await actions.openPigForm(id.pig); return;
       case 'delete-pig': await actions.deletePig(id.pig); return;
-      case 'open-task-form': await actions.openTaskForm(); return;
+      case 'open-task-form': await actions.openTaskForm('', id.pig || ''); return;
       case 'edit-task': await actions.openTaskForm(id.task); return;
       case 'toggle-task-pause': await actions.toggleTaskPause(id.task); return;
       case 'toggle-task-archive': await actions.toggleTaskArchive(id.task); return;
