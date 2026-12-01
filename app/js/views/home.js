@@ -88,7 +88,7 @@ function pigQuickDone(group) {
   return `<div class="hero-pigs">${group.due.map((row) => `<button class="btn ghost sm hero-pig" type="button"
       data-action="complete-care" data-task="${esc(group.task.id)}" data-pig="${esc(row.pigId || '')}"
       aria-label="${esc(t('care.done_for_one_aria', { name: taskTitle(group.task), who: row.pigName }))}">
-      <span class="hero-pig-name">${esc(row.pigName)}</span>${icon('check')}
+      ${pigAvatar({ name: row.pigName, photo: row.pigPhoto }, 'xs')}<span class="hero-pig-name">${esc(row.pigName)}</span>${icon('check')}
     </button>`).join('')}</div>`;
 }
 

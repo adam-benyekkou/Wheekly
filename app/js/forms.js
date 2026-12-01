@@ -3,12 +3,24 @@
    Every value that comes from the database is escaped: the same markup is
    used for records restored from an imported backup. Labels come from the
    active language; the text a person typed is never translated. */
-import { sheetHead, icon, blobURL } from './ui.js';
+import { sheetHead, icon, blobURL, pigAvatar } from './ui.js';
 import { esc } from './text.js';
 import { todayISO, everyTitle, normalizeEvery, taskEvery, taskTitle, isValidISODate } from './model.js';
 import { t } from './i18n/index.js';
 
 const optional = () => `<span class="muted label-plain">${esc(t('common.optional'))}</span>`;
+
+/* Picking the Chon a dossier or a visit belongs to. A native <select> cannot
+   show a photo, so the same .pig-check rows as the care scope carry the face.
+   The radios keep the `pigId` field every form already reads. */
+function pigChoiceRows(pigs, chosen, disabled = false) {
+  return `<div class="pig-checks" role="radiogroup">${pigs.map((p) => `<label class="pig-check">
+            <input type="radio" name="pigId" value="${esc(p.id)}" ${p.id === chosen ? 'checked' : ''} ${disabled ? 'disabled' : ''} required>
+            ${pigAvatar(p, 'xs', { cls: 'pig-check-avatar' })}
+            <span class="pig-check-name">${esc(p.name)}</span>
+            <span class="pig-check-mark" aria-hidden="true">${icon('check')}</span>
+          </label>`).join('')}</div>`;
+}
 
 /* ------------------------------------------------------------------ */
 /* pig                                                                 */
@@ -89,7 +101,7 @@ export function taskFormHTML(task = null, pigs = []) {
         <div class="pig-checks" id="task-pigs">
           ${pigs.length ? pigs.map((p) => `<label class="pig-check">
             <input type="checkbox" name="pigIds" value="${esc(p.id)}" ${chosen.includes(p.id) ? 'checked' : ''}>
-            <span class="pig-check-avatar" aria-hidden="true">${esc((p.name || '?').trim().charAt(0).toUpperCase())}</span>
+            ${pigAvatar(p, 'xs', { cls: 'pig-check-avatar' })}
             <span class="pig-check-name">${esc(p.name)}</span>
             <span class="pig-check-mark" aria-hidden="true">${icon('check')}</span>
           </label>`).join('') : `<span class="tiny muted">${esc(t('form.task.no_pig_chip'))}</span>`}
@@ -121,8 +133,8 @@ export function symptomFormHTML(pigId, pigs, symptom = null) {
   const chosenPig = (symptom && symptom.pigId) || pigId || (pigs[0] && pigs[0].id) || '';
   return `${sheetHead(t(editing ? 'form.symptom.edit_title' : 'form.symptom.new_title'))}
   <form data-form="symptom" data-id="${esc(symptom && symptom.id || '')}" data-pig="${esc(chosenPig)}" novalidate>
-    <div class="field"><label for="sym-pig">${esc(t('form.symptom.pig'))}</label>
-      <select id="sym-pig" name="pigId" required ${editing ? 'disabled' : ''}>${pigs.map((p) => `<option value="${esc(p.id)}" ${p.id === chosenPig ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select></div>
+    <div class="field"><span class="field-label">${esc(t('form.symptom.pig'))}</span>
+      ${pigChoiceRows(pigs, chosenPig, editing)}</div>
     <div class="field"><label for="sym-title">${esc(t('form.symptom.what'))}</label>
       <input id="sym-title" name="title" type="text" required maxlength="80" placeholder="${esc(t('form.symptom.what_ph'))}" autocomplete="off" value="${esc(symptom && symptom.title || '')}"></div>
     <div class="field"><label for="sym-date">${esc(t('form.symptom.day0'))}</label>
@@ -181,8 +193,8 @@ export function visitFormHTML(pigId, pigs, visit = null) {
   const chosenPig = (visit && visit.pigId) || pigId || (pigs[0] && pigs[0].id) || '';
   return `${sheetHead(t(editing ? 'form.visit.edit_title' : 'form.visit.title'))}
   <form data-form="visit" data-id="${esc(visit && visit.id || '')}" data-pig="${esc(chosenPig)}" novalidate>
-    <div class="field"><label for="visit-pig">${esc(t('form.symptom.pig'))}</label>
-      <select id="visit-pig" name="pigId" required>${pigs.map((p) => `<option value="${esc(p.id)}" ${p.id === chosenPig ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select></div>
+    <div class="field"><span class="field-label">${esc(t('form.symptom.pig'))}</span>
+      ${pigChoiceRows(pigs, chosenPig)}</div>
     <div class="field"><label for="visit-date">${esc(t('common.date'))}</label>
       <input id="visit-date" name="date" type="date" value="${esc(visit && visit.date || todayISO())}" max="${todayISO()}" required></div>
     <div class="field"><label for="visit-reason">${esc(t('form.visit.reason'))}</label>

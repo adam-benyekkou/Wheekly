@@ -113,6 +113,7 @@ export async function renderWeighFeedback(pigId) {
   const sum = weightSummary(pts);
   box.innerHTML = `<div class="card saved-card">
     <div class="saved-line"><span class="saved-check" aria-hidden="true">${icon('check')}</span>
+      ${pigAvatar(pig, 'xs')}
       <div class="grow"><b>${esc(pig.name)} — ${sum.latest ? fmtGrams(sum.latest.grams) + ' g' : ''}</b>
         <span class="tiny muted">${esc(t('weigh.saved', { date: sum.latest ? fmtDate(sum.latest.at) : '' }))}</span></div>
       ${deltaChip(sum.delta)}

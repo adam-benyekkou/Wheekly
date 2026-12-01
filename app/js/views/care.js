@@ -4,7 +4,7 @@
    single-pig tasks stay plain rows. */
 import { careRows, getPigs } from '../db.js';
 import { esc } from '../text.js';
-import { icon, emit } from '../ui.js';
+import { icon, emit, pigAvatar } from '../ui.js';
 import { careLabel, everyLabel, fmtShort, groupCareRows, taskEvery, taskTitle, todayISO } from '../model.js';
 import { t } from '../i18n/index.js';
 
@@ -46,9 +46,14 @@ export function careRowHTML(row, opts = {}) {
   const meta = isHouse
     ? `${t('care.household')} · ${everyText(row.task)}`
     : `${row.pigName} · ${everyText(row.task)}`;
+  /* A per-pig row speaks for one Chon: their face sits in the icon slot, the
+     task's own icon rides on its shoulder so the category is still readable. */
+  const mark = row.pigId
+    ? `<span class="care-av">${pigAvatar({ name: row.pigName, photo: row.pigPhoto }, 'xs', { cls: 'care-av-face' })}<span class="care-av-badge" aria-hidden="true">${icon(row.task.icon || 'heart')}</span></span>`
+    : `<span class="care-icon" aria-hidden="true">${icon(row.task.icon || 'heart')}</span>`;
   return `<div class="care-row ${row.state === 'overdue' && !row.task.archivedAt ? 'overdue' : ''}" data-row="${esc(row.task.id)}:${esc(row.pigId || '')}">
     <button type="button" class="care-main" data-action="edit-task" data-task="${esc(row.task.id)}" aria-label="${esc(t('care.open_aria', { name: title }))}">
-      <span class="care-icon" aria-hidden="true">${icon(row.task.icon || 'heart')}</span>
+      ${mark}
       <span class="grow">
         <b>${esc(title)}</b>
         <span class="meta">${esc(meta)}</span>
@@ -77,6 +82,8 @@ export function careGroupHTML(group, opts = {}) {
   const pending = due.length ? due : group.rows;
   const names = (due.length ? group.dueNames : group.pigNames).join(', ');
   const doneToday = group.doneToday || [];
+  const faces = pending.slice(0, 3).map((r) => pigAvatar({ name: r.pigName, photo: r.pigPhoto }, 'xs')).join('');
+  const extra = pending.length > 3 ? `<span class="avatar xs more" aria-hidden="true">+${pending.length - 3}</span>` : '';
   const id = `care-kids-${esc(task.id)}`;
   return `<div class="care-block" data-group-block="${esc(task.id)}">
     <div class="care-row care-group-row ${group.state === 'overdue' ? 'overdue' : ''}">
@@ -86,7 +93,7 @@ export function careGroupHTML(group, opts = {}) {
           aria-expanded="false" aria-controls="${id}" aria-label="${esc(t('care.show_pigs_aria', { name: title }))}">
           <span class="grow">
             <b>${esc(title)}</b>
-            <span class="meta care-names">${esc(`${names} · ${everyText(task)}`)}</span>
+            <span class="meta care-names"><span class="avatar-stack" aria-hidden="true">${faces}${extra}</span>${esc(`${names} · ${everyText(task)}`)}</span>
             <span class="due-line ${group.state}">${esc(label)}</span>
           </span>
           <span class="care-chevron group-chevron" aria-hidden="true">${icon('chevron')}</span>

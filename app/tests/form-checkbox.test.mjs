@@ -18,11 +18,13 @@ const block = (selector) => {
   return m ? m[1] : '';
 };
 
-test('the care form keeps a real checkbox for every Chon', () => {
+test('the care form keeps a real checkbox for every Chon, with their face', () => {
   assert.match(forms, /<label class="pig-check">\s*<input type="checkbox" name="pigIds"/);
   assert.match(forms, /class="pig-check-name"/);
   assert.match(forms, /class="pig-check-mark"/);
-  assert.match(forms, /class="pig-check-avatar"/);
+  /* the initial-only disc is gone: the row renders the shared avatar */
+  assert.match(forms, /pigAvatar\(p, 'xs', \{ cls: 'pig-check-avatar' \}\)/);
+  assert.doesNotMatch(forms, /pig-check-avatar" aria-hidden="true">\$\{esc\(\(p\.name/);
 });
 
 test('the checkbox is hidden from sight but not from the keyboard or a reader', () => {

@@ -267,10 +267,16 @@ main{padding:var(--s3) var(--pad) 0;outline:none}
   font-weight:900;font-size:1.25rem;flex:0 0 auto;
 }
 .avatar img{width:100%;height:100%;object-fit:cover;display:block}
+.avatar.xs{width:32px;height:32px;font-size:.9rem}
 .avatar.sm{width:36px;height:36px;font-size:.95rem}
 .avatar.md{width:56px;height:56px;font-size:1.3rem}
 .avatar.lg{width:76px;height:76px;font-size:1.9rem}
 .avatar.xl{width:76px;height:76px;font-size:1.9rem}
+/* several Chons on one line: overlapping faces, never wider than three */
+.avatar-stack{display:inline-flex;align-items:center;vertical-align:middle;margin-right:var(--s2)}
+.avatar-stack .avatar{margin-left:-7px;box-shadow:0 0 0 2px var(--surface)}
+.avatar-stack .avatar:first-child{margin-left:0}
+.avatar-stack .avatar.more{background:var(--bg-alt);color:var(--text-soft);font-size:.75rem}
 
 /* the herd rail: cards with the weight and its delta, not truncated chips */
 .rail{display:flex;gap:var(--s2);overflow-x:auto;padding:2px 0 var(--s2);scrollbar-width:none;margin:0 calc(var(--pad) * -1);padding-left:var(--pad);padding-right:var(--pad)}
@@ -433,6 +439,13 @@ html{scroll-padding-bottom:104px}
   display:grid;place-items:center;flex:0 0 auto;color:var(--text);
 }
 .care-icon svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+/* one Chon's face where the task icon used to be; the icon becomes a badge */
+.care-av{position:relative;flex:0 0 auto;width:36px;height:36px;display:grid;place-items:center}
+.care-av-badge{
+  position:absolute;right:-3px;bottom:-3px;width:18px;height:18px;border-radius:50%;
+  background:var(--surface);border:1px solid var(--border);display:grid;place-items:center;color:var(--text-soft);
+}
+.care-av-badge svg{width:11px;height:11px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .care-row .grow{flex:1;min-width:0;padding:var(--s2) 0}
 .care-row b{display:block;font-size:var(--fs-title);font-weight:var(--fw-head);letter-spacing:-.005em}
 .care-row .meta{display:block;font-size:var(--fs-meta);color:var(--text-soft);font-weight:400;overflow-wrap:anywhere;margin-top:1px}
@@ -539,7 +552,7 @@ html{scroll-padding-bottom:104px}
 
 /* ---------- forms ---------- */
 .field{margin-bottom:var(--s4)}
-.field label{display:block;font-size:var(--fs-label);font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--text-soft);margin-bottom:var(--s2)}
+.field label,.field .field-label{display:block;font-size:var(--fs-label);font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--text-soft);margin-bottom:var(--s2)}
 .field input[type=text],.field input[type=number],.field input[type=date],.field input[type=color],.field select,.field textarea{
   width:100%;border:1.5px solid var(--border-strong);background:var(--surface);border-radius:var(--r-md);
   padding:var(--s3) var(--s4);font-family:inherit;font-size:1.0625rem;font-weight:600;color:var(--text);min-height:52px;
@@ -589,11 +602,7 @@ html{scroll-padding-bottom:104px}
   position:absolute;inset-inline-start:var(--s3);top:50%;
   inline-size:1px;block-size:1px;margin:0;opacity:0;appearance:none;-webkit-appearance:none;
 }
-.pig-check-avatar{
-  flex:0 0 auto;width:32px;height:32px;border-radius:var(--r-pill);
-  display:grid;place-items:center;background:var(--bg-alt);color:var(--text-soft);
-  font-size:var(--fs-meta);font-weight:800;text-transform:uppercase;
-}
+.pig-check-avatar{flex:0 0 auto;background:var(--bg-alt);color:var(--text-soft);font-size:var(--fs-meta);font-weight:800;text-transform:uppercase}
 .pig-check-name{flex:1 1 auto;min-width:0;overflow-wrap:anywhere;color:var(--text)}
 .pig-check-mark{
   flex:0 0 auto;width:30px;height:30px;border-radius:var(--r-sm);
@@ -622,6 +631,8 @@ html{scroll-padding-bottom:104px}
 .row-check{display:flex;align-items:center;gap:var(--s3);font-weight:700;font-size:var(--fs-meta);text-transform:none;letter-spacing:0;color:var(--text);min-height:48px}
 .row-check input{width:22px;height:22px;accent-color:var(--accent)}
 .confirm-list{margin:var(--s3) 0;padding-left:var(--s5);font-size:var(--fs-meta);line-height:1.6}
+.confirm-who{display:flex;align-items:center;gap:var(--s3);margin-bottom:var(--s2)}
+.confirm-who b{font-size:var(--fs-title);font-weight:var(--fw-head)}
 .confirm-body{font-size:var(--fs-meta)}
 .checkin-list{display:flex;flex-direction:column;gap:var(--s3)}
 .checkin{display:flex;align-items:center;gap:var(--s3)}
@@ -835,7 +846,7 @@ hr.sep{border:0;border-top:1px solid var(--rule);margin:var(--s4) 0}
 /* Two per line at 320 px; `.next-action .btn` asks for 100 % width, so the
    per-pig taps opt out explicitly. */
 .next-action .hero-pig{width:auto;flex:1 1 auto;min-width:0;max-width:47%;min-height:48px;padding:0 var(--s4);gap:var(--s2);justify-content:space-between}
-.hero-pig .hero-pig-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hero-pig .hero-pig-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1 1 auto;min-width:0;text-align:left}
 .hero-pig svg{width:16px;height:16px;flex:0 0 auto}
 /* Under 340 px two chips per line leave ~76 px for a name: the names would
    be cut. One tap per line instead, full width, nothing truncated. */

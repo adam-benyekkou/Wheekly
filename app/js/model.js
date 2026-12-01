@@ -147,7 +147,7 @@ export function taskTargets(task, pigs) {
   if (task.scope === 'household') return [{ id: null, name: t('care.household'), createdAt: null }];
   const ids = Array.isArray(task.pigIds) ? task.pigIds : [];
   const list = ids.length ? pigs.filter((p) => ids.includes(p.id)) : pigs;
-  return list.map((p) => ({ id: p.id, name: p.name, createdAt: p.createdAt || null }));
+  return list.map((p) => ({ id: p.id, name: p.name, photo: p.photo || null, createdAt: p.createdAt || null }));
 }
 
 /**
@@ -210,7 +210,7 @@ export function computeCareRows({ tasks, pigs, logs, today = todayISO(), include
       const anchored = !!firstDue && delta <= 0;
       if (anchored) delta = 0;
       rows.push({
-        task, pigId: target.id, pigName: target.name,
+        task, pigId: target.id, pigName: target.name, pigPhoto: target.photo || null,
         last, due, delta,
         state: task.paused ? 'paused' : (anchored ? 'today' : dueState(delta)),
         hasLog: !!last,

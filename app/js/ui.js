@@ -17,17 +17,10 @@ export { uid };
 /* ------------------------------------------------------------------ */
 /* object URLs                                                         */
 /* ------------------------------------------------------------------ */
-let liveUrls = [];
-export function blobURL(blob) {
-  if (!blob) return '';
-  const url = URL.createObjectURL(blob);
-  liveUrls.push(url);
-  return url;
-}
-export function revokeUrls() {
-  liveUrls.forEach((u) => URL.revokeObjectURL(u));
-  liveUrls = [];
-}
+import { blobURL, revokeUrls } from './bloburls.js';
+export { blobURL, revokeUrls };
+/* one avatar component for every Chon, everywhere */
+export { pigAvatar } from './avatar.js';
 
 /* ------------------------------------------------------------------ */
 /* tiny event bus (data layer never imports views)                     */
@@ -143,15 +136,6 @@ export function icon(name, cls = '') {
 /* ------------------------------------------------------------------ */
 /* small render helpers                                                */
 /* ------------------------------------------------------------------ */
-export function pigAvatar(pig, size = '') {
-  const cls = 'avatar' + (size ? ' ' + size : '');
-  if (pig && pig.photo instanceof Blob) {
-    return `<span class="${cls}"><img src="${blobURL(pig.photo)}" alt=""></span>`;
-  }
-  const initial = pig && pig.name ? pig.name.trim().charAt(0).toUpperCase() : '?';
-  return `<span class="${cls}" aria-hidden="true">${esc(initial)}</span>`;
-}
-
 export function pageHead(title, sub) {
   return `<div class="page-head"><div><h1>${esc(title)}</h1>${sub ? `<p>${esc(sub)}</p>` : ''}</div></div>`;
 }

@@ -5,7 +5,7 @@
    silent no-op. Labels are translated; the text a person typed is not. */
 import { db, getPigs, seedDefaults, STORES, careRowFor, careRows } from './db.js';
 import { esc } from './text.js';
-import { toast, openSheet, closeSheet, compressImage, emit, uid, confirmSheet, guarded, sheetHead } from './ui.js';
+import { toast, openSheet, closeSheet, compressImage, emit, uid, confirmSheet, guarded, sheetHead, pigAvatar } from './ui.js';
 import { pigFormHTML, taskFormHTML, symptomFormHTML, checkinFormHTML, visitFormHTML, weightFormHTML } from './forms.js';
 import { todayISO, normalizeEvery, isValidISODate, isValidId, isValidFrequencyInput, taskEvery, everyLabel, fmtDate, fmtGrams, weightGuard, taskTitle } from './model.js';
 import { renderWeighFeedback, renderWeighToday, refreshWeigh } from './views/weigh.js';
@@ -73,7 +73,8 @@ export async function deletePig(pigId) {
     for (const s of symptoms) photos.push(...await db.byIndex('photos', 'symptomId', s.id));
     const ok = await confirmSheet({
       title: t('confirm.delete_pig_title', { name: pig.name }),
-      body: `<p>${esc(t('confirm.delete_pig_body'))}</p>
+      body: `<div class="confirm-who">${pigAvatar(pig, 'sm')}<b>${esc(pig.name)}</b></div>
+        <p>${esc(t('confirm.delete_pig_body'))}</p>
         <ul class="confirm-list">
           <li>${esc(t('confirm.weigh_count', { n: weights.length }))}</li>
           <li>${esc(t('confirm.visit_count', { n: visits.length }))}</li>
