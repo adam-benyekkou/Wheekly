@@ -9,6 +9,7 @@ import {
 import { t } from '../i18n/index.js';
 import { careRowHTML } from './care.js';
 import { getCurrency } from '../prefs.js';
+import { notWeighedPill } from '../empty-state.js';
 
 const SEGMENTS = [
   ['weight', 'pig.seg.weight', 'scale'],
@@ -66,6 +67,7 @@ export async function viewPig(id) {
   const due = rows.filter((row) => row.state === 'overdue' || row.state === 'today');
   const total = visits.reduce((acc, v) => acc + (Number(v.cost) || 0), 0);
   visits.sort((a, b) => String(b.date).localeCompare(String(a.date)));
+  const freshPill = notWeighedPill(sum);
 
   const head = `<a class="link back-link" href="#/pigs">${esc(t('common.back'))}</a>
   <div class="pig-hero">
@@ -73,6 +75,7 @@ export async function viewPig(id) {
     <div class="pig-hero-main">
       <h1>${esc(pig.name)}</h1>
       <p class="meta">${esc(age || t('pig.age_unknown'))}${pig.birthdate ? ' · ' + esc(t('pig.born', { date: fmtDate(pig.birthdate) })) : ''}</p>
+      ${freshPill ? `<p class="hero-tags">${freshPill}</p>` : ''}
     </div>
   </div>
   <div class="hero-actions">

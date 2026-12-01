@@ -762,7 +762,7 @@ export const DICT = {
     'pigs.empty': 'No pigs yet. Add the first one: a name and a photo is plenty.',
     'pigs.no_weight': 'no weight yet',
     'pigs.last_weigh': 'weigh-in',
-    'pigs.new': 'new',
+    'pigs.new': 'not weighed yet',
 
     'pig.age_unknown': 'age unknown',
     'pig.born': 'born {date}',

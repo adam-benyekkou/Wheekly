@@ -704,6 +704,11 @@ hr.sep{border:0;border-top:1px solid var(--rule);margin:var(--s4) 0}
 .pig-hero-main{min-width:0;flex:1}
 .pig-hero h1{margin:0 0 2px;font-size:2.125rem;overflow-wrap:anywhere}
 .pig-hero .meta{color:var(--text-soft);font-weight:600;font-size:var(--fs-meta)}
+/* "Pas encore pesé" belongs to the pig's page, never to the list card. */
+.hero-tags{display:flex;flex-wrap:wrap;gap:var(--s2);margin:var(--s2) 0 0}
+/* At 320 px with 150 % text the label is wider than the name column:
+   it wraps inside its pill rather than spilling over the avatar. */
+.hero-tags .pill{white-space:normal;max-width:100%}
 .hero-actions{display:flex;flex-wrap:wrap;gap:var(--s2);margin-top:var(--s3)}
 .hero-actions .btn{flex:1 1 auto;min-height:52px}
 .pig-notes{font-size:var(--fs-meta);color:var(--text-soft);margin:0 0 var(--s4)}
@@ -752,9 +757,11 @@ hr.sep{border:0;border-top:1px solid var(--rule);margin:var(--s4) 0}
 .start-card p{font-size:var(--fs-meta)}
 .empty-art.big{width:76px;height:76px;background:var(--accent-soft);color:var(--accent-soft-ink)}
 .empty-art.big svg{width:36px;height:36px}
-.calm-card{display:flex;align-items:center;gap:var(--s4);padding:var(--s4) var(--s5);background:var(--surface-alt);border:0}
+.calm-card{display:flex;align-items:center;gap:var(--s4);padding:var(--s4) var(--s5);background:var(--surface-alt);border:0;flex-wrap:wrap}
 .calm-card .empty-art{margin:0;flex:0 0 auto}
-.calm-card b{font-size:var(--fs-title)}
+.calm-card b{font-size:var(--fs-title);min-width:0;overflow-wrap:anywhere}
+/* The title stands alone; "Peser" is the only way out of a calm day. */
+.calm-card .calm-weigh{margin-left:auto;display:inline-flex;align-items:center;min-height:48px}
 .count-dot{
   display:inline-grid;place-items:center;min-width:24px;height:24px;padding:0 var(--s2);
   border-radius:var(--r-pill);background:var(--accent);color:var(--accent-ink);
