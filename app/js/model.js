@@ -559,6 +559,231 @@ export function weightGuard(points, grams, maxRatio = 0.10) {
 }
 
 /* ------------------------------------------------------------------ */
+/* health concerns, treatments and how long things have lasted         */
+/* ------------------------------------------------------------------ */
+
+/**
+ * A treatment is free text on purpose: Wheekly keeps a log, it never suggests
+ * a dose or a schedule. These are the only limits — field lengths — so a long
+ * name wraps instead of overflowing, and nothing is ever prefilled.
+ */
+export const TREATMENT_LIMITS = { name: 80, dose: 60, form: 60, frequency: 80, notes: 600 };
+export const TREATMENT_STATUSES = ['active', 'done'];
+
+/** Last day of a treatment: an explicit end, else start + its day count. */
+export function treatmentEnd(treatment) {
+  if (!treatment) return null;
+  if (isValidISODate(treatment.endDate)) return treatment.endDate;
+  const days = Number(treatment.durationDays);
+  if (Number.isInteger(days) && days >= 1 && isValidISODate(treatment.startDate)) {
+    return addDays(treatment.startDate, days);
+  }
+  return null;
+}
+
+/**
+ * 'active' or 'done'. A manually finished treatment stays done; otherwise the
+ * end date decides once the day is past. Nothing is written here.
+ */
+export function treatmentStatus(treatment, today = todayISO()) {
+  if (!treatment) return 'done';
+  if (treatment.status === 'done') return 'done';
+  const end = treatmentEnd(treatment);
+  if (end && String(today) > end) return 'done';
+  return 'active';
+}
+
+export function treatmentIsActive(treatment, today = todayISO()) {
+  return treatmentStatus(treatment, today) === 'active';
+}
+
+/** "6 jours", "3 semaines", "4 mois", "1 an" — plural-safe, no NaN. */
+export function durationLabel(days, lang = getLocale()) {
+  const n = Math.max(1, Math.round(Number(days) || 1));
+  if (n < 14) return t('duration.days', { n }, lang);
+  if (n < 60) return t('duration.weeks', { n: Math.max(2, Math.round(n / 7)) }, lang);
+  if (n < 365) return t('duration.months', { n: Math.max(2, Math.round(n / 30.44)) }, lang);
+  return t('duration.years', { n: Math.max(1, Math.round(n / 365)) }, lang);
+}
+
+/**
+ * "depuis 6 jours" / "depuis aujourd'hui" / "dans 3 jours" / "depuis le
+ * 12 nov.". Day one is the start day itself, so a treatment begun today reads
+ * "depuis aujourd'hui", never "depuis 1 jour". Past 60 days the exact date
+ * says more than a rounded month.
+ */
+export function sinceLabel(startISO, today = todayISO(), lang = getLocale()) {
+  if (!isValidISODate(startISO)) return null;
+  const delta = daysBetween(startISO, today);
+  if (delta < 0) return t('duration.starts_in', { d: durationLabel(-delta, lang) }, lang);
+  if (delta === 0) return t('duration.since_today', {}, lang);
+  const days = delta + 1;
+  /* Past a year the exact date says more than "13 mois". */
+  if (days >= 365) return t('duration.since_date', { date: fmtShort(startISO, lang) }, lang);
+  return t('duration.since', { d: durationLabel(days, lang) }, lang);
+}
+
+/** Whole days a start/end pair covers; the two dates count once. */
+export function spanDays(startISO, endISO) {
+  if (!isValidISODate(startISO) || !isValidISODate(endISO)) return null;
+  return Math.max(1, daysBetween(startISO, endISO));
+}
+
+/** "du 12 nov. au 20 nov. · 8 jours" — read-only, never a judgement. */
+export function spanLabel(startISO, endISO, lang = getLocale()) {
+  const days = spanDays(startISO, endISO);
+  if (!days) return null;
+  return t('duration.from_to', {
+    start: fmtShort(startISO, lang),
+    end: fmtShort(endISO, lang),
+    d: durationLabel(days, lang),
+  }, lang);
+}
+
+/** The "since / how long" line of one health concern. */
+export function concernTiming(concern, today = todayISO(), lang = getLocale()) {
+  if (!concern) return null;
+  const start = concern.startDate || concern.date;
+  if (concern.status === 'resolved') {
+    const end = String(concern.resolvedAt || today).slice(0, 10);
+    return { state: 'done', label: spanLabel(start, end, lang) || sinceLabel(start, today, lang) };
+  }
+  return { state: 'open', label: sinceLabel(start, today, lang) };
+}
+
+/** Structured frequency fallback when only "N times a day" was chosen. */
+export function perDayLabel(n, lang = getLocale()) {
+  const count = Math.min(24, Math.max(1, Math.round(Number(n) || 1)));
+  return t('treatment.per_day', { n: count }, lang);
+}
+
+/** What the person typed for the frequency, else the structured count. */
+export function treatmentFrequency(treatment, lang = getLocale()) {
+  const free = String(treatment && treatment.frequency || '').trim();
+  if (free) return free;
+  if (treatment && Number(treatment.perDay) >= 1) return perDayLabel(treatment.perDay, lang);
+  return '';
+}
+
+/**
+ * Everything the UI needs about a treatment's timeline:
+ *  - active with an end: "depuis 4 jours, jour 4 sur 10" + "il reste 3 jours";
+ *  - active without one: "depuis 4 jours";
+ *  - done: "du 2 déc. au 12 déc. · 10 jours".
+ * No phrase ever judges the length.
+ */
+export function treatmentTiming(treatment, today = todayISO(), lang = getLocale()) {
+  const state = treatmentStatus(treatment, today);
+  const start = treatment && treatment.startDate;
+  const end = treatmentEnd(treatment);
+  if (!isValidISODate(start)) return { state, since: null, day: null, total: null, remaining: null, span: null };
+  const since = sinceLabel(start, today, lang);
+  if (state === 'done') {
+    return {
+      state, since: null, day: null, total: end ? spanDays(start, end) : null,
+      remaining: 0, span: end ? spanLabel(start, end, lang) : since,
+    };
+  }
+  if (end) {
+    const total = Math.max(1, spanDays(start, end) || 1);
+    const day = Math.min(total, Math.max(1, daysBetween(start, today) + 1));
+    const left = daysBetween(today, end);
+    return {
+      state, since, day, total,
+      remaining: left,
+      remainingLabel: left <= 0 ? t('duration.last_day', {}, lang)
+        : t('duration.remaining', { n: left }, lang),
+      span: null,
+    };
+  }
+  return { state, since, day: null, total: null, remaining: null, span: null };
+}
+
+/** One line for a list: "Antibiotique · 0,5 ml · 2 fois par jour · jusqu'au 12 déc." */
+export function treatmentSummary(treatment, today = todayISO(), lang = getLocale()) {
+  if (!treatment) return '';
+  const state = treatmentStatus(treatment, today);
+  const end = treatmentEnd(treatment);
+  const parts = [
+    String(treatment.name || '').trim(),
+    String(treatment.dose || '').trim(),
+    treatmentFrequency(treatment, lang),
+  ].filter(Boolean);
+  if (end && state === 'active') parts.push(t('treatment.until', { date: fmtShort(end, lang) }, lang));
+  if (end && state === 'done') parts.push(t('treatment.done_on', { date: fmtShort(end, lang) }, lang));
+  return parts.join(' · ');
+}
+
+/** Live recap under the treatment form: "Pendant 10 jours, jusqu'au 12 déc." */
+export function treatmentRecap(fields = {}, lang = getLocale()) {
+  const start = isValidISODate(fields.startDate) ? fields.startDate : todayISO();
+  const days = Number(fields.durationDays);
+  const end = isValidISODate(fields.endDate) ? fields.endDate : null;
+  if (Number.isInteger(days) && days >= 1) {
+    return t('form.treatment.recap_days', {
+      n: days, date: fmtShort(addDays(start, days), lang),
+    }, lang);
+  }
+  if (end) return t('form.treatment.recap_end', { date: fmtShort(end, lang) }, lang);
+  return t('form.treatment.recap_open', {}, lang);
+}
+
+/** Active treatments of one concern (or of a Chon when concernId is null). */
+export function activeTreatments(treatments = [], today = todayISO()) {
+  return (treatments || []).filter((x) => treatmentStatus(x, today) === 'active');
+}
+
+/**
+ * Care rows minus the reminders whose treatment is over. A linked task is
+ * hidden at read time, so finishing a treatment never edits or deletes any
+ * other care task. Pure: the same rule runs in the app and in the tests.
+ */
+export function dropDoneTreatmentRows(rows = [], treatments = [], today = todayISO()) {
+  const doneIds = new Set((treatments || [])
+    .filter((x) => treatmentStatus(x, today) !== 'active')
+    .map((x) => x.id));
+  return (rows || []).filter((r) => !r.task.treatmentId || !doneIds.has(r.task.treatmentId));
+}
+
+/** Stable shape for a treatment read from a backup, old build or form. */
+export function normalizeTreatment(treatment = {}) {
+  const out = {
+    id: treatment.id,
+    pigId: treatment.pigId,
+    symptomId: treatment.symptomId || null,
+    name: String(treatment.name || '').trim(),
+    dose: String(treatment.dose || '').trim(),
+    form: String(treatment.form || '').trim(),
+    frequency: String(treatment.frequency || '').trim(),
+    perDay: Number.isInteger(Number(treatment.perDay)) && Number(treatment.perDay) >= 1
+      ? Math.min(24, Number(treatment.perDay)) : null,
+    startDate: isValidISODate(treatment.startDate) ? treatment.startDate : todayISO(),
+    endDate: isValidISODate(treatment.endDate) ? treatment.endDate : null,
+    durationDays: Number.isInteger(Number(treatment.durationDays)) && Number(treatment.durationDays) >= 1
+      ? Math.min(3650, Number(treatment.durationDays)) : null,
+    status: treatment.status === 'done' ? 'done' : 'active',
+    notes: String(treatment.notes || '').trim(),
+    remind: !!treatment.remind,
+    taskId: isValidId(treatment.taskId) ? treatment.taskId : null,
+    createdAt: typeof treatment.createdAt === 'string' ? treatment.createdAt : null,
+  };
+  return out;
+}
+
+/**
+ * v2 → v3 is additive: every existing store keeps its rows untouched, and a
+ * backup written before treatments simply gains an empty list. Pure; used by
+ * the import path and by tests.
+ */
+export function migrateSnapshotToV3(snapshot = {}) {
+  const out = { ...snapshot };
+  out.treatments = Array.isArray(snapshot.treatments)
+    ? snapshot.treatments.map((x) => normalizeTreatment(x))
+    : [];
+  return out;
+}
+
+/* ------------------------------------------------------------------ */
 /* backup validation (pure, unit tested)                               */
 /* ------------------------------------------------------------------ */
 
@@ -660,10 +885,28 @@ export function validateSnapshot(snapshot = {}) {
   rows('photos').forEach((p, i) => {
     if (!p || typeof p !== 'object') return add('photos', i, 'not_object');
     if (!isValidId(p.id)) add('photos', i, 'invalid_id');
-    if (!isValidId(p.symptomId)) add('photos', i, 'invalid symptom id');
+    if (!isValidId(p.symptomId)) add('photos', i, 'invalid symptomId');
     if (!isValidISODate(p.takenAt)) add('photos', i, 'invalid_date');
     if (!isBlob(p.blob)) add('photos', i, 'not_image');
     if (p.note != null && !isStr(p.note, 500)) add('photos', i, 'invalid_note');
+  });
+
+  rows('treatments').forEach((x, i) => {
+    if (!x || typeof x !== 'object') return add('treatments', i, 'not_object');
+    if (!isValidId(x.id)) add('treatments', i, 'invalid_id');
+    if (!isValidId(x.pigId)) add('treatments', i, 'invalid_pig_id');
+    if (x.symptomId != null && !isValidId(x.symptomId)) add('treatments', i, 'invalid_symptom_id');
+    if (!isStr(x.name, TREATMENT_LIMITS.name) || !x.name.trim()) add('treatments', i, 'missing_name');
+    if (x.dose != null && !isStr(x.dose, TREATMENT_LIMITS.dose)) add('treatments', i, 'invalid_dose');
+    if (x.form != null && !isStr(x.form, TREATMENT_LIMITS.form)) add('treatments', i, 'invalid_form');
+    if (x.frequency != null && !isStr(x.frequency, TREATMENT_LIMITS.frequency)) add('treatments', i, 'invalid_frequency');
+    if (x.perDay != null && (!Number.isInteger(x.perDay) || x.perDay < 1 || x.perDay > 24)) add('treatments', i, 'invalid_per_day');
+    if (!isValidISODate(x.startDate)) add('treatments', i, 'invalid_start_date');
+    if (x.endDate != null && !isValidISODate(x.endDate)) add('treatments', i, 'invalid_date');
+    if (x.durationDays != null && (!Number.isInteger(x.durationDays) || x.durationDays < 1 || x.durationDays > 3650)) add('treatments', i, 'invalid_duration');
+    if (!TREATMENT_STATUSES.includes(x.status)) add('treatments', i, 'invalid_status');
+    if (x.notes != null && !isStr(x.notes, TREATMENT_LIMITS.notes)) add('treatments', i, 'invalid_notes');
+    if (x.taskId != null && !isValidId(x.taskId)) add('treatments', i, 'invalid_task_id');
   });
 
   rows('visits').forEach((v, i) => {

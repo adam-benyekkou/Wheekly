@@ -1,12 +1,20 @@
 /* Wheekly — db.js
    IndexedDB access, schema and migrations. All data stays on this device. */
-import { uid, todayISO, migrateV1Snapshot, computeCareRows, migrateTaskNames } from './model.js';
+import { uid, todayISO, migrateV1Snapshot, computeCareRows, migrateTaskNames, dropDoneTreatmentRows } from './model.js';
 import { toast } from './ui.js';
 import { t } from './i18n/index.js';
 
 export const DB_NAME = 'wheekly';
-export const DB_VERSION = 2;
+export const DB_VERSION = 3;
 
+/* v3 schema notes
+   treatments: {id, pigId, symptomId|null, name, dose, form, frequency,
+                perDay|null, startDate, endDate|null, durationDays|null,
+                status:'active'|'done', notes, remind, taskId|null, createdAt}
+               Free text only: no dose is ever suggested. A treatment may hang
+               off a health concern (symptomId) or stand alone (vitamin C).
+               v3 only adds this store; every v2 row is left untouched.
+*/
 /* v2 schema notes
    tasks  : {id, name, icon, every:{n,unit}, scope:'household'|'pigs', pigIds:[], startDate,
              firstDue?, paused, archivedAt, isDefault, createdAt}
@@ -26,6 +34,7 @@ export const STORES = {
   symptoms: { keyPath: 'id', indexes: [['pigId'], ['date']] },
   photos: { keyPath: 'id', indexes: [['symptomId']] },
   visits: { keyPath: 'id', indexes: [['pigId'], ['date']] },
+  treatments: { keyPath: 'id', indexes: [['pigId'], ['symptomId']] },
 };
 
 let dbPromise = null;
@@ -186,8 +195,11 @@ export async function weightsFor(pigId) {
 }
 
 export async function careRows(includeArchived = false) {
-  const [pigs, tasks, logs] = await Promise.all([db.all('pigs'), db.all('tasks'), db.all('logs')]);
-  return computeCareRows({ tasks, pigs, logs, today: todayISO(), includeArchived });
+  const [pigs, tasks, logs, treatments] = await Promise.all([db.all('pigs'), db.all('tasks'), db.all('logs'), db.all('treatments')]);
+  const rows = computeCareRows({ tasks, pigs, logs, today: todayISO(), includeArchived });
+  /* A reminder created for a treatment disappears with it: the linked task
+     is filtered at read time, so no other care row is touched. */
+  return dropDoneTreatmentRows(rows, treatments, todayISO());
 }
 
 /** Recompute a single row after a check-in, for an in-place DOM update. */

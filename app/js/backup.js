@@ -10,7 +10,7 @@
    Any failure before step 5 leaves the existing log untouched; any failure
    inside step 5 aborts the transaction, which rolls every store back. */
 import { db, STORES } from './db.js';
-import { todayISO, migrateV1Snapshot, validateSnapshot, migrateTaskNames, normalizeBackupSettings } from './model.js';
+import { todayISO, migrateV1Snapshot, migrateSnapshotToV3, validateSnapshot, migrateTaskNames, normalizeBackupSettings } from './model.js';
 import { toast, confirmSheet, guarded } from './ui.js';
 import { esc } from './text.js';
 import { getTheme, setTheme } from './theme.js';
@@ -39,7 +39,7 @@ export async function exportBackup() {
   const exportedAt = new Date().toISOString();
   try { localStorage.setItem('wheekly.lastExport', exportedAt); } catch { /* storage blocked */ }
   const payload = {
-    app: 'wheekly', version: 2, exportedAt,
+    app: 'wheekly', version: 3, exportedAt,
     settings: readSettings(), data: {},
   };
   for (const name of Object.keys(STORES)) {
@@ -130,7 +130,10 @@ export async function prepareImport(parsed) {
     decoded[name] = await Promise.all(rows.map((row) => decodeRecord(row)));
   }
   const isV1 = !parsed.version || Number(parsed.version) < 2;
-  const snapshot = isV1 ? migrateV1Snapshot(decoded) : decoded;
+  const legacy = isV1 ? migrateV1Snapshot(decoded) : decoded;
+  /* v3 is additive: an old file just gains an empty treatments list, and no
+     existing row is rewritten on the way in. */
+  const snapshot = migrateSnapshotToV3(legacy);
   /* Old backups carry the English default task names: give them the stable
      key so they read in French, without rewriting what the person typed. */
   snapshot.tasks = migrateTaskNames(snapshot.tasks || []);
@@ -141,7 +144,7 @@ export async function prepareImport(parsed) {
     }));
   }
   const settings = normalizeBackupSettings(parsed.settings);
-  return { snapshot, isV1, version: isV1 ? 1 : 2, settings };
+  return { snapshot, isV1, version: isV1 ? 1 : Number(parsed.version) || 2, settings };
 }
 
 export async function importBackup(file) {
