@@ -131,7 +131,7 @@ export function appointmentRowHTML(appointment, pig, concernTitle = '', today = 
   const actions = [
     past ? `<button class="btn sm" type="button" data-action="appointment-to-visit" data-appointment="${esc(appointment.id)}">${icon('receipt')} ${esc(t('appt.note_visit'))}</button>` : '',
     undated ? `<button class="btn ghost sm" type="button" data-action="appointment-date" data-appointment="${esc(appointment.id)}">${esc(t('appt.take_date'))}</button>` : '',
-    !past && !undated ? `<button class="btn ghost sm" type="button" data-action="calendar-appointment" data-appointment="${esc(appointment.id)}">${icon('calendar')} ${esc(t('calendar.add'))}</button>` : '',
+    !past && !undated ? `<button class="sub-action" type="button" data-action="calendar-appointment" data-appointment="${esc(appointment.id)}">${icon('calendar')} ${esc(t('calendar.add'))}</button>` : '',
     `<button class="btn ghost sm" type="button" data-action="cancel-appointment" data-appointment="${esc(appointment.id)}">${esc(t('appt.cancel'))}</button>`,
   ].filter(Boolean).join('');
   return `<li class="vet-appt-li${past ? ' is-past' : ''}">

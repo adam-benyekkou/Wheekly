@@ -837,7 +837,13 @@ export async function openAppointmentForm(pigId = '', appointmentId = '', option
     t(appointment ? 'form.appointment.edit_title' : 'form.appointment.title'),
   );
   if (options.focusDate) {
+    /* Choosing "Fixer une date" means a day is about to be picked: the
+       "no date yet" tick is cleared so the field is usable straight away. */
+    const toggle = document.querySelector('input[name="noDate"]');
+    if (toggle) toggle.checked = false;
     const date = document.getElementById('appt-date');
+    const time = document.getElementById('appt-time');
+    for (const el of [date, time]) if (el) el.disabled = false;
     if (date) date.focus();
   }
 }

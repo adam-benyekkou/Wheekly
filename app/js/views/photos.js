@@ -123,6 +123,7 @@ export async function viewPigPhotos(pigId) {
     ${!entries.length ? `<div class="empty"><span class="empty-art">${icon('camera')}</span>${esc(t('symptom.no_dossiers'))}</div>` : ''}
     ${alone.length ? `<div class="section"><div class="section-head"><h2>${esc(t('treatment.head'))}</h2></div>
       ${alone.map((x) => `<div class="card treat-card"><div class="treat-body">${treatmentLine(x)}</div>
+        ${treatmentStatus(x) === 'active' ? doseRowHTML(x) : ''}
         <button class="btn ghost sm" type="button" data-action="edit-treatment" data-treatment="${esc(x.id)}">${icon('edit')} ${esc(t('treatment.edit_aria', { name: x.name }))}</button>
         ${treatmentStatus(x) === 'active' && treatmentEnd(x) ? `<button class="btn ghost sm" type="button" data-action="calendar-treatment" data-treatment="${esc(x.id)}">${icon('calendar')} ${esc(t('calendar.add'))}</button>` : ''}</div>`).join('')}
     </div>` : ''}

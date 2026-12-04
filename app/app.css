@@ -805,7 +805,7 @@ html{scroll-padding-bottom:104px}
 .vet-avatar{width:30px;height:30px;flex:0 0 auto}
 .vet-name{
   font-weight:700;font-size:var(--fs-meta);color:var(--text-soft);
-  min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  min-width:0;overflow-wrap:anywhere;
 }
 .vet-amount{margin-left:auto;font-weight:800;white-space:nowrap;font-variant-numeric:tabular-nums}
 .vet-reason{font-size:var(--fs-title);font-weight:700;line-height:var(--lh-tight);overflow-wrap:anywhere}
@@ -1065,7 +1065,8 @@ hr.sep{border:0;border-top:1px solid var(--rule);margin:var(--s4) 0}
    it, each one a 48 px target. No urgency colour: a pending date is not late. */
 .vet-appt-li{display:block;margin:0 0 var(--s3)}
 .vet-appt-li .vet-appt-main{width:100%;text-align:left}
-.vet-appt-main .vet-name{flex:1 1 auto;min-width:0}
+.vet-appt-main .vet-name{flex:1 1 auto}
+.dose-home .meta{display:block;margin-top:1px}
 .vet-appt-actions{margin-top:var(--s2)}
 .vet-appt-actions .btn{flex:1 1 auto}
 .vet-appt-li.is-past .vet-reason{color:var(--text-soft)}
