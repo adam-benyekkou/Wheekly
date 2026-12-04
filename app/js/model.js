@@ -526,6 +526,20 @@ export function weightDropAlert(points) {
  * than trusted.
  */
 const BACKUP_PALETTES = ['cream', 'sage', 'lavender', 'apricot', 'dusk', 'custom'];
+/** Calendar export choices. Every field defaults to on, including the alarm. */
+export const CALENDAR_DEFAULTS = { care: true, treatments: true, birthdays: true, alarm: true };
+
+/** Tolerant shape for localStorage and old backups: missing means default. */
+export function normalizeCalendarPrefs(raw) {
+  const out = { ...CALENDAR_DEFAULTS };
+  if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
+    for (const key of Object.keys(CALENDAR_DEFAULTS)) {
+      if (typeof raw[key] === 'boolean') out[key] = raw[key];
+    }
+  }
+  return out;
+}
+
 export function normalizeBackupSettings(settings) {
   if (!settings || typeof settings !== 'object') return null;
   const out = {};
@@ -543,6 +557,9 @@ export function normalizeBackupSettings(settings) {
   if (['comfortable', 'compact'].includes(settings.density)) out.density = settings.density;
   if (CURRENCIES.includes(settings.currency)) out.currency = settings.currency;
   if (typeof settings.lastExport === 'string' && /^\d{4}-\d{2}-\d{2}/.test(settings.lastExport)) out.lastExport = settings.lastExport;
+  if (settings.calendar && typeof settings.calendar === 'object' && !Array.isArray(settings.calendar)) {
+    out.calendar = normalizeCalendarPrefs(settings.calendar);
+  }
   return Object.keys(out).length ? out : null;
 }
 

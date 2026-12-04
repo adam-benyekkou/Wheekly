@@ -14,7 +14,7 @@ import { todayISO, migrateV1Snapshot, migrateSnapshotToV3, validateSnapshot, mig
 import { toast, confirmSheet, guarded } from './ui.js';
 import { esc } from './text.js';
 import { getTheme, setTheme } from './theme.js';
-import { getDensity, setDensity, getCurrency } from './prefs.js';
+import { getDensity, setDensity, getCurrency, getCalendarPrefs, setCalendarPrefs } from './prefs.js';
 import { t, setLang, getLangPref } from './i18n/index.js';
 
 const MAX_FILE_BYTES = 200 * 1024 * 1024;
@@ -22,7 +22,7 @@ const ALLOWED_IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 
 /** Local-only preferences that belong with the log. */
 export function readSettings() {
-  const out = { theme: getTheme(), lang: getLangPref(), density: getDensity() };
+  const out = { theme: getTheme(), lang: getLangPref(), density: getDensity(), calendar: getCalendarPrefs() };
   try {
     /* The effective currency, not the raw override: a French phone that never
        touched the setting still shows euros, and the backup should bring that
@@ -196,6 +196,7 @@ export async function importBackup(file) {
         if (settings.currency) localStorage.setItem('wheekly.currency', settings.currency);
         if (settings.density) setDensity(settings.density);
         if (settings.lastExport) localStorage.setItem('wheekly.lastExport', settings.lastExport);
+        if (settings.calendar) setCalendarPrefs(settings.calendar);
       } catch { /* storage blocked: a damaged settings block never blocks the restore */ }
     }
     if (settings && settings.lang) {
