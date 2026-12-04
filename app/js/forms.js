@@ -35,6 +35,9 @@ function pigChoiceRows(pigs, chosen, disabled = false) {
 /* ------------------------------------------------------------------ */
 export function pigFormHTML(pig = null) {
   const editing = !!(pig && pig.id);
+  /* A Chon can be here without a known birthday. The checkbox is the only
+     thing that decides: checked means no date is stored at all. */
+  const birthUnknown = editing && !pig.birthdate;
   return `${sheetHead(t(editing ? 'form.pig.edit_title' : 'form.pig.add_title'))}
   <form data-form="pig" data-id="${esc(pig && pig.id || '')}" novalidate>
     <div class="field">
@@ -53,7 +56,10 @@ export function pigFormHTML(pig = null) {
     </div>
     <div class="field">
       <label for="pig-birth">${esc(t('form.pig.birthday'))} ${optional()}</label>
-      <input id="pig-birth" name="birthdate" type="date" max="${todayISO()}" value="${esc(pig && pig.birthdate || '')}">
+      <input id="pig-birth" name="birthdate" type="date" max="${todayISO()}" value="${esc(pig && pig.birthdate || '')}"${birthUnknown ? ' disabled' : ''}>
+    </div>
+    <div class="field">
+      <label class="row-check"><input type="checkbox" name="birthUnknown" ${birthUnknown ? 'checked' : ''}> <span>${esc(t('form.pig.birth_unknown'))}</span></label>
     </div>
     <div class="field">
       <label for="pig-notes">${esc(t('form.pig.notes'))} ${optional()}</label>

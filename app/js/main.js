@@ -260,6 +260,15 @@ document.addEventListener('change', async (e) => {
     if (block) block.hidden = input.value === 'household';
     return;
   }
+  /* "Date inconnue": the date input goes quiet, never holding a false date. */
+  if (input.name === 'birthUnknown') {
+    const date = document.getElementById('pig-birth');
+    if (date) {
+      date.disabled = input.checked;
+      if (input.checked) date.value = '';
+    }
+    return;
+  }
   if (input.id === 'currency-select') {
     const code = setCurrency(input.value);
     toast(t('toast.currency', { code }));

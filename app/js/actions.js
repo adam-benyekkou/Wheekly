@@ -38,7 +38,8 @@ export async function savePig(form) {
       id: existing ? existing.id : uid(),
       name,
       photo: photo || null,
-      birthdate: String(fd.get('birthdate') || '') || null,
+      /* "Date inconnue" stores no date at all — never a made-up birthday. */
+      birthdate: fd.get('birthUnknown') ? null : (isValidISODate(String(fd.get('birthdate') || '')) ? String(fd.get('birthdate')) : null),
       notes: String(fd.get('notes') || '').trim(),
       createdAt: existing ? existing.createdAt : new Date().toISOString(),
     };
