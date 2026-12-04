@@ -142,7 +142,9 @@ b,strong{font-weight:var(--fw-head)}
 
 .app{
   width:100%;max-width:720px;margin:0 auto;min-height:100dvh;
-  padding-bottom:calc(var(--nav-h) + var(--safe-b) + 24px);
+  /* --nav-h + safe + 56: the fixed tab bar sits 34 px below the last line at
+     rest, so 360 px screens never lose the pig tabs or the palette cards. */
+  padding-bottom:calc(var(--nav-h) + var(--safe-b) + 56px);
 }
 
 /* ---------- top bar ---------- */
@@ -453,7 +455,7 @@ html{scroll-padding-bottom:104px}
   font-size:var(--fs-label);text-transform:uppercase;letter-spacing:.1em;color:var(--text-soft);
   margin:0 0 var(--s2);font-weight:700;display:flex;align-items:center;gap:var(--s2);
 }
-/* One anatomy for every care line: icon 40, title 19, meta 16, words, check 48. */
+/* One anatomy for every care line: icon 36, title 19, meta 16, words, check 48. */
 .care-row{
   display:flex;align-items:center;gap:var(--s2);
   background:transparent;border:0;border-bottom:1px solid var(--rule);border-radius:0;
@@ -488,9 +490,9 @@ html{scroll-padding-bottom:104px}
 /* a per-pig task shared by several pigs: one line, fold-out children */
 .care-block{margin:0}
 .care-block > .care-row{margin-bottom:0}
-.care-group-row{align-items:flex-start;padding-top:var(--s2)}
+.care-group-row{align-items:stretch;padding-top:var(--s2)}
 .care-body{flex:1;min-width:0;display:flex;flex-direction:column;gap:var(--s1);padding:var(--s2) 0}
-.care-body .care-main{width:100%;align-items:flex-start;min-height:0}
+.care-body .care-main{width:100%;align-items:center;min-height:0}
 .care-main{
   display:flex;align-items:center;gap:var(--s3);flex:1;min-width:0;
   background:none;border:0;padding:0;margin:0;font:inherit;color:inherit;text-align:left;cursor:pointer;min-height:48px;
@@ -502,7 +504,7 @@ html{scroll-padding-bottom:104px}
 .care-children{margin:0;padding:0 0 0 var(--s5);display:flex;flex-direction:column;gap:0;border-left:2px solid var(--rule)}
 .care-children[hidden]{display:none}
 .care-children .care-row{background:transparent;padding-left:var(--s2)}
-.care-chevron{margin-left:auto;flex:0 0 auto;display:grid;place-items:center;width:24px;height:48px;color:var(--text-soft)}
+.care-chevron{margin-left:auto;flex:0 0 auto;display:grid;place-items:center;width:48px;height:48px;color:var(--text-soft)}
 .care-chevron svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .care-chevron.group-chevron{transition:transform var(--dur) var(--ease)}
 .care-block.open .group-chevron{transform:rotate(90deg)}

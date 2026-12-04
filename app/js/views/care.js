@@ -87,10 +87,10 @@ export function careGroupHTML(group, opts = {}) {
   const id = `care-kids-${esc(task.id)}`;
   return `<div class="care-block" data-group-block="${esc(task.id)}">
     <div class="care-row care-group-row ${group.state === 'overdue' ? 'overdue' : ''}">
-      <span class="care-icon" aria-hidden="true">${icon(task.icon || 'heart')}</span>
       <div class="care-body">
         <button type="button" class="care-main" data-action="toggle-care-group" data-task="${esc(task.id)}"
           aria-expanded="false" aria-controls="${id}" aria-label="${esc(t('care.show_pigs_aria', { name: title }))}">
+          <span class="care-icon" aria-hidden="true">${icon(task.icon || 'heart')}</span>
           <span class="grow">
             <b>${esc(title)}</b>
             <span class="meta care-names"><span class="avatar-stack" aria-hidden="true">${faces}${extra}</span>${esc(`${names} · ${everyText(task)}`)}</span>
