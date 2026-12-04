@@ -304,7 +304,7 @@ export function weightFormHTML(pig, weight) {
 /* ------------------------------------------------------------------ */
 /* vet visits                                                          */
 /* ------------------------------------------------------------------ */
-export function visitFormHTML(pigId, pigs, visit = null, lockPig = false, concerns = [], prefillConcern = '') {
+export function visitFormHTML(pigId, pigs, visit = null, lockPig = false, concerns = [], prefillConcern = '', linkAppointment = null) {
   const editing = !!(visit && visit.id);
   const chosenPig = (visit && visit.pigId) || pigId || (pigs[0] && pigs[0].id) || '';
   const chosenConcern = (visit && visit.symptomId) || prefillConcern || '';
@@ -324,6 +324,7 @@ export function visitFormHTML(pigId, pigs, visit = null, lockPig = false, concer
   const optionLabel = (c) => c.status === 'resolved' ? `${c.title} · ${t('care.pill.resolved')}` : c.title;
   return `${sheetHead(t(editing ? 'form.visit.edit_title' : 'form.visit.title'))}
   <form data-form="visit" data-id="${esc(visit && visit.id || '')}" data-pig="${esc(chosenPig)}" data-concerns="${esc(JSON.stringify(data))}" novalidate>
+    ${linkAppointment ? `<input type="hidden" name="appointmentId" value="${esc(linkAppointment)}">` : ''}
     <div class="field"><span class="field-label">${esc(t('form.symptom.pig'))}</span>
       ${locked ? lockedPigRow(locked) : pigChoiceRows(pigs, chosenPig)}</div>
     <div class="field"><label for="visit-date">${esc(t('common.date'))}</label>
@@ -349,4 +350,65 @@ export function visitFormHTML(pigId, pigs, visit = null, lockPig = false, concer
     <div class="btn-row"><button class="btn block" type="submit">${esc(t(editing ? 'common.save_changes' : 'form.visit.save'))}</button></div>
   </form>
   ${editing ? `<div class="btn-row"><button class="btn block danger" type="button" data-action="delete-visit" data-visit="${esc(visit.id)}" data-pig="${esc(chosenPig)}">${esc(t('form.visit.delete'))}</button></div>` : ''}`;
+}
+
+/* ------------------------------------------------------------------ */
+/* vet appointments                                                    */
+/* ------------------------------------------------------------------ */
+/**
+ * One sheet for a planned visit. The Chon is locked when the sheet is opened
+ * from that Chon's page, and the "Date pas encore fixée" toggle is the same
+ * row-check as "Date inconnue": ticking it clears and disables the date, so a
+ * false day is never stored. A date is empty by default: nothing is guessed.
+ */
+export function appointmentFormHTML(pigId, pigs, appointment = null, lockPig = false, concerns = [], prefillConcern = '') {
+  const editing = !!(appointment && appointment.id);
+  const chosenPig = (appointment && appointment.pigId) || pigId || (pigs[0] && pigs[0].id) || '';
+  const owner = pigs.find((p) => p.id === chosenPig);
+  const locked = owner && (editing || lockPig) ? owner : null;
+  const date = appointment && appointment.date ? appointment.date : '';
+  const noDate = !date;
+  const chosenConcern = (appointment && appointment.concernId) || prefillConcern || '';
+  const mine = visitConcerns(concerns, chosenPig);
+  if (chosenConcern && !mine.some((c) => c.id === chosenConcern)) {
+    const kept = concerns.find((c) => c.id === chosenConcern);
+    if (kept) mine.unshift(kept);
+  }
+  const data = concerns.map((c) => ({ id: c.id, title: c.title, pigId: c.pigId, status: c.status, resolvedAt: c.resolvedAt || null, date: c.date || c.startDate || '' }));
+  const optionLabel = (c) => c.status === 'resolved' ? `${c.title} · ${t('care.pill.resolved')}` : c.title;
+  return `${sheetHead(t(editing ? 'form.appointment.edit_title' : 'form.appointment.title'))}
+  <form data-form="appointment" data-id="${esc(appointment && appointment.id || '')}" data-pig="${esc(chosenPig)}" data-concern-select="appt-concern" data-concerns="${esc(JSON.stringify(data))}" novalidate>
+    <div class="field"><span class="field-label">${esc(t('form.symptom.pig'))}</span>
+      ${locked ? lockedPigRow(locked) : pigChoiceRows(pigs, chosenPig)}</div>
+    <div class="field"><label for="appt-title">${esc(t('form.appointment.name'))}</label>
+      <input id="appt-title" name="title" type="text" required maxlength="120" placeholder="${esc(t('form.appointment.name_ph'))}" autocomplete="off" value="${esc(appointment && appointment.title || '')}"></div>
+    <div class="field">
+      <label class="row-check"><input type="checkbox" name="noDate" ${noDate ? 'checked' : ''}> <span>${esc(t('form.appointment.no_date_toggle'))}</span></label>
+    </div>
+    <div class="field"><label for="appt-date">${esc(t('form.appointment.date'))} ${optional()}</label>
+      <input id="appt-date" name="date" type="date" value="${esc(date)}"${noDate ? ' disabled' : ''}></div>
+    <div class="field"><label for="appt-time">${esc(t('form.appointment.time'))} ${optional()}</label>
+      <input id="appt-time" name="time" type="time" value="${esc(appointment && appointment.time || '')}"${noDate ? ' disabled' : ''}></div>
+    <div class="field"><label for="appt-place">${esc(t('form.appointment.place'))} ${optional()}</label>
+      <input id="appt-place" name="place" type="text" maxlength="120" placeholder="${esc(t('form.appointment.place_ph'))}" autocomplete="off" value="${esc(appointment && appointment.place || '')}"></div>
+    <div class="field"><label for="appt-concern">${esc(t('form.visit.concern'))} ${optional()}</label>
+      <select id="appt-concern" name="concernId">
+        <option value="">${esc(t('form.visit.no_concern'))}</option>
+        ${mine.map((c) => `<option value="${esc(c.id)}" ${c.id === chosenConcern ? 'selected' : ''}>${esc(optionLabel(c))}</option>`).join('')}
+      </select></div>
+    <div class="field"><label for="appt-notes">${esc(t('form.appointment.notes'))} ${optional()}</label>
+      <textarea id="appt-notes" name="notes" maxlength="600" placeholder="${esc(t('form.appointment.notes'))}">${esc(appointment && appointment.notes || '')}</textarea></div>
+    <div class="btn-row"><button class="btn block" type="submit">${esc(t(editing ? 'form.appointment.save' : 'form.appointment.create'))}</button></div>
+  </form>
+  ${editing ? `<div class="btn-row"><button class="btn block danger" type="button" data-action="delete-appointment" data-appointment="${esc(appointment.id)}">${esc(t('form.appointment.delete'))}</button></div>` : ''}`;
+}
+
+/** The Véto add button opens this: one gesture, two clear choices. */
+export function addVetoSheetHTML(pigId = '') {
+  const pig = pigId ? ` data-pig="${esc(pigId)}"` : '';
+  return `${sheetHead(t('appt.add_menu_title'))}
+  <div class="btn-row btn-col">
+    <button class="btn block" type="button" data-action="add-appointment"${pig}>${icon('calendar')} ${esc(t('appt.add_appointment'))}</button>
+    <button class="btn ghost block" type="button" data-action="open-visit-form"${pig}>${icon('receipt')} ${esc(t('appt.add_visit'))}</button>
+  </div>`;
 }

@@ -28,7 +28,7 @@ globalThis.localStorage = {
 
 const { DICT } = await import('../js/i18n/dict.js');
 const { setLocale } = await import('../js/i18n/index.js');
-const { visitFormHTML } = await import('../js/forms.js');
+const { visitFormHTML, addVetoSheetHTML } = await import('../js/forms.js');
 const { vetVisitsFor, vetYears, vetTotal, vetRowHTML, vetListHTML, vetFilterHTML } = await import('../js/views/vet.js');
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -137,8 +137,14 @@ test('the chips start on “Tous” and name each Chon', () => {
 
 test('one add button on the screen, with the Chon picker', () => {
   const vet = read('js', 'views', 'vet.js');
-  assert.equal((vet.match(/data-action="open-visit-form"/g) || []).length, 1, 'a single add button');
-  assert.doesNotMatch(vet, /data-action="open-visit-form" data-pig=/, 'no Chon forced from the family screen');
+  /* One full-width add button, which opens a sheet with the two choices. */
+  assert.equal((vet.match(/data-action="open-add-veto-sheet"/g) || []).length, 1, 'a single add button');
+  assert.doesNotMatch(vet, /data-action="open-visit-form"/, 'the visit sheet is one tap behind the button');
+  assert.doesNotMatch(vet, /data-action="add-appointment"/, 'no second add button on the family screen');
+  assert.doesNotMatch(vet, /data-action="open-add-veto-sheet" data-pig=/, 'no Chon forced from the family screen');
+  const sheet = addVetoSheetHTML();
+  assert.match(sheet, /data-action="add-appointment"/);
+  assert.match(sheet, /data-action="open-visit-form"/);
   /* Launched from Véto, the form asks which Chon: radio rows with the face. */
   const form = visitFormHTML('', PIGS);
   assert.match(form, /name="pigId"/);

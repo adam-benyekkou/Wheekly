@@ -5,7 +5,7 @@
 import { db, getPigs } from '../db.js';
 import { esc } from '../text.js';
 import { icon, pigAvatar, pageHead, blobURL } from '../ui.js';
-import { fmtMoney, fmtShort, todayISO } from '../model.js';
+import { fmtMoney, fmtShort, todayISO, upcomingAppointments, appointmentWhen, appointmentIsPast } from '../model.js';
 import { getCurrency } from '../prefs.js';
 import { t } from '../i18n/index.js';
 
@@ -100,37 +100,101 @@ export function vetFilterHTML(pigs, active = '') {
 
 /** Everything the screen and the export need, in one read. */
 export async function vetData() {
-  const [pigs, visits, symptoms] = await Promise.all([getPigs(), db.all('visits'), db.all('symptoms')]);
+  const [pigs, visits, symptoms, appointments] = await Promise.all([
+    getPigs(), db.all('visits'), db.all('symptoms'), db.all('appointments'),
+  ]);
   const known = new Set(pigs.map((p) => p.id));
   return {
     pigs,
     visits: visits.filter((v) => known.has(v.pigId)),
     concerns: new Map(symptoms.map((s) => [s.id, s.title])),
+    appointments: appointments.filter((a) => known.has(a.pigId)),
   };
 }
 
+/**
+ * One upcoming appointment: the whole line opens the form, the two gestures
+ * under it depend on where the row stands. Nothing is ever called late — an
+ * undated row simply says "Date pas encore fixée", and a past one offers to
+ * log the visit.
+ */
+export function appointmentRowHTML(appointment, pig, concernTitle = '', today = todayISO()) {
+  const when = appointmentWhen(appointment, today);
+  const past = appointmentIsPast(appointment, today);
+  const undated = !appointment.date;
+  const aria = t('appt.open_aria', { title: appointment.title });
+  const meta = past
+    ? `<span class="vet-meta">${esc(t('appt.past_note'))}</span>`
+    : undated
+      ? `<span class="vet-meta">${esc(t('appt.no_date'))}</span>`
+      : when ? `<span class="vet-meta">${esc(when)}</span>` : '';
+  const actions = [
+    past ? `<button class="btn sm" type="button" data-action="appointment-to-visit" data-appointment="${esc(appointment.id)}">${icon('receipt')} ${esc(t('appt.note_visit'))}</button>` : '',
+    undated ? `<button class="btn ghost sm" type="button" data-action="appointment-date" data-appointment="${esc(appointment.id)}">${esc(t('appt.take_date'))}</button>` : '',
+    `<button class="btn ghost sm" type="button" data-action="cancel-appointment" data-appointment="${esc(appointment.id)}">${esc(t('appt.cancel'))}</button>`,
+  ].filter(Boolean).join('');
+  return `<li class="vet-appt-li${past ? ' is-past' : ''}">
+    <button class="vet-item vet-appt-main" type="button" data-action="edit-appointment" data-appointment="${esc(appointment.id)}" aria-label="${esc(aria)}">
+      <span class="vet-line">
+        ${pig ? pigAvatar(pig, 'xs', { cls: 'vet-avatar' }) : ''}
+        <span class="vet-name">${esc(pig ? pig.name : '')}</span>
+      </span>
+      <span class="vet-reason">${esc(appointment.title)}</span>
+      ${appointment.place ? `<span class="vet-concern">${esc(appointment.place)}</span>` : ''}
+      ${concernTitle ? `<span class="vet-concern">${esc(t('vet.concern', { title: concernTitle }))}</span>` : ''}
+      ${meta}
+    </button>
+    <div class="btn-row vet-appt-actions">${actions}</div>
+  </li>`;
+}
+
+/** The "À venir" list, dated rows first, "à prendre" last. */
+export function vetUpcomingHTML(appointments, pigById, concernById = new Map(), today = todayISO()) {
+  const rows = upcomingAppointments(appointments, today);
+  if (!rows.length) return `<p class="empty">${esc(t('appt.upcoming_empty'))}</p>`;
+  return `<ul class="vet-list vet-appt-list">${rows
+    .map((a) => appointmentRowHTML(a, pigById.get(a.pigId), a.concernId ? concernById.get(a.concernId) || '' : '', today))
+    .join('')}</ul>`;
+}
+
 export async function viewVet() {
-  const { pigs, visits, concerns } = await vetData();
+  const { pigs, visits, concerns, appointments } = await vetData();
   const pigById = new Map(pigs.map((p) => [p.id, p]));
   const total = vetTotal(visits);
   const sub = visits.length
     ? `${t('vet.count', { n: visits.length })} · ${money(total)}`
     : t('vet.empty');
+  const today = todayISO();
+  const upcoming = upcomingAppointments(appointments, today);
 
   return `${pageHead(t('vet.title'), sub)}
   ${pigs.length > 1 ? vetFilterHTML(pigs) : ''}
+  <section class="section" id="vet-upcoming">
+    <div class="section-head"><h2>${esc(t('appt.upcoming_head'))}</h2>
+      ${upcoming.length ? `<span class="tiny muted">${esc(t('appt.count', { n: upcoming.length }))}</span>` : ''}</div>
+    <div id="vet-upcoming-list">${vetUpcomingHTML(upcoming, pigById, concerns, today)}</div>
+  </section>
+  ${visits.length ? `<div class="section-head mt-16"><h2>${esc(t('appt.history_head'))}</h2></div>` : ''}
   ${visits.length ? `<div id="vet-list">${vetListHTML(visits, pigById, concerns)}</div>` : ''}
   ${visits.length ? `<div class="btn-row mt-16"><button class="btn ghost block" type="button" data-action="export-vet-pdf">${icon('pdf')} ${esc(t('vet.export_pdf'))}</button></div>` : ''}
-  <div class="btn-row"><button class="btn block" type="button" data-action="open-visit-form">${icon('plus')} ${esc(t('vet.add'))}</button></div>`;
+  <div class="btn-row"><button class="btn block" type="button" data-action="open-add-veto-sheet" aria-label="${esc(t('appt.add_aria'))}">${icon('plus')} ${esc(t('appt.add_menu_title'))}</button></div>`;
 }
 
 /**
- * Swap the list for one Chon's visits without re-rendering the screen: the
+ * Swap both lists for one Chon's rows without re-rendering the screen: the
  * page keeps its scroll position and the chips keep their focus.
  */
 export async function applyVetFilter(pigId) {
-  const { pigs, visits, concerns } = await vetData();
+  const { pigs, visits, concerns, appointments } = await vetData();
   const pigById = new Map(pigs.map((p) => [p.id, p]));
+  const today = todayISO();
+  const upcomingBox = document.getElementById('vet-upcoming-list');
+  if (upcomingBox) {
+    upcomingBox.innerHTML = vetUpcomingHTML(
+      upcomingAppointments(appointments.filter((a) => !pigId || a.pigId === pigId), today),
+      pigById, concerns, today,
+    );
+  }
   const list = document.getElementById('vet-list');
   if (!list) return;
   const filtered = vetVisitsFor(visits, pigId);

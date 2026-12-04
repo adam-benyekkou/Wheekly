@@ -6,8 +6,8 @@
 import { db, getPigs, seedDefaults, STORES, careRowFor, careRows } from './db.js';
 import { esc } from './text.js';
 import { toast, openSheet, closeSheet, compressImage, emit, uid, confirmSheet, guarded, sheetHead, pigAvatar } from './ui.js';
-import { pigFormHTML, taskFormHTML, symptomFormHTML, checkinFormHTML, visitFormHTML, weightFormHTML, treatmentFormHTML } from './forms.js';
-import { todayISO, normalizeEvery, isValidISODate, isValidId, isValidFrequencyInput, taskEvery, everyLabel, fmtDate, fmtGrams, weightGuard, taskTitle, treatmentStatus, treatmentEnd, tasksForConcern } from './model.js';
+import { pigFormHTML, taskFormHTML, symptomFormHTML, checkinFormHTML, visitFormHTML, weightFormHTML, treatmentFormHTML, appointmentFormHTML, addVetoSheetHTML } from './forms.js';
+import { todayISO, normalizeEvery, isValidISODate, isValidTime, isValidId, isValidFrequencyInput, taskEvery, everyLabel, fmtDate, fmtGrams, weightGuard, taskTitle, treatmentStatus, treatmentEnd, tasksForConcern, APPOINTMENT_LIMITS } from './model.js';
 import { renderWeighFeedback, renderWeighToday, refreshWeigh } from './views/weigh.js';
 import { updateCareRowEl, refreshCare } from './views/care.js';
 import { t } from './i18n/index.js';
@@ -719,8 +719,22 @@ export async function deleteTreatment(treatmentId) {
 }
 
 /* ------------------------------------------------------------------ */
-/* visits                                                              */
+/* visits and appointments                                             */
 /* ------------------------------------------------------------------ */
+/** The concerns of every Chon, in the shape both sheets read. */
+async function concernChoices(pigs) {
+  const symptoms = await db.all('symptoms');
+  const byId = new Map(pigs.map((p) => [p.id, p]));
+  return symptoms
+    .filter((s) => byId.has(s.pigId))
+    .map((s) => ({ id: s.id, title: s.title, pigId: s.pigId, status: s.status, resolvedAt: s.resolvedAt, date: s.startDate || s.date, pigName: byId.get(s.pigId).name }));
+}
+
+/** The single add button of the Véto screen: one sheet, two choices. */
+export function openAddVetoSheet(pigId = '') {
+  openSheet(addVetoSheetHTML(pigId), t('appt.add_menu_title'));
+}
+
 export async function openVisitForm(pigId = '', concernId = '') {
   const [pigs, symptoms] = await Promise.all([getPigs(), db.all('symptoms')]);
   if (!pigs.length) { toast(t('toast.add_pig_first')); return; }
@@ -756,8 +770,9 @@ export async function saveVisit(form) {
     if (btn) { btn.disabled = true; btn.textContent = t('common.saving'); }
     const file = form.querySelector('input[name=invoice]').files[0];
     const invoice = file ? await compressImage(file, 1200, 0.8) : (existing ? existing.invoice : null);
+    const visitId = existing ? existing.id : uid();
     await db.put('visits', {
-      id: existing ? existing.id : uid(),
+      id: visitId,
       pigId,
       date: String(fd.get('date') || todayISO()),
       reason,
@@ -768,6 +783,17 @@ export async function saveVisit(form) {
       invoice: invoice || null,
       createdAt: existing ? existing.createdAt : new Date().toISOString(),
     });
+    /* A visit logged from a past appointment closes it and keeps the link, so
+       the row leaves "À venir" without deleting anything. */
+    const linkedId = String(fd.get('appointmentId') || '');
+    if (isValidId(linkedId)) {
+      const appointment = await db.get('appointments', linkedId);
+      if (appointment) {
+        await db.put('appointments', {
+          ...appointment, status: 'done', visitId, doneAt: new Date().toISOString(),
+        });
+      }
+    }
     closeSheet(true);
     toast(t(existing ? 'toast.visit_updated' : 'toast.visit_saved'));
     await refresh();
@@ -786,6 +812,133 @@ export async function deleteVisit(visitId, pigId) {
     await db.del('visits', visitId);
     closeSheet(true);
     toast(t('toast.visit_deleted'));
+    await refresh();
+  }, t('error.generic'));
+}
+
+/* ------------------------------------------------------------------ */
+/* appointments                                                        */
+/* ------------------------------------------------------------------ */
+/**
+ * `pigId` locks the Chon when the sheet comes from that Chon's page.
+ * `focusDate` is the "Fixer une date" gesture: same form, the date first.
+ */
+export async function openAppointmentForm(pigId = '', appointmentId = '', options = {}) {
+  const [pigs, appointment] = await Promise.all([
+    getPigs(),
+    appointmentId ? db.get('appointments', appointmentId) : Promise.resolve(null),
+  ]);
+  if (!pigs.length) { toast(t('toast.add_pig_first')); return; }
+  const known = !!pigId && pigs.some((p) => p.id === pigId);
+  const chosen = known ? pigId : (appointment ? appointment.pigId : pigs[0].id);
+  const concerns = await concernChoices(pigs);
+  openSheet(
+    appointmentFormHTML(chosen, pigs, appointment, known || !!appointment, concerns, options.concernId || ''),
+    t(appointment ? 'form.appointment.edit_title' : 'form.appointment.title'),
+  );
+  if (options.focusDate) {
+    const date = document.getElementById('appt-date');
+    if (date) date.focus();
+  }
+}
+
+export async function saveAppointment(form) {
+  const fd = new FormData(form);
+  const id = String(form.dataset.id || '');
+  const btn = form.querySelector('[type=submit]');
+  await guarded(async () => {
+    const existing = id ? await db.get('appointments', id) : null;
+    const pigId = String(fd.get('pigId') || '');
+    const title = String(fd.get('title') || '').trim();
+    const noDate = fd.get('noDate') === 'on';
+    const date = noDate ? null : (isValidISODate(String(fd.get('date') || '')) ? String(fd.get('date')) : null);
+    if (!pigId) { toast(t('toast.pick_pig')); return; }
+    if (!title) { toast(t('appt.title_needed')); return; }
+    if (!noDate && !date) { toast(t('form.appointment.date_needed')); return; }
+    if (btn) { btn.disabled = true; btn.textContent = t('common.saving'); }
+    const time = !noDate && isValidTime(String(fd.get('time') || '')) ? String(fd.get('time')) : null;
+    await db.put('appointments', {
+      id: existing ? existing.id : uid(),
+      pigId,
+      title,
+      status: existing ? existing.status : 'open',
+      date,
+      time,
+      place: String(fd.get('place') || '').trim().slice(0, APPOINTMENT_LIMITS.place),
+      notes: String(fd.get('notes') || '').trim().slice(0, APPOINTMENT_LIMITS.notes),
+      concernId: isValidId(String(fd.get('concernId') || '')) ? String(fd.get('concernId')) : null,
+      visitId: existing ? existing.visitId || null : null,
+      createdAt: existing ? existing.createdAt : new Date().toISOString(),
+      doneAt: existing ? existing.doneAt || null : null,
+    });
+    closeSheet(true);
+    toast(t(existing ? 'appt.updated' : 'appt.saved'));
+    await refresh();
+  }, t('error.generic'));
+}
+
+/** "Fixer une date": the appointment form, the date field first. */
+export function setAppointmentDate(appointmentId) {
+  return openAppointmentForm('', appointmentId, { focusDate: true });
+}
+
+/** "Noter la visite": the visit sheet opens filled in, linked to the row. */
+export async function appointmentToVisit(appointmentId) {
+  const appointment = await db.get('appointments', appointmentId);
+  if (!appointment) return;
+  const pigs = await getPigs();
+  if (!pigs.length) { toast(t('toast.add_pig_first')); return; }
+  const concerns = await concernChoices(pigs);
+  const prefill = {
+    pigId: appointment.pigId,
+    date: appointment.date || todayISO(),
+    reason: appointment.title,
+    symptomId: appointment.concernId,
+    treatment: '',
+    cost: null,
+    invoice: null,
+  };
+  openSheet(
+    visitFormHTML(appointment.pigId, pigs, prefill, true, concerns, '', appointment.id),
+    t('form.visit.title'),
+  );
+}
+
+/** Cancelling keeps the row: it is part of the log, never erased. */
+export async function cancelAppointment(appointmentId) {
+  const appointment = await db.get('appointments', appointmentId);
+  if (!appointment) return;
+  const ok = await confirmSheet({
+    title: t('appt.cancel_title'),
+    body: `<p>${esc(t('appt.cancel_body'))}</p>`,
+    okLabel: t('appt.cancel_ok'),
+    cancelLabel: t('common.cancel'),
+    danger: true,
+  });
+  if (!ok) return;
+  await guarded(async () => {
+    await db.put('appointments', {
+      ...appointment, status: 'cancelled', doneAt: new Date().toISOString(),
+    });
+    closeSheet(true);
+    toast(t('appt.cancelled'));
+    await refresh();
+  }, t('error.generic'));
+}
+
+export async function deleteAppointment(appointmentId) {
+  const ok = await confirmSheet({
+    title: t('form.appointment.delete'),
+    body: `<p>${esc(t('appt.cancel_body'))}</p>`,
+    okLabel: t('common.delete'),
+    cancelLabel: t('common.cancel'),
+    danger: true,
+  });
+  if (!ok) return;
+  await guarded(async () => {
+    await db.del('appointments', appointmentId);
+    closeSheet(true);
+    toast(t('appt.deleted'));
     await refresh();
   }, t('error.generic'));
 }

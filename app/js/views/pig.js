@@ -5,10 +5,12 @@ import { esc } from '../text.js';
 import { icon, pigAvatar, blobURL, deltaChip, weightChart, alertBlock } from '../ui.js';
 import {
   weightSummary, weightDropAlert, fmtGrams, fmtDate, fmtShort, fmtMoney, ageLabel, todayISO, daysBetween, taskTitle,
+  upcomingAppointments,
 } from '../model.js';
 import { t } from '../i18n/index.js';
 import { concernCards, standaloneTreatments, treatmentLine } from './photos.js';
 import { careRowHTML } from './care.js';
+import { appointmentRowHTML } from './vet.js';
 import { getCurrency } from '../prefs.js';
 import { notWeighedPill } from '../empty-state.js';
 
@@ -41,8 +43,9 @@ export async function viewPig(id) {
   const tab = tabFromHash();
   const currency = getCurrency();
   const money = (n) => fmtMoney(n, currency);
-  const [pts, rows, visits, symptomRows] = await Promise.all([
+  const [pts, rows, visits, symptomRows, appointmentRows] = await Promise.all([
     weightsFor(id), tasksForPig(id), db.byIndex('visits', 'pigId', id), db.byIndex('symptoms', 'pigId', id),
+    db.byIndex('appointments', 'pigId', id),
   ]);
   const concernById = new Map(symptomRows.map((s) => [s.id, s]));
   const sum = weightSummary(pts);
@@ -136,7 +139,16 @@ export async function viewPig(id) {
   }
 
   if (tab === 'vet') {
+    /* This Chon's own appointments come first: what is planned for them. */
+    const upcoming = upcomingAppointments(appointmentRows, todayISO());
     body = `<div class="section mt-8">
+      <div class="section-head"><h2>${esc(t('appt.upcoming_head'))}</h2></div>
+      ${upcoming.length ? `<ul class="vet-list vet-appt-list">${upcoming
+        .map((a) => appointmentRowHTML(a, pig, a.concernId && concernById.has(a.concernId) ? concernById.get(a.concernId).title : ''))
+        .join('')}</ul>` : `<p class="empty">${esc(t('appt.upcoming_empty'))}</p>`}
+      <div class="btn-row"><button class="btn block" type="button" data-action="open-add-veto-sheet" data-pig="${esc(pig.id)}" aria-label="${esc(t('appt.add_aria'))}">${icon('plus')} ${esc(t('appt.add_menu_title'))}</button></div>
+    </div>
+    <div class="section mt-16">
       <div class="section-head"><h2>${esc(t('pig.vet_costs'))}</h2></div>
       ${visits.length ? `<div class="card">
         <ul class="log-list">${visits.map((v) => `<li class="visit-li">
@@ -149,7 +161,6 @@ export async function viewPig(id) {
         </li>`).join('')}</ul>
         <div class="total-box"><span>${esc(t('pig.total_costs'))}</span><b>${money(total)}</b></div>
       </div>` : `<div class="empty"><span class="empty-art">${icon('receipt')}</span>${esc(t('pig.no_visits'))}</div>`}
-      <div class="btn-row"><button class="btn ghost block" data-action="open-visit-form" data-pig="${esc(pig.id)}">${icon('receipt')} ${esc(t('pig.add_visit_btn'))}</button></div>
       <div class="btn-row"><button class="btn ghost block" data-action="export-pdf" data-pig="${esc(pig.id)}">${icon('pdf')} ${esc(t('pig.export_pdf'))}</button></div>
     </div>`;
   }

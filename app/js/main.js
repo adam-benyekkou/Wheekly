@@ -82,7 +82,8 @@ function refreshTaskConcerns(form) {
 
 /** Follow the chosen Chon: the visit sheet lists that Chon's own concerns. */
 function refreshVisitConcerns(form) {
-  const select = form.querySelector('#visit-concern');
+  /* Both sheets read the same `data-concerns` list; only the select differs. */
+  const select = form.querySelector(`#${form.dataset.concernSelect || 'visit-concern'}`);
   if (!select) return;
   const radio = form.querySelector('input[name=pigId]:checked');
   const pigId = radio ? radio.value : form.dataset.pig;
@@ -253,9 +254,16 @@ document.addEventListener('click', async (e) => {
       case 'delete-checkin': await actions.deleteCheckin(id.photo, id.symptom); return;
       case 'toggle-symptom': await actions.toggleSymptomStatus(id.symptom); return;
       case 'delete-symptom': await actions.deleteSymptom(id.symptom); return;
-      case 'open-visit-form': await actions.openVisitForm(id.pig || '', id.concern || ''); return;
+      case 'open-visit-form': closeSheet(); await actions.openVisitForm(id.pig || '', id.concern || ''); return;
       case 'edit-visit': await actions.editVisit(id.visit); return;
       case 'delete-visit': await actions.deleteVisit(id.visit, id.pig); return;
+      case 'open-add-veto-sheet': actions.openAddVetoSheet(id.pig || ''); return;
+      case 'add-appointment': closeSheet(); await actions.openAppointmentForm(id.pig || ''); return;
+      case 'edit-appointment': await actions.openAppointmentForm('', id.appointment); return;
+      case 'appointment-date': closeSheet(); await actions.setAppointmentDate(id.appointment); return;
+      case 'appointment-to-visit': closeSheet(); await actions.appointmentToVisit(id.appointment); return;
+      case 'cancel-appointment': await actions.cancelAppointment(id.appointment); return;
+      case 'delete-appointment': await actions.deleteAppointment(id.appointment); return;
       case 'edit-weight': await actions.editWeight(id.weight); return;
       case 'save-weight': await actions.saveWeight(id.pig || selectedWeighPig()); return;
       case 'delete-weight': await actions.deleteWeight(id.weight); return;
@@ -344,11 +352,21 @@ document.addEventListener('change', async (e) => {
     refreshTaskConcerns(input.form);
     return;
   }
-  if (input.name === 'pigId' && input.form && input.form.dataset.form === 'visit') {
+  if (input.name === 'pigId' && input.form && ['visit', 'appointment'].includes(input.form.dataset.form)) {
     refreshVisitConcerns(input.form);
     return;
   }
   /* "Date inconnue": the date input goes quiet, never holding a false date. */
+  if (input.name === 'noDate') {
+    const date = document.getElementById('appt-date');
+    const time = document.getElementById('appt-time');
+    for (const el of [date, time]) {
+      if (!el) continue;
+      el.disabled = input.checked;
+      if (input.checked) el.value = '';
+    }
+    return;
+  }
   if (input.name === 'birthUnknown') {
     const date = document.getElementById('pig-birth');
     if (date) {
@@ -421,6 +439,7 @@ document.addEventListener('submit', async (e) => {
     if (kind === 'treatment') return await actions.saveTreatment(form);
     if (kind === 'checkin') return await actions.saveCheckin(form);
     if (kind === 'visit') return await actions.saveVisit(form);
+    if (kind === 'appointment') return await actions.saveAppointment(form);
     if (kind === 'weight') return await actions.saveWeightEdit(form);
     if (kind === 'care-date') return await actions.saveCareDate(form);
   } catch (err) {

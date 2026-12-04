@@ -94,7 +94,10 @@ test('a care task created away from a Chon keeps the full scope form', () => {
 test('each Chon page tab has exactly one add button', () => {
   const pig = read('js', 'views', 'pig.js');
   const count = (action) => (pig.match(new RegExp(`data-action="${action}"`, 'g')) || []).length;
-  assert.equal(count('open-visit-form'), 1, 'one vet visit button, the styled bottom one');
+  /* The vet tab now has one combined add button: it opens a sheet offering
+     "Noter une visite" / "Ajouter un rendez-vous", so no second add button. */
+  assert.equal(count('open-add-veto-sheet'), 1, 'one vet add button, the styled bottom one');
+  assert.equal(count('open-visit-form'), 0, 'the visit form is reached through the sheet');
   assert.equal(count('open-symptom-form'), 1, 'one dossier button');
   assert.equal(count('open-task-form'), 1, 'one care task button');
   const addBtns = (pig.match(/class="[^"]*add-btn/g) || []).length;

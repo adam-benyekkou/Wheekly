@@ -19,13 +19,36 @@ import {
   appointmentsForToday, appointmentWhen, clockLabel, migrateSnapshotToV4, validateSnapshot,
   todayISO, addDays, APPOINTMENT_LIMITS,
 } from '../js/model.js';
-import { setLocale } from '../js/i18n/index.js';
+import { setLocale, t } from '../js/i18n/index.js';
+const t_fr = (key) => t(key, {}, 'fr');
 
 const here = dirname(fileURLToPath(import.meta.url));
 const appDir = join(here, '..');
 const read = (...parts) => readFileSync(join(appDir, ...parts), 'utf8');
 
 setLocale('fr');
+
+/* forms.js and views/vet.js pull ui.js, which wires document listeners when it
+   loads. A stub is enough: these checks only render markup strings. */
+const store = new Map();
+globalThis.document = {
+  addEventListener() {},
+  removeEventListener() {},
+  querySelector() { return null; },
+  querySelectorAll() { return []; },
+  getElementById() { return null; },
+  documentElement: {},
+  body: {},
+};
+globalThis.localStorage = {
+  getItem: (key) => (store.has(key) ? store.get(key) : null),
+  setItem: (key, value) => store.set(key, String(value)),
+  removeItem: (key) => store.delete(key),
+};
+
+const { appointmentFormHTML, addVetoSheetHTML, visitFormHTML } = await import('../js/forms.js');
+const { appointmentRowHTML, vetUpcomingHTML } = await import('../js/views/vet.js');
+
 const TODAY = '2026-12-04';
 const PIG = 'pig-ophelia';
 
@@ -191,4 +214,82 @@ test('a damaged appointment is refused before touching the database', () => {
   assert.ok(validateSnapshot(raw({ title: '   ' })).length > 0);
   assert.ok(validateSnapshot(raw({ place: 'x'.repeat(APPOINTMENT_LIMITS.place + 1) })).length > 0);
   assert.ok(validateSnapshot(raw({ visitId: 'no' })).length > 0);
+});
+
+/* ---------------------------------------------------------------- */
+/* the sheets                                                       */
+/* ---------------------------------------------------------------- */
+const PIGS = [
+  { id: 'pig-ophelia', name: 'Ophélia', photo: null },
+  { id: 'pig-morticia', name: 'Morticia', photo: null },
+];
+
+test('from a Chon page the appointment form locks the Chon', () => {
+  const locked = appointmentFormHTML('pig-ophelia', PIGS, null, true);
+  assert.doesNotMatch(locked, /type="radio" name="pigId"/);
+  assert.match(locked, /class="pig-locked"/);
+  assert.match(locked, /<input type="hidden" name="pigId" value="pig-ophelia">/);
+  /* From Véto it asks: radio rows, each with the face. */
+  const picker = appointmentFormHTML('pig-ophelia', PIGS, null, false);
+  assert.match(picker, /class="pig-checks" role="radiogroup"/);
+  assert.match(picker, /type="radio" name="pigId"/);
+});
+
+test('the date starts empty and the toggle mirrors "Date inconnue"', () => {
+  const html = appointmentFormHTML('', PIGS);
+  assert.match(html, /<input id="appt-date" name="date" type="date" value="" disabled>/);
+  assert.match(html, /<label class="row-check"><input type="checkbox" name="noDate" checked>/);
+  assert.match(html, new RegExp(t_fr('form.appointment.no_date_toggle')));
+  /* An edited dated row keeps its day and leaves the toggle unchecked. */
+  const dated = appointmentFormHTML('pig-ophelia', PIGS, appt({ date: '2026-12-20', time: '14:00' }), true);
+  assert.match(dated, /name="date" type="date" value="2026-12-20"/);
+  assert.doesNotMatch(dated, /name="noDate" checked/);
+});
+
+test('the Véto screen has one add button and a two-choice sheet', () => {
+  const vet = read('js', 'views', 'vet.js');
+  assert.equal((vet.match(/data-action="open-add-veto-sheet"/g) || []).length, 1);
+  assert.equal((vet.match(/data-action="add-appointment"/g) || []).length, 0);
+  const sheet = addVetoSheetHTML();
+  assert.match(sheet, /data-action="add-appointment"/);
+  assert.match(sheet, /data-action="open-visit-form"/);
+  /* Locked from a Chon page, both choices carry that Chon. */
+  assert.match(addVetoSheetHTML('pig-ophelia'), /data-action="add-appointment" data-pig="pig-ophelia"/);
+});
+
+test('a past row offers one tap to log the visit; an undated one a date', () => {
+  const pig = PIGS[0];
+  const past = appointmentRowHTML(appt({ date: '2026-12-01' }), pig, '', TODAY);
+  assert.match(past, /data-action="appointment-to-visit"/);
+  assert.match(past, /data-action="cancel-appointment"/);
+  assert.doesNotMatch(past, /data-action="appointment-date"/);
+
+  const undated = appointmentRowHTML(appt(), pig, '', TODAY);
+  assert.match(undated, /data-action="appointment-date"/);
+  assert.match(undated, /data-action="cancel-appointment"/);
+  assert.doesNotMatch(undated, /appointment-to-visit/);
+
+  /* Never a reproach for a row that has been waiting for months. */
+  const old = appointmentRowHTML(appt({ createdAt: '2025-01-01T09:00:00.000Z' }), pig, '', TODAY);
+  assert.doesNotMatch(old, /retard|late|en retard/i);
+  assert.match(old, /Date pas encore fixée/);
+});
+
+test('the upcoming list keeps dated rows before "à prendre"', () => {
+  const html = vetUpcomingHTML([
+    appt({ id: 'appt-undated', title: 'À prendre' }),
+    appt({ id: 'appt-dated', title: 'Contrôle', date: '2026-12-20' }),
+  ], new Map(PIGS.map((p) => [p.id, p])), new Map(), TODAY);
+  assert.ok(html.indexOf('Contrôle') < html.indexOf('À prendre'));
+  assert.match(vetUpcomingHTML([], new Map(), new Map(), TODAY), /Aucun rendez-vous à venir/);
+});
+
+test('a visit logged from an appointment can carry the link', () => {
+  const prefill = { pigId: 'pig-ophelia', date: '2026-12-01', reason: 'Contrôle', symptomId: null, cost: null, invoice: null };
+  const html = visitFormHTML('pig-ophelia', PIGS, prefill, true, [], '', 'appt-0001');
+  assert.match(html, /<input type="hidden" name="appointmentId" value="appt-0001">/);
+  assert.match(html, /value="Contrôle"/);
+  assert.match(html, /value="2026-12-01"/);
+  /* Editing a normal visit adds no link field. */
+  assert.doesNotMatch(visitFormHTML('pig-ophelia', PIGS, { id: 'v-0001', pigId: 'pig-ophelia', date: '2026-11-20', reason: 'Griffes' }), /appointmentId/);
 });

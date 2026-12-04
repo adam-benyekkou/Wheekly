@@ -1061,6 +1061,15 @@ hr.sep{border:0;border-top:1px solid var(--rule);margin:var(--s4) 0}
 .sub-action svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
 .sub-action:hover{color:var(--text)}
 
+/* Upcoming appointments: the line is the record, the two gestures sit under
+   it, each one a 48 px target. No urgency colour: a pending date is not late. */
+.vet-appt-li{display:block;margin:0 0 var(--s3)}
+.vet-appt-li .vet-appt-main{width:100%;text-align:left}
+.vet-appt-main .vet-name{flex:1 1 auto;min-width:0}
+.vet-appt-actions{margin-top:var(--s2)}
+.vet-appt-actions .btn{flex:1 1 auto}
+.vet-appt-li.is-past .vet-reason{color:var(--text-soft)}
+
 @media(min-width:560px){
   .thumb-grid{grid-template-columns:repeat(4,1fr)}
   .pig-list{grid-template-columns:1fr 1fr}
