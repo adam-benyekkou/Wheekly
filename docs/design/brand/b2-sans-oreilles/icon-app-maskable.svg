@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-labelledby="wt">
+  <style>svg{--wp-ink:#5C4033;--wp-accent:#A24F52;--wp-accent-soft:#F8DCDA;--wp-bg:#FFFDFB;color:var(--wp-ink)}</style>
+  <title id="wt">Wheekly — icône maskable, zone de sécurité 80 pour cent, piste B2 sans oreilles</title>
+  <rect width="512" height="512" fill="var(--wp-bg, #FFFDFB)"/>
+  <circle cx="256" cy="256" r="238" fill="var(--wp-accent-soft, #F8DCDA)" opacity=".55"/>
+  <g transform="translate(107.2 107.2) scale(3.1)">
+<circle cx="48" cy="48" r="33.5" fill="var(--wp-accent-soft,currentColor)" opacity=".55"/>
+<path d="M48 15c-17 0-30 13.5-30 31.5 0 17.5 13 30.5 30 30.5s30-13 30-30.5C78 28.5 65 15 48 15Z" fill="var(--wp-accent-soft,currentColor)" stroke="var(--wp-ink,currentColor)" stroke-width="2.6" stroke-linejoin="round"/>
+<g fill="var(--wp-accent,currentColor)" opacity=".5"><ellipse cx="27.6" cy="57" rx="6.5" ry="4"/><ellipse cx="68.4" cy="57" rx="6.5" ry="4"/></g>
+<path fill="var(--wp-ink,currentColor)" fill-rule="evenodd" d="M29.9 43.4a5.6 5.6 0 1 0 11.2 0 5.6 5.6 0 1 0-11.2 0ZM33.5 40.2a1.9 1.9 0 1 0 3.8 0 1.9 1.9 0 1 0-3.8 0ZM54.9 43.4a5.6 5.6 0 1 0 11.2 0 5.6 5.6 0 1 0-11.2 0ZM58.5 40.2a1.9 1.9 0 1 0 3.8 0 1.9 1.9 0 1 0-3.8 0Z"/>
+<path fill="var(--wp-ink,currentColor)" d="M43.7 53.4h8.6c2.3 0 3.3 2.3 2.1 4-1.4 1.9-3.6 2.8-6.4 2.8s-5-.9-6.4-2.8c-1.2-1.7-.2-4 2.1-4Z"/>
+<path d="M48 60.4v3.2M48 63.6c-2 2.4-4.4 2.4-5.6.5M48 63.6c2 2.4 4.4 2.4 5.6.5" fill="none" stroke="var(--wp-ink,currentColor)" stroke-width="2.1" stroke-linecap="round"/>
+<path d="M41.4 29.4c1.6-2.1 4.4-2 5.6.1M48.4 28.6c1.6-2.1 4.4-2 5.6.1" fill="none" stroke="var(--wp-accent,currentColor)" stroke-width="2" stroke-linecap="round" opacity=".8"/>
+  </g>
+</svg>

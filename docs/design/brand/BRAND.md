@@ -118,3 +118,61 @@ elle ressemble à une marque, pas à un personnage, ce qui colle à un carnet de
 Pour la chaleur du produit, garder **le portrait de B comme illustration d'appoint**
 (état vide, écran d'installation) : deux images, une seule marque. C est jolie mais
 trop fragile en petit ; elle peut servir de dessin éditorial sur la landing, jamais d'icône.
+
+---
+
+## 7. Variantes B2 et B3 — la tête sans oreilles
+
+Adam a envoyé une icône de référence (visage de face, fond rond rose pâle, joues roses,
+grands yeux bruns, petit nez, contours brun) et a demandé **cette icône, sans les oreilles**.
+Deux variantes reprennent le dessin, dans `b2-sans-oreilles/` et `b3-oreilles-discretes/` :
+mêmes fichiers que B (`logo`, `logo-mono`, `logo-wordmark`, `icon-app`, `icon-app-maskable`,
+`favicon`) plus `elements/avatar.svg` (tête sans oreilles, couleur du Chon via
+`--wp-pig` quand elle existe, sinon `currentColor`). Aucune couleur en dur : tout passe par
+`--wp-ink`, `--wp-accent`, `--wp-accent-soft`, `--wp-bg` ou `currentColor`.
+
+| Variante | Dessin | Poids | Lecture à 192 px | Lecture à 32 px |
+|---|---|---|---|---|
+| B (avec oreilles) | oreilles tombantes | 2,0 Ko | chiot | chiot |
+| **B2** (sans oreilles) | tête ronde, halo rose | 1,5 Ko | ourson / phoque / chat | rond générique |
+| **B3** (oreilles à peine marquées) | deux arrondis + museau carré, nez large, moustaches, incisives, touffe | 2,6 Ko | petit rongeur (cochon d'inde plausible) | chat / ourson |
+
+Ce qui est mesuré, pas supposé :
+
+- **Poids** : B2 1,5 Ko (`logo.svg`), 3,3 Ko (`logo-wordmark.svg`) ; B3 2,6 Ko et 3,7 Ko.
+  Tout reste sous 4 Ko, wordmark compris (le mot vectorisé pèse 2,7 Ko à lui seul).
+- **Zone de sécurité maskable** : distance maximale de l'encre au centre 107 px (B2) et
+  120 px (B3) sur 512, pour une limite de 204,8 px. Marge très large, plus large que B (127 px).
+- **Centrage** : boîte d'encre à ±1 px du centre sur 512 pour les deux variantes.
+- **Lisibilité**, rendus 16 / 32 / 48 / 96 / 192 relus un par un : B3 est net à 48 px,
+  complet à 96 px ; à 32 px il ne reste que les bosses et les yeux ; à 16 px, une tache rose
+  avec deux points. B2 perd ses détails au même endroit mais reste un rond lisible : c'est
+  justement ce qui le rend moins fragile et moins signifiant.
+- **Planche** : sections ajoutées à `index.html` (5 palettes dont Dusk, tailles 16 à 192,
+  écran d'accueil clair et sombre, pastilles avatar), `scrollWidth` = 360 à 360 px de large,
+  polices locales chargées, aucun débordement.
+
+### La recommandation, franchement
+
+**Aucune des trois ne dit « cochon d'inde » à 16 px.** C'est le prix d'un visage de face :
+sous 32 px il ne reste que deux yeux et un nez, et le cerveau choisit « animal mignon ».
+
+- **B2 fait ce qui a été demandé, et c'est son problème.** Sans oreilles, la tête ne porte
+  plus aucun signal d'espèce. Les relectures hésitent entre ourson, phoque et chat : le halo
+  rose donne une silhouette, pas une identité. C'est une très bonne icône *d'application* —
+  douce, lisible, calme — mais ce n'est pas une marque de cochon d'inde.
+- **B3 sauve la lecture, et la perd en petit.** Les incisives, les moustaches et le museau
+  carré font lire un rongeur à 96 px et au-delà, ce que B2 ne fait jamais. En dessous de
+  48 px, tout disparaît ; et les deux incisives peuvent faire lire un hamster ou un castor
+  plutôt qu'un cochon d'inde. Les oreilles « à peine marquées » sont le détail qui tient le
+  plus longtemps, mais elles restent des oreilles : on n'a pas gagné la sobriété sans oreilles.
+- **B, avec ses oreilles, ne dit pas non plus « cochon d'inde » : il dit « chiot ».** C'est
+  visible sur la référence d'Adam elle-même. Mais c'est la seule des trois qui reste
+  identifiable à 16 px, et la seule dont la silhouette survive au favicon.
+
+**Ma recommandation : B pour l'icône d'installation et le favicon** (robuste à toutes les
+tailles, 2 Ko), **B3 pour tout ce qui doit nommer l'animal** — état vide, écran d'accueil,
+illustration de la landing — à 64 px minimum, **B2 si Adam tient à l'icône sans oreilles** :
+dans ce cas, ne pas descendre sous 48 px, et garder une autre marque pour le favicon.
+Choisir B2 comme marque unique, c'est accepter un logo mignon et muet sur l'espèce.
+
