@@ -115,10 +115,22 @@ export async function deletePig(pigId) {
 /* ------------------------------------------------------------------ */
 /* care                                                                */
 /* ------------------------------------------------------------------ */
-export async function openTaskForm(taskId = '', pigId = '') {
-  const [task, pigs] = await Promise.all([taskId ? db.get('tasks', taskId) : null, getPigs()]);
+export async function openTaskForm(taskId = '', pigId = '', concernId = '') {
+  const [task, pigs, symptoms] = await Promise.all([
+    taskId ? db.get('tasks', taskId) : null, getPigs(), db.all('symptoms'),
+  ]);
   const lockedPig = !task && pigId ? pigs.find((p) => p.id === pigId) || null : null;
-  openSheet(taskFormHTML(task, pigs, lockedPig), task ? taskTitle(task) : t('form.task.new_title'));
+  /* Only open concerns are offered; the one already linked to the task stays
+     visible even after it was resolved, so editing never drops it silently. */
+  const concernsByPig = {};
+  for (const s of symptoms) {
+    if (s.status === 'resolved' && !(task && task.concernId === s.id)) continue;
+    (concernsByPig[s.pigId] = concernsByPig[s.pigId] || []).push({ id: s.id, title: s.title, startDate: s.startDate || s.date || '' });
+  }
+  for (const list of Object.values(concernsByPig)) {
+    list.sort((a, b) => String(b.startDate).localeCompare(String(a.startDate)));
+  }
+  openSheet(taskFormHTML(task, pigs, lockedPig, { concernId, concernsByPig }), task ? taskTitle(task) : t('form.task.new_title'));
 }
 
 export async function saveTask(form) {
@@ -133,6 +145,18 @@ export async function saveTask(form) {
     const picked = fd.getAll('pigIds').map(String).filter(isValidId);
     const pigIds = scope === 'household' ? [] : (picked.length ? picked : pigs.map((p) => p.id));
     if (scope === 'pigs' && pigs.length && !pigIds.length) { toast(t('toast.pick_pig')); return; }
+    /* Optional concern link: kept only when it points at a real concern of one
+       of the task's own Chons. Old tasks simply have no field at all. */
+    const concernField = form.querySelector('input[name=concernId]');
+    let concernId = existing && isValidId(existing.concernId) ? existing.concernId : null;
+    if (concernField) {
+      concernId = null;
+      const raw = String((form.querySelector('input[name=concernId]:checked') || {}).value || '');
+      if (isValidId(raw)) {
+        const concern = await db.get('symptoms', raw);
+        if (concern && pigIds.includes(concern.pigId)) concernId = raw;
+      }
+    }
     /* Free frequency: a whole number of days, weeks or months, 1 to 365. */
     const rawN = String(fd.get('n') || '').trim();
     if (!isValidFrequencyInput(rawN)) {
@@ -164,6 +188,7 @@ export async function saveTask(form) {
       paused: !!fd.get('paused'),
       archivedAt: existing ? (existing.archivedAt || null) : null,
       isDefault: existing ? !!existing.isDefault : false,
+      ...(concernId ? { concernId } : {}),
       createdAt: existing ? existing.createdAt : new Date().toISOString(),
     };
     /* A default task keeps its stable key only while its name is untouched;
@@ -471,6 +496,26 @@ export async function toggleSymptomStatus(symptomId) {
     symptom.resolvedAt = resolved ? new Date().toISOString() : null;
     await db.put('symptoms', symptom);
     toast(t(resolved ? 'toast.concern_resolved' : 'toast.concern_reopened'));
+    /* Resolving never touches the care tasks: the person is offered to archive
+       them, one tap, and saying no leaves everything exactly as it was. */
+    if (resolved) {
+      const linked = (await db.all('tasks')).filter((x) => x.concernId === symptomId && !x.archivedAt);
+      if (linked.length) {
+        const names = linked.map((x) => taskTitle(x)).join(', ');
+        const ok = await confirmSheet({
+          title: t('symptom.archive_title'),
+          body: `<p>${esc(t(linked.length > 1 ? 'symptom.archive_body_many' : 'symptom.archive_body', { names }))}</p>`,
+          okLabel: t('symptom.archive_ok'),
+          cancelLabel: t('symptom.archive_keep'),
+        });
+        if (ok) {
+          const now = new Date().toISOString();
+          await db.putMany('tasks', linked.map((x) => ({ ...x, archivedAt: now })));
+          toast(t(linked.length > 1 ? 'toast.care_archived_many' : 'toast.care_archived', { name: names }));
+          badge();
+        }
+      }
+    }
     await refresh();
   }, t('error.generic'));
 }

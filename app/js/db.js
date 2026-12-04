@@ -195,8 +195,18 @@ export async function weightsFor(pigId) {
 }
 
 export async function careRows(includeArchived = false) {
-  const [pigs, tasks, logs, treatments] = await Promise.all([db.all('pigs'), db.all('tasks'), db.all('logs'), db.all('treatments')]);
+  const [pigs, tasks, logs, treatments, symptoms] = await Promise.all([
+    db.all('pigs'), db.all('tasks'), db.all('logs'), db.all('treatments'), db.all('symptoms'),
+  ]);
   const rows = computeCareRows({ tasks, pigs, logs, today: todayISO(), includeArchived });
+  /* A task may point at one health concern: the title rides on the task copy
+     so every care line can say "Pour : …" without another lookup. */
+  const titleById = new Map(symptoms.map((s) => [s.id, s.title]));
+  for (const row of rows) {
+    if (row.task && row.task.concernId && row.task.concernTitle === undefined) {
+      row.task.concernTitle = titleById.get(row.task.concernId) || null;
+    }
+  }
   /* A reminder created for a treatment disappears with it: the linked task
      is filtered at read time, so no other care row is touched. */
   return dropDoneTreatmentRows(rows, treatments, todayISO());

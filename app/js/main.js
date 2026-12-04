@@ -61,6 +61,25 @@ function refreshTreatmentRecap(form) {
   });
 }
 
+/** Show the concern picker only when exactly one Chon is in scope. */
+function refreshTaskConcerns(form) {
+  const field = form.querySelector('#task-concern-field');
+  if (!field) return;
+  const scope = form.querySelector('input[name=scope]:checked');
+  const checked = [...form.querySelectorAll('input[name=pigIds]:checked')].map((el) => el.value);
+  const single = scope && scope.value === 'pigs' && checked.length === 1 ? checked[0] : '';
+  field.hidden = !single;
+  for (const group of field.querySelectorAll('[data-concern-group]')) {
+    const on = group.dataset.concernGroup === single;
+    group.hidden = !on;
+    for (const input of group.querySelectorAll('input[name=concernId]')) input.disabled = !on;
+    if (on && !group.querySelector('input[name=concernId]:checked')) {
+      const none = group.querySelector('input[name=concernId][value=""]');
+      if (none) none.checked = true;
+    }
+  }
+}
+
 export async function route() {
   closeSheet();
   revokeUrls();
@@ -172,7 +191,7 @@ document.addEventListener('click', async (e) => {
       case 'open-pig-form': e.preventDefault(); await actions.openPigForm(); return;
       case 'edit-pig': await actions.openPigForm(id.pig); return;
       case 'delete-pig': await actions.deletePig(id.pig); return;
-      case 'open-task-form': await actions.openTaskForm('', id.pig || ''); return;
+      case 'open-task-form': await actions.openTaskForm('', id.pig || '', id.concern || ''); return;
       case 'edit-task': await actions.openTaskForm(id.task); return;
       case 'toggle-task-pause': await actions.toggleTaskPause(id.task); return;
       case 'toggle-task-archive': await actions.toggleTaskArchive(id.task); return;
@@ -282,6 +301,11 @@ document.addEventListener('change', async (e) => {
   if (input.name === 'scope' && input.closest('form[data-form=task]')) {
     const block = document.getElementById('task-pigs-block');
     if (block) block.hidden = input.value === 'household';
+    refreshTaskConcerns(input.form);
+    return;
+  }
+  if (input.name === 'pigIds' && input.closest('form[data-form=task]')) {
+    refreshTaskConcerns(input.form);
     return;
   }
   /* "Date inconnue": the date input goes quiet, never holding a false date. */

@@ -734,6 +734,30 @@ export function activeTreatments(treatments = [], today = todayISO()) {
   return (treatments || []).filter((x) => treatmentStatus(x, today) === 'active');
 }
 
+/** Open health concerns of one Chon, newest first. */
+export function openConcerns(symptoms = [], pigId = '') {
+  return (symptoms || [])
+    .filter((s) => s && s.pigId === pigId && s.status !== 'resolved')
+    .sort((a, b) => String(b.startDate || b.date || '').localeCompare(String(a.startDate || a.date || '')));
+}
+
+/**
+ * Concerns a vet visit may be attached to: the open ones, plus the ones
+ * resolved within `days` — a check-up often follows a concern that just
+ * settled. Open concerns come first, newest first inside each group.
+ */
+export function visitConcerns(symptoms = [], pigId = '', today = todayISO(), days = 90) {
+  const cutoff = addDays(today, -Math.max(0, Number(days) || 0));
+  return (symptoms || [])
+    .filter((s) => s && s.pigId === pigId && (s.status !== 'resolved'
+      || String(s.resolvedAt || s.date || s.startDate || '').slice(0, 10) >= cutoff))
+    .sort((a, b) => {
+      const openA = a.status === 'resolved' ? 1 : 0;
+      const openB = b.status === 'resolved' ? 1 : 0;
+      return (openA - openB) || String(b.startDate || b.date || '').localeCompare(String(a.startDate || a.date || ''));
+    });
+}
+
 /**
  * Care rows minus the reminders whose treatment is over. A linked task is
  * hidden at read time, so finishing a treatment never edits or deletes any
@@ -864,6 +888,7 @@ export function validateSnapshot(snapshot = {}) {
     if (!isValidISODate(t.startDate)) add('tasks', i, 'invalid_start_date');
     if (t.firstDue != null && !isValidISODate(t.firstDue)) add('tasks', i, 'invalid_first_due');
     if (!t.every || !['day', 'week', 'month'].includes(t.every.unit) || !isNum(t.every.n)) add('tasks', i, 'invalid_frequency');
+    if (t.concernId != null && !isValidId(t.concernId)) add('tasks', i, 'invalid_concern_id');
   });
 
   rows('logs').forEach((l, i) => {
@@ -917,6 +942,7 @@ export function validateSnapshot(snapshot = {}) {
     if (!isValidId(v.pigId)) add('visits', i, 'invalid_pig_id');
     if (!isValidISODate(v.date)) add('visits', i, 'invalid_date');
     if (!isStr(v.reason, 200) || !v.reason.trim()) add('visits', i, 'missing_reason');
+    if (v.symptomId != null && !isValidId(v.symptomId)) add('visits', i, 'invalid_symptom_id');
     if (v.cost != null && !isNum(v.cost)) add('visits', i, 'invalid_cost');
     if (v.invoice != null && !isBlob(v.invoice)) add('visits', i, 'not_image');
   });

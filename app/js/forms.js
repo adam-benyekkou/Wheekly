@@ -75,7 +75,22 @@ export function pigFormHTML(pig = null) {
 /* ------------------------------------------------------------------ */
 const ICON_CHOICES = ['heart', 'pill', 'scissors', 'basket', 'home', 'note', 'leaf', 'scale', 'camera', 'receipt'];
 
-export function taskFormHTML(task = null, pigs = [], lockedPig = null) {
+/* Optional link to a health concern: the same rows as the Chon picker, with
+   "Aucun" first. Only shown when one Chon is in scope — a task shared by
+   several Chons has no single concern to point at. */
+function concernChoiceRows(concerns, chosen = '', disabled = false) {
+  const row = (value, label) => `<label class="pig-check">
+            <input type="radio" name="concernId" value="${esc(value)}" ${value === chosen ? 'checked' : ''} ${disabled ? 'disabled' : ''}>
+            <span class="pig-check-name">${esc(label)}</span>
+            <span class="pig-check-mark" aria-hidden="true">${icon('check')}</span>
+          </label>`;
+  return `<div class="pig-checks concern-checks" role="radiogroup">
+    ${row('', t('form.task.no_concern'))}
+    ${concerns.map((c) => row(c.id, c.title)).join('')}
+  </div>`;
+}
+
+export function taskFormHTML(task = null, pigs = [], lockedPig = null, options = {}) {
   const editing = !!(task && task.id);
   /* A task created from a Chon's page is already for that Chon: no scope
      question, no picker. Editing keeps the full form, a task can be shared. */
@@ -87,6 +102,11 @@ export function taskFormHTML(task = null, pigs = [], lockedPig = null) {
   /* The date field starts on the task's own first due date when it has one,
      otherwise on its historical start date, otherwise today. */
   const prefill = editing && isValidISODate(task.firstDue) ? task.firstDue : start;
+  const concernsByPig = options.concernsByPig || {};
+  const chosenConcern = String(options.concernId || (editing && task.concernId) || '');
+  const lockedConcerns = locked ? (concernsByPig[lockedPig.id] || []) : [];
+  const initialSingle = !locked && scope === 'pigs' && chosen.length === 1 ? chosen[0] : '';
+  const singlePigs = pigs.filter((p) => (concernsByPig[p.id] || []).length);
   return `${sheetHead(t(editing ? 'form.task.edit_title' : 'form.task.new_title'))}
   <form data-form="task" data-id="${esc(task && task.id || '')}" novalidate>
     <div class="field"><label for="task-name">${esc(t('form.task.name'))}</label>
@@ -130,6 +150,15 @@ export function taskFormHTML(task = null, pigs = [], lockedPig = null) {
         <div class="hint">${esc(t('form.task.chip_hint'))}</div>
       </div>
     </div>`}
+    ${locked
+      ? (lockedConcerns.length ? `<div class="field"><span class="field-label">${esc(t('form.task.concern'))} ${optional()}</span>
+        ${concernChoiceRows(lockedConcerns, chosenConcern)}</div>` : '')
+      : (singlePigs.length ? `<div class="field" id="task-concern-field"${initialSingle ? '' : ' hidden'}>
+        <span class="field-label">${esc(t('form.task.concern'))} ${optional()}</span>
+        ${singlePigs.map((p) => `<div class="concern-group" data-concern-group="${esc(p.id)}"${p.id === initialSingle ? '' : ' hidden'}>
+          ${concernChoiceRows(concernsByPig[p.id], p.id === initialSingle ? chosenConcern : '', p.id !== initialSingle)}
+        </div>`).join('')}
+      </div>` : '')}
 
     <div class="field"><label for="task-first-due">${esc(t('form.task.start'))}</label>
       <input id="task-first-due" name="firstDue" type="date" value="${esc(prefill)}" data-prefill="${esc(prefill)}">

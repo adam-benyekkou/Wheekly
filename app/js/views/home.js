@@ -80,7 +80,8 @@ function groupMeta(group) {
   const names = group.shared
     ? ((group.due && group.due.length ? group.dueNames : group.pigNames).join(', '))
     : (group.rows[0] && group.rows[0].pigId == null ? t('care.household') : (group.rows[0] ? group.rows[0].pigName : ''));
-  return `${names} · ${everyText(group.task)}`;
+  const concern = group.task.concernTitle ? ` · ${t('care.for_concern', { name: group.task.concernTitle })}` : '';
+  return `${names} · ${everyText(group.task)}${concern}`;
 }
 
 /** One tap per pig, under the bulk button: the same gesture as the care list. */

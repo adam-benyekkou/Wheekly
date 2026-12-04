@@ -43,9 +43,10 @@ export function careRowHTML(row, opts = {}) {
   const showLast = opts.showLast === true;
   const isHouse = row.pigId == null;
   const title = taskTitle(row.task);
-  const meta = isHouse
+  const concern = row.task.concernTitle ? ` · ${t('care.for_concern', { name: row.task.concernTitle })}` : '';
+  const meta = (isHouse
     ? `${t('care.household')} · ${everyText(row.task)}`
-    : `${row.pigName} · ${everyText(row.task)}`;
+    : `${row.pigName} · ${everyText(row.task)}`) + concern;
   /* A per-pig row speaks for one Chon: their face sits in the icon slot, the
      task's own icon rides on its shoulder so the category is still readable. */
   const mark = row.pigId
@@ -93,7 +94,7 @@ export function careGroupHTML(group, opts = {}) {
           <span class="care-icon" aria-hidden="true">${icon(task.icon || 'heart')}</span>
           <span class="grow">
             <b>${esc(title)}</b>
-            <span class="meta care-names"><span class="avatar-stack" aria-hidden="true">${faces}${extra}</span>${esc(`${names} · ${everyText(task)}`)}</span>
+            <span class="meta care-names"><span class="avatar-stack" aria-hidden="true">${faces}${extra}</span>${esc(`${names} · ${everyText(task)}`)}${task.concernTitle ? ` · ${esc(t('care.for_concern', { name: task.concernTitle }))}` : ''}</span>
             <span class="due-line ${group.state}">${esc(label)}</span>
           </span>
           <span class="care-chevron group-chevron" aria-hidden="true">${icon('chevron')}</span>
