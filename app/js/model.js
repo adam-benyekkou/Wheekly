@@ -831,6 +831,125 @@ export function migrateSnapshotToV3(snapshot = {}) {
 }
 
 /* ------------------------------------------------------------------ */
+/* vet appointments (v4)                                               */
+/* ------------------------------------------------------------------ */
+
+/**
+ * An appointment is free text and belongs to one Chon, exactly like a visit.
+ * `date: null` is the "à prendre" state: the visit is planned but no day has
+ * been fixed. Nothing here ever judges how long a date has been pending.
+ */
+export const APPOINTMENT_LIMITS = { title: 120, place: 120, notes: 600 };
+export const APPOINTMENT_STATUSES = ['open', 'done', 'cancelled'];
+export const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+export function isValidTime(value) {
+  return typeof value === 'string' && TIME_PATTERN.test(value);
+}
+
+/** Stable record shape for an appointment read from a form or a backup. */
+export function normalizeAppointment(appointment = {}) {
+  const date = isValidISODate(appointment.date) ? appointment.date : null;
+  return {
+    id: appointment.id,
+    pigId: appointment.pigId,
+    title: String(appointment.title || '').trim(),
+    status: APPOINTMENT_STATUSES.includes(appointment.status) ? appointment.status : 'open',
+    date,
+    /* A time only means something with a date. */
+    time: date && isValidTime(appointment.time) ? appointment.time : null,
+    place: String(appointment.place || '').trim(),
+    notes: String(appointment.notes || '').trim(),
+    concernId: isValidId(appointment.concernId) ? appointment.concernId : null,
+    visitId: isValidId(appointment.visitId) ? appointment.visitId : null,
+    createdAt: typeof appointment.createdAt === 'string' ? appointment.createdAt : null,
+    doneAt: typeof appointment.doneAt === 'string' ? appointment.doneAt : null,
+  };
+}
+
+/** Still waiting: not done, not cancelled, and its day (if any) has not passed. */
+export function appointmentIsUpcoming(appointment, today = todayISO()) {
+  if (!appointment || appointment.status !== 'open') return false;
+  return !isValidISODate(appointment.date) || appointment.date >= today;
+}
+
+/** Its day is gone but nobody logged the visit yet. Never called "late". */
+export function appointmentIsPast(appointment, today = todayISO()) {
+  if (!appointment || appointment.status !== 'open') return false;
+  return isValidISODate(appointment.date) && appointment.date < today;
+}
+
+/**
+ * Upcoming appointments, in reading order: dated ones first (date, then time,
+ * then creation), undated "à prendre" ones last. A date is never invented for
+ * an undated row, so it cannot drift into the past.
+ */
+export function upcomingAppointments(appointments = [], today = todayISO()) {
+  return (appointments || [])
+    .filter((a) => appointmentIsUpcoming(a, today))
+    .sort((a, b) => {
+      const ad = a.date || '';
+      const bd = b.date || '';
+      if (ad && !bd) return -1;
+      if (!ad && bd) return 1;
+      if (ad !== bd) return ad.localeCompare(bd);
+      const at = a.time || '';
+      const bt = b.time || '';
+      if (at !== bt) return at.localeCompare(bt);
+      return String(a.createdAt || '').localeCompare(String(b.createdAt || ''));
+    });
+}
+
+/** Appointments to show on Today: those planned today or tomorrow. */
+export function appointmentsForToday(appointments = [], today = todayISO(), days = 1) {
+  const limit = addDays(today, days);
+  return upcomingAppointments(appointments, today)
+    .filter((a) => a.date && a.date >= today && a.date <= limit)
+    .sort((a, b) => a.date.localeCompare(b.date) || String(a.time || '').localeCompare(String(b.time || '')));
+}
+
+/** "14 h", "14 h 30" / "2:30 PM" — '' when the time is unreadable. */
+export function clockLabel(time, lang = getLocale()) {
+  if (!isValidTime(time)) return '';
+  const [hRaw, minute] = String(time).split(':');
+  const h = Number(hRaw);
+  if (lang === 'en') {
+    const twelve = h % 12 === 0 ? 12 : h % 12;
+    return t('when.clock_en', { h: twelve, m: minute, ampm: t(h < 12 ? 'when.am' : 'when.pm', {}, lang) }, lang);
+  }
+  return minute === '00' ? t('when.clock', { h }, lang) : t('when.clock_min', { h, m: minute }, lang);
+}
+
+/**
+ * How an appointment reads in words: "aujourd'hui à 14 h", "demain",
+ * "dans 3 jours". Plural-safe through Intl.PluralRules, and null (never NaN)
+ * when no date is fixed.
+ */
+export function appointmentWhen(appointment, today = todayISO(), lang = getLocale()) {
+  if (!appointment || !isValidISODate(appointment.date)) return null;
+  const delta = daysBetween(today, appointment.date);
+  const time = clockLabel(appointment.time, lang);
+  if (delta === 0) return t(time ? 'when.today_at' : 'when.today', { time }, lang);
+  if (delta === 1) return t(time ? 'when.tomorrow_at' : 'when.tomorrow', { time }, lang);
+  if (delta === -1) return t('when.yesterday', {}, lang);
+  if (delta < 0) return t('when.days_ago', { n: -delta }, lang);
+  if (delta <= 60) return time ? t('when.in_days_at', { n: delta, time }, lang) : t('when.in_days', { n: delta }, lang);
+  return t('when.on_date', { date: fmtShort(appointment.date, lang) }, lang);
+}
+
+/**
+ * v3 → v4 is additive: appointments arrive as a new list, every existing row
+ * keeps its shape. A backup written before v4 imports with none.
+ */
+export function migrateSnapshotToV4(snapshot = {}) {
+  const out = migrateSnapshotToV3(snapshot);
+  out.appointments = Array.isArray(snapshot.appointments)
+    ? snapshot.appointments.map((a) => normalizeAppointment(a))
+    : [];
+  return out;
+}
+
+/* ------------------------------------------------------------------ */
 /* backup validation (pure, unit tested)                               */
 /* ------------------------------------------------------------------ */
 
@@ -967,6 +1086,20 @@ export function validateSnapshot(snapshot = {}) {
     if (v.symptomId != null && !isValidId(v.symptomId)) add('visits', i, 'invalid_symptom_id');
     if (v.cost != null && !isNum(v.cost)) add('visits', i, 'invalid_cost');
     if (v.invoice != null && !isBlob(v.invoice)) add('visits', i, 'not_image');
+  });
+
+  rows('appointments').forEach((a, i) => {
+    if (!a || typeof a !== 'object') return add('appointments', i, 'not_object');
+    if (!isValidId(a.id)) add('appointments', i, 'invalid_id');
+    if (!isValidId(a.pigId)) add('appointments', i, 'invalid_pig_id');
+    if (!isStr(a.title, APPOINTMENT_LIMITS.title) || !a.title.trim()) add('appointments', i, 'missing_title');
+    if (!APPOINTMENT_STATUSES.includes(a.status)) add('appointments', i, 'invalid_status');
+    if (a.date != null && !isValidISODate(a.date)) add('appointments', i, 'invalid_date');
+    if (a.time != null && !isValidTime(a.time)) add('appointments', i, 'invalid_time');
+    if (a.place != null && !isStr(a.place, APPOINTMENT_LIMITS.place)) add('appointments', i, 'invalid_place');
+    if (a.notes != null && !isStr(a.notes, APPOINTMENT_LIMITS.notes)) add('appointments', i, 'invalid_notes');
+    if (a.concernId != null && !isValidId(a.concernId)) add('appointments', i, 'invalid_concern_id');
+    if (a.visitId != null && !isValidId(a.visitId)) add('appointments', i, 'invalid_visit_id');
   });
 
   return errors;

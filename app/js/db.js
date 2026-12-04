@@ -5,8 +5,18 @@ import { toast } from './ui.js';
 import { t } from './i18n/index.js';
 
 export const DB_NAME = 'wheekly';
-export const DB_VERSION = 3;
+export const DB_VERSION = 4;
 
+/* v4 schema notes
+   appointments: {id, pigId, title, status:'open'|'done'|'cancelled',
+                  date:YYYY-MM-DD|null, time:'HH:MM'|null, place, notes,
+                  concernId|null, visitId|null, createdAt, doneAt|null}
+                 `date: null` means a date is not known yet; that row is never
+                 shown as late. One appointment belongs to
+                 exactly one Chon (pigId), like a vet visit. v4 only adds this
+                 store; every v3 row is left untouched, and a backup written
+                 before it simply has no appointments list.
+*/
 /* v3 schema notes
    treatments: {id, pigId, symptomId|null, name, dose, form, frequency,
                 perDay|null, startDate, endDate|null, durationDays|null,
@@ -35,6 +45,7 @@ export const STORES = {
   photos: { keyPath: 'id', indexes: [['symptomId']] },
   visits: { keyPath: 'id', indexes: [['pigId'], ['date']] },
   treatments: { keyPath: 'id', indexes: [['pigId'], ['symptomId']] },
+  appointments: { keyPath: 'id', indexes: [['pigId'], ['date']] },
 };
 
 let dbPromise = null;

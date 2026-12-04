@@ -10,7 +10,7 @@
    Any failure before step 5 leaves the existing log untouched; any failure
    inside step 5 aborts the transaction, which rolls every store back. */
 import { db, STORES } from './db.js';
-import { todayISO, migrateV1Snapshot, migrateSnapshotToV3, validateSnapshot, migrateTaskNames, normalizeBackupSettings } from './model.js';
+import { todayISO, migrateV1Snapshot, migrateSnapshotToV4, validateSnapshot, migrateTaskNames, normalizeBackupSettings } from './model.js';
 import { toast, confirmSheet, guarded } from './ui.js';
 import { esc } from './text.js';
 import { getTheme, setTheme } from './theme.js';
@@ -39,7 +39,7 @@ export async function exportBackup() {
   const exportedAt = new Date().toISOString();
   try { localStorage.setItem('wheekly.lastExport', exportedAt); } catch { /* storage blocked */ }
   const payload = {
-    app: 'wheekly', version: 3, exportedAt,
+    app: 'wheekly', version: 4, exportedAt,
     settings: readSettings(), data: {},
   };
   for (const name of Object.keys(STORES)) {
@@ -131,9 +131,9 @@ export async function prepareImport(parsed) {
   }
   const isV1 = !parsed.version || Number(parsed.version) < 2;
   const legacy = isV1 ? migrateV1Snapshot(decoded) : decoded;
-  /* v3 is additive: an old file just gains an empty treatments list, and no
-     existing row is rewritten on the way in. */
-  const snapshot = migrateSnapshotToV3(legacy);
+  /* v3 → v4 is additive too: an old file gains an empty appointments list,
+     and no existing row is rewritten on the way in. */
+  const snapshot = migrateSnapshotToV4(legacy);
   /* Old backups carry the English default task names: give them the stable
      key so they read in French, without rewriting what the person typed. */
   snapshot.tasks = migrateTaskNames(snapshot.tasks || []);

@@ -217,13 +217,16 @@ test('a vet visit can be attached to a concern, but never has to be', () => {
 });
 
 test('the app version ships the v3 schema and the treatments store', () => {
+  /* A floor, not an exact value: later scopes add stores (v4 appointments)
+     without ever removing the treatments one. */
   const db = read('js', 'db.js');
-  assert.match(db, /export const DB_VERSION = 3;/);
+  const version = Number((db.match(/export const DB_VERSION = (\d+);/) || [])[1]);
+  assert.ok(version >= 3, `DB_VERSION is ${version}, expected at least 3`);
   assert.match(db, /treatments: \{ keyPath: 'id', indexes: \[\['pigId'\], \['symptomId'\]\] \}/);
   assert.match(db, /dropDoneTreatmentRows/);
   const backup = read('js', 'backup.js');
-  assert.match(backup, /version: 3/);
-  assert.match(backup, /migrateSnapshotToV3/);
+  assert.match(backup, /app: 'wheekly', version: [3-9]+, exportedAt/);
+  assert.match(backup, /migrateSnapshotToV4/);
 });
 
 test('an export/import round trip keeps every treatment field', () => {
