@@ -1,7 +1,7 @@
 /* Wheekly — main.js
    Boot, router and event wiring. */
 import { dbOpen, seedDefaults, careRows, getPigs } from './db.js';
-import { everyTitle, isValidFrequencyInput, groupCareRows, attentionGroups, treatmentRecap } from './model.js';
+import { everyTitle, isValidFrequencyInput, groupCareRows, attentionGroups, treatmentRecap, visitConcerns } from './model.js';
 import { $, $$, icon, toast, closeSheet, trapSheetTab, revokeUrls, compressImage, blobURL, emit, on } from './ui.js';
 import { viewHome } from './views/home.js';
 import { viewPigs } from './views/pigs.js';
@@ -78,6 +78,30 @@ function refreshTaskConcerns(form) {
       if (none) none.checked = true;
     }
   }
+}
+
+/** Follow the chosen Chon: the visit sheet lists that Chon's own concerns. */
+function refreshVisitConcerns(form) {
+  const select = form.querySelector('#visit-concern');
+  if (!select) return;
+  const radio = form.querySelector('input[name=pigId]:checked');
+  const pigId = radio ? radio.value : form.dataset.pig;
+  let all = [];
+  try { all = JSON.parse(form.dataset.concerns || '[]'); } catch { all = []; }
+  const previous = select.value;
+  const mine = visitConcerns(all, pigId);
+  select.innerHTML = '';
+  const none = document.createElement('option');
+  none.value = '';
+  none.textContent = t('form.visit.no_concern');
+  select.appendChild(none);
+  for (const c of mine) {
+    const option = document.createElement('option');
+    option.value = c.id;
+    option.textContent = c.status === 'resolved' ? `${c.title} · ${t('care.pill.resolved')}` : c.title;
+    select.appendChild(option);
+  }
+  select.value = mine.some((c) => c.id === previous) ? previous : '';
 }
 
 export async function route() {
@@ -229,7 +253,7 @@ document.addEventListener('click', async (e) => {
       case 'delete-checkin': await actions.deleteCheckin(id.photo, id.symptom); return;
       case 'toggle-symptom': await actions.toggleSymptomStatus(id.symptom); return;
       case 'delete-symptom': await actions.deleteSymptom(id.symptom); return;
-      case 'open-visit-form': await actions.openVisitForm(id.pig || ''); return;
+      case 'open-visit-form': await actions.openVisitForm(id.pig || '', id.concern || ''); return;
       case 'edit-visit': await actions.editVisit(id.visit); return;
       case 'delete-visit': await actions.deleteVisit(id.visit, id.pig); return;
       case 'edit-weight': await actions.editWeight(id.weight); return;
@@ -306,6 +330,10 @@ document.addEventListener('change', async (e) => {
   }
   if (input.name === 'pigIds' && input.closest('form[data-form=task]')) {
     refreshTaskConcerns(input.form);
+    return;
+  }
+  if (input.name === 'pigId' && input.form && input.form.dataset.form === 'visit') {
+    refreshVisitConcerns(input.form);
     return;
   }
   /* "Date inconnue": the date input goes quiet, never holding a false date. */

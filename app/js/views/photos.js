@@ -7,10 +7,11 @@ import { db } from '../db.js';
 import { esc } from '../text.js';
 import { icon, blobURL, pageHead } from '../ui.js';
 import {
-  fmtDate, fmtShort, daysBetween, todayISO, concernTiming, treatmentSummary, treatmentTiming,
+  fmtDate, fmtShort, fmtMoney, daysBetween, todayISO, concernTiming, treatmentSummary, treatmentTiming,
   treatmentStatus, treatmentEnd, activeTreatments, treatmentFrequency,
 } from '../model.js';
 import { t } from '../i18n/index.js';
+import { getCurrency } from '../prefs.js';
 import { missingPig } from './pig.js';
 
 async function checkinsFor(symptomId) {
@@ -153,6 +154,10 @@ export async function viewSymptom(id) {
   const active = treatments.filter((x) => treatmentStatus(x, today) === 'active');
   const finished = treatments.filter((x) => treatmentStatus(x, today) !== 'active');
   const timing = concernTiming(entry, today);
+  const visits = (await db.all('visits'))
+    .filter((v) => v.symptomId === id)
+    .sort((a, b) => String(b.date).localeCompare(String(a.date)));
+  const money = (n) => fmtMoney(n, getCurrency());
 
   const compare = photos.length >= 1 ? `<div class="card">
       <div class="section-head mb-0"><h2>${esc(t('symptom.day0_vs_latest'))}</h2>
@@ -181,6 +186,22 @@ export async function viewSymptom(id) {
       ${finished.length ? `<div class="section-head mt-16"><h2>${esc(t('treatment.finished_head'))}</h2></div>
         <div class="treat-list">${finished.map((x) => treatmentRow(x, today)).join('')}</div>` : ''}
       <div class="btn-row"><button class="btn block" type="button" data-action="open-treatment-form" data-pig="${esc(entry.pigId)}" data-symptom="${esc(entry.id)}">${icon('pill')} ${esc(t('treatment.add'))}</button></div>
+    </div>
+
+    <div class="sub-actions">
+      <button class="sub-action" type="button" data-action="open-task-form" data-pig="${esc(entry.pigId)}" data-concern="${esc(entry.id)}">${icon('plus')} ${esc(t('symptom.actions.add_care'))}</button>
+      <button class="sub-action" type="button" data-action="open-visit-form" data-pig="${esc(entry.pigId)}" data-concern="${esc(entry.id)}">${icon('plus')} ${esc(t('symptom.actions.add_visit'))}</button>
+    </div>
+
+    <div class="section">
+      <div class="section-head"><h2>${esc(t('symptom.visits_head'))}</h2>${visits.length ? `<span class="tiny muted">${esc(t('symptom.visit_count', { n: visits.length }))}</span>` : ''}</div>
+      ${visits.length ? `<div class="card"><ul class="log-list">${visits.map((v) => `<li class="visit-li">
+        <button class="log-item log-item-btn visit-item" type="button" data-action="edit-visit" data-visit="${esc(v.id)}" aria-label="${esc(t('pig.edit_visit_aria', { reason: v.reason || t('pig.visit') }))}">
+          <span class="when"><b>${esc(v.reason || t('pig.visit'))}</b><span>${esc(fmtDate(v.date))}${v.treatment ? ' · ' + esc(v.treatment) : ''}</span></span>
+          <span class="val">${money(v.cost)}</span>
+          <span class="care-chevron" aria-hidden="true">${icon('chevron')}</span>
+        </button>
+      </li>`).join('')}</ul></div>` : `<p class="tiny muted">${esc(t('symptom.no_visits'))}</p>`}
     </div>
 
     <div class="section">

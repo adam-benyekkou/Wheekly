@@ -808,6 +808,7 @@ html{scroll-padding-bottom:104px}
 }
 .vet-amount{margin-left:auto;font-weight:800;white-space:nowrap;font-variant-numeric:tabular-nums}
 .vet-reason{font-size:var(--fs-title);font-weight:700;line-height:var(--lh-tight);overflow-wrap:anywhere}
+.vet-concern{font-size:var(--fs-meta);color:var(--text-soft);font-weight:600;overflow-wrap:anywhere}
 .vet-meta{display:flex;align-items:center;gap:var(--s2);flex-wrap:wrap;font-size:var(--fs-meta);color:var(--text-soft)}
 .vet-attach{
   display:inline-flex;align-items:center;gap:3px;padding:2px var(--s2);border-radius:var(--r-pill);
@@ -1048,6 +1049,16 @@ hr.sep{border:0;border-top:1px solid var(--rule);margin:var(--s4) 0}
 .treat-actions{display:flex;align-items:center;gap:var(--s2);flex-wrap:wrap;justify-content:space-between}
 .treat-card.done{background:var(--bg-alt)}
 .treat-card.done .treat-name{color:var(--text-soft)}
+
+/* Two discreet actions under the one primary button of a concern. */
+.sub-actions{display:flex;flex-wrap:wrap;justify-content:center;gap:var(--s2);margin-top:var(--s2)}
+.sub-action{
+  display:inline-flex;align-items:center;gap:6px;min-height:48px;padding:0 var(--s3);
+  border:0;background:transparent;color:var(--text-soft);font:inherit;font-size:var(--fs-meta);font-weight:700;
+  text-decoration:underline;text-underline-offset:3px;cursor:pointer;
+}
+.sub-action svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.sub-action:hover{color:var(--text)}
 
 @media(min-width:560px){
   .thumb-grid{grid-template-columns:repeat(4,1fr)}

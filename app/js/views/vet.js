@@ -56,10 +56,11 @@ function invoiceMark(visit) {
 }
 
 /** One visit: date, the Chon's face and name, the reason, the money. */
-export function vetRowHTML(visit, pig) {
+export function vetRowHTML(visit, pig, concernTitle = '') {
   const name = pig ? pig.name : '';
   const reason = visit.reason || t('pig.visit');
   const aria = t('vet.edit_aria', { date: fmtShort(visit.date), name, reason });
+  const concern = concernTitle ? `<span class="vet-concern">${esc(t('vet.concern', { title: concernTitle }))}</span>` : '';
   return `<li class="vet-item-li">
     <button class="vet-item" type="button" data-action="edit-visit" data-visit="${esc(visit.id)}" aria-label="${esc(aria)}">
       <span class="vet-line">
@@ -68,20 +69,21 @@ export function vetRowHTML(visit, pig) {
         <span class="vet-amount">${esc(money(visit.cost))}</span>
       </span>
       <span class="vet-reason">${esc(reason)}</span>
+      ${concern}
       <span class="vet-meta">${esc(fmtShort(visit.date))}${invoiceMark(visit)}</span>
     </button>
   </li>`;
 }
 
 /** The list itself: a year heading with its total, then the visits. */
-export function vetListHTML(visits, pigById) {
+export function vetListHTML(visits, pigById, concernById = new Map()) {
   const years = vetYears(visits);
   return years.map(({ year, visits: rows, total }) => `<section class="vet-year">
     <div class="section-head">
       <h2>${esc(year || t('vet.no_date'))}</h2>
       <span class="tiny muted">${esc(t('vet.year_total', { money: money(total) }))}</span>
     </div>
-    <ul class="vet-list">${rows.map((v) => vetRowHTML(v, pigById.get(v.pigId))).join('')}</ul>
+    <ul class="vet-list">${rows.map((v) => vetRowHTML(v, pigById.get(v.pigId), v.symptomId ? concernById.get(v.symptomId) || '' : '')).join('')}</ul>
   </section>`).join('');
 }
 
@@ -98,13 +100,17 @@ export function vetFilterHTML(pigs, active = '') {
 
 /** Everything the screen and the export need, in one read. */
 export async function vetData() {
-  const [pigs, visits] = await Promise.all([getPigs(), db.all('visits')]);
+  const [pigs, visits, symptoms] = await Promise.all([getPigs(), db.all('visits'), db.all('symptoms')]);
   const known = new Set(pigs.map((p) => p.id));
-  return { pigs, visits: visits.filter((v) => known.has(v.pigId)) };
+  return {
+    pigs,
+    visits: visits.filter((v) => known.has(v.pigId)),
+    concerns: new Map(symptoms.map((s) => [s.id, s.title])),
+  };
 }
 
 export async function viewVet() {
-  const { pigs, visits } = await vetData();
+  const { pigs, visits, concerns } = await vetData();
   const pigById = new Map(pigs.map((p) => [p.id, p]));
   const total = vetTotal(visits);
   const sub = visits.length
@@ -113,7 +119,7 @@ export async function viewVet() {
 
   return `${pageHead(t('vet.title'), sub)}
   ${pigs.length > 1 ? vetFilterHTML(pigs) : ''}
-  ${visits.length ? `<div id="vet-list">${vetListHTML(visits, pigById)}</div>` : ''}
+  ${visits.length ? `<div id="vet-list">${vetListHTML(visits, pigById, concerns)}</div>` : ''}
   ${visits.length ? `<div class="btn-row mt-16"><button class="btn ghost block" type="button" data-action="export-vet-pdf">${icon('pdf')} ${esc(t('vet.export_pdf'))}</button></div>` : ''}
   <div class="btn-row"><button class="btn block" type="button" data-action="open-visit-form">${icon('plus')} ${esc(t('vet.add'))}</button></div>`;
 }
@@ -123,13 +129,13 @@ export async function viewVet() {
  * page keeps its scroll position and the chips keep their focus.
  */
 export async function applyVetFilter(pigId) {
-  const { pigs, visits } = await vetData();
+  const { pigs, visits, concerns } = await vetData();
   const pigById = new Map(pigs.map((p) => [p.id, p]));
   const list = document.getElementById('vet-list');
   if (!list) return;
   const filtered = vetVisitsFor(visits, pigId);
   list.innerHTML = filtered.length
-    ? vetListHTML(filtered, pigById)
+    ? vetListHTML(filtered, pigById, concerns)
     : `<p class="empty">${esc(t('vet.empty_filter'))}</p>`;
   document.querySelectorAll('.vet-chip').forEach((chip) => {
     chip.setAttribute('aria-pressed', String((chip.dataset.pig || '') === pigId));

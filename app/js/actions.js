@@ -714,7 +714,7 @@ export async function deleteTreatment(treatmentId) {
 /* ------------------------------------------------------------------ */
 /* visits                                                              */
 /* ------------------------------------------------------------------ */
-export async function openVisitForm(pigId = '') {
+export async function openVisitForm(pigId = '', concernId = '') {
   const [pigs, symptoms] = await Promise.all([getPigs(), db.all('symptoms')]);
   if (!pigs.length) { toast(t('toast.add_pig_first')); return; }
   const known = !!pigId && pigs.some((p) => p.id === pigId);
@@ -722,8 +722,8 @@ export async function openVisitForm(pigId = '') {
   const byId = new Map(pigs.map((p) => [p.id, p]));
   const concerns = symptoms
     .filter((s) => byId.has(s.pigId))
-    .map((s) => ({ id: s.id, title: s.title, pigId: s.pigId, pigName: byId.get(s.pigId).name }));
-  openSheet(visitFormHTML(chosen, pigs, null, known, concerns), t('form.visit.title'));
+    .map((s) => ({ id: s.id, title: s.title, pigId: s.pigId, status: s.status, resolvedAt: s.resolvedAt, date: s.startDate || s.date, pigName: byId.get(s.pigId).name }));
+  openSheet(visitFormHTML(chosen, pigs, null, known, concerns, concernId), t('form.visit.title'));
 }
 
 export async function editVisit(visitId) {
@@ -732,7 +732,7 @@ export async function editVisit(visitId) {
   const byId = new Map(pigs.map((p) => [p.id, p]));
   const concerns = symptoms
     .filter((s) => byId.has(s.pigId))
-    .map((s) => ({ id: s.id, title: s.title, pigId: s.pigId, pigName: byId.get(s.pigId).name }));
+    .map((s) => ({ id: s.id, title: s.title, pigId: s.pigId, status: s.status, resolvedAt: s.resolvedAt, date: s.startDate || s.date, pigName: byId.get(s.pigId).name }));
   openSheet(visitFormHTML(visit.pigId, pigs, visit, false, concerns), t('form.visit.edit_title'));
 }
 

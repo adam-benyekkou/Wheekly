@@ -5,7 +5,7 @@
    active language; the text a person typed is never translated. */
 import { sheetHead, icon, blobURL, pigAvatar } from './ui.js';
 import { esc } from './text.js';
-import { todayISO, everyTitle, normalizeEvery, taskEvery, taskTitle, isValidISODate, treatmentRecap } from './model.js';
+import { todayISO, everyTitle, normalizeEvery, taskEvery, taskTitle, isValidISODate, treatmentRecap, visitConcerns } from './model.js';
 import { t } from './i18n/index.js';
 
 const optional = () => `<span class="muted label-plain">${esc(t('common.optional'))}</span>`;
@@ -304,17 +304,26 @@ export function weightFormHTML(pig, weight) {
 /* ------------------------------------------------------------------ */
 /* vet visits                                                          */
 /* ------------------------------------------------------------------ */
-export function visitFormHTML(pigId, pigs, visit = null, lockPig = false, concerns = []) {
+export function visitFormHTML(pigId, pigs, visit = null, lockPig = false, concerns = [], prefillConcern = '') {
   const editing = !!(visit && visit.id);
   const chosenPig = (visit && visit.pigId) || pigId || (pigs[0] && pigs[0].id) || '';
-  const chosenConcern = (visit && visit.symptomId) || '';
+  const chosenConcern = (visit && visit.symptomId) || prefillConcern || '';
   /* An existing visit already belongs to one Chon: editing never asks again.
      A new one asks from Véto, and not from the Chon's own page. */
   const owner = pigs.find((p) => p.id === chosenPig);
   const locked = owner && (editing || lockPig) ? owner : null;
-  const mine = concerns.filter((c) => !c.pigId || c.pigId === chosenPig);
+  /* Open concerns, plus the ones resolved recently: a check-up often follows
+     a concern that just settled. A visit already linked to an older concern
+     keeps it visible instead of silently dropping the link. */
+  const mine = visitConcerns(concerns, chosenPig);
+  if (chosenConcern && !mine.some((c) => c.id === chosenConcern)) {
+    const kept = concerns.find((c) => c.id === chosenConcern);
+    if (kept) mine.unshift(kept);
+  }
+  const data = concerns.map((c) => ({ id: c.id, title: c.title, pigId: c.pigId, status: c.status, resolvedAt: c.resolvedAt || null, date: c.date || c.startDate || '' }));
+  const optionLabel = (c) => c.status === 'resolved' ? `${c.title} · ${t('care.pill.resolved')}` : c.title;
   return `${sheetHead(t(editing ? 'form.visit.edit_title' : 'form.visit.title'))}
-  <form data-form="visit" data-id="${esc(visit && visit.id || '')}" data-pig="${esc(chosenPig)}" novalidate>
+  <form data-form="visit" data-id="${esc(visit && visit.id || '')}" data-pig="${esc(chosenPig)}" data-concerns="${esc(JSON.stringify(data))}" novalidate>
     <div class="field"><span class="field-label">${esc(t('form.symptom.pig'))}</span>
       ${locked ? lockedPigRow(locked) : pigChoiceRows(pigs, chosenPig)}</div>
     <div class="field"><label for="visit-date">${esc(t('common.date'))}</label>
@@ -326,7 +335,7 @@ export function visitFormHTML(pigId, pigs, visit = null, lockPig = false, concer
     <div class="field"><label for="visit-concern">${esc(t('form.visit.concern'))} ${optional()}</label>
       <select id="visit-concern" name="symptomId">
         <option value="">${esc(t('form.visit.no_concern'))}</option>
-        ${mine.map((c) => `<option value="${esc(c.id)}" ${c.id === chosenConcern ? 'selected' : ''}>${esc(c.title)}</option>`).join('')}
+        ${mine.map((c) => `<option value="${esc(c.id)}" ${c.id === chosenConcern ? 'selected' : ''}>${esc(optionLabel(c))}</option>`).join('')}
       </select></div>
     <div class="field"><label for="visit-cost">${esc(t('form.visit.cost'))}</label>
       <input id="visit-cost" name="cost" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0.00" value="${visit && visit.cost != null ? Number(visit.cost) : ''}"></div>
