@@ -3,10 +3,11 @@ import { db } from '../db.js';
 import { esc } from '../text.js';
 import { icon, faceSvg } from '../ui.js';
 import { CURRENCIES, daysBetween, todayISO } from '../model.js';
-import { getCurrency, getDensity } from '../prefs.js';
+import { getCurrency, getDensity, getCalendarPrefs } from '../prefs.js';
 import { t, num, getLangPref, localeTag } from '../i18n/index.js';
 import { getTheme } from '../theme.js';
 import { canInstall, isStandalone } from '../install.js';
+import { calendarEvents, countEvents } from '../ics.js';
 import { APP_VERSION } from '../version.js';
 
 const PALETTE_KEYS = {
@@ -108,8 +109,30 @@ function languageCard() {
   </div>`;
 }
 
+function calendarCard(prefs, ready) {
+  const row = (key, label) => `<label class="row-check">
+      <input type="checkbox" data-calendar="${key}" ${prefs[key] ? 'checked' : ''}>
+      <span>${esc(label)}</span>
+    </label>`;
+  return `<div class="card">
+    <h2 class="h-card">${esc(t('calendar.title'))}</h2>
+    <p class="tiny muted">${esc(t('calendar.sub'))}</p>
+    <div class="calendar-checks">
+      ${row('care', t('calendar.care'))}
+      ${row('treatments', t('calendar.treatments'))}
+      ${row('birthdays', t('calendar.birthdays'))}
+      ${row('alarm', t('calendar.alarm'))}
+    </div>
+    ${ready ? '' : `<p class="tiny muted mb-8">${esc(t('calendar.empty'))}</p>`}
+    <button class="btn block" type="button" data-action="export-calendar" ${ready ? '' : 'disabled'}>${icon('download')} ${esc(t('calendar.export'))}</button>
+  </div>`;
+}
+
 export async function viewSettings() {
-  const [pigs, weights, symptoms, visits] = await Promise.all([db.all('pigs'), db.all('weights'), db.all('symptoms'), db.all('visits')]);
+  const [pigs, weights, symptoms, visits, tasks, logs, treatments] = await Promise.all([
+    db.all('pigs'), db.all('weights'), db.all('symptoms'), db.all('visits'),
+    db.all('tasks'), db.all('logs'), db.all('treatments'),
+  ]);
   let storage = '';
   let persisted = null;
   const fmt1 = new Intl.NumberFormat(localeTag(), { maximumFractionDigits: 1 });
@@ -146,6 +169,10 @@ export async function viewSettings() {
   ${densityCard()}
 
   ${languageCard()}
+
+  ${calendarCard(getCalendarPrefs(), countEvents(calendarEvents({
+    tasks, logs, pigs, treatments, symptoms, today: todayISO(), include: getCalendarPrefs(),
+  })) > 0)}
 
   <div class="card">
     <div class="section-head mb-6"><h2>${esc(t('settings.data'))}</h2><span class="pill">${esc(t('pigs.count_short', { n: pigs.length }))}</span></div>

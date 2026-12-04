@@ -11,6 +11,8 @@ import { todayISO, normalizeEvery, isValidISODate, isValidId, isValidFrequencyIn
 import { renderWeighFeedback, renderWeighToday, refreshWeigh } from './views/weigh.js';
 import { updateCareRowEl, refreshCare } from './views/care.js';
 import { t } from './i18n/index.js';
+import { getCalendarPrefs } from './prefs.js';
+import { buildICS, calendarEvents, taskCalendarEvent, treatmentCalendarEvent, calendarFileName, countEvents } from './ics.js';
 
 export const refresh = () => emit('wheekly:refresh');
 const badge = () => emit('wheekly:badge');
@@ -301,6 +303,7 @@ export async function careMenu(taskId, pigId) {
       <button type="button" class="menu-item" data-action="care-date" data-task="${esc(taskId)}" data-pig="${esc(pigId || '')}">${esc(t('sheet.done_other'))}</button>
       <button type="button" class="menu-item" data-action="care-skip" data-task="${esc(taskId)}" data-pig="${esc(pigId || '')}">${esc(t('sheet.skip'))}</button>
       <button type="button" class="menu-item" data-action="care-undo" data-task="${esc(taskId)}" data-pig="${esc(pigId || '')}">${esc(t('sheet.undo_last'))}</button>
+      <button type="button" class="menu-item" data-action="calendar-task" data-task="${esc(taskId)}">${esc(t('calendar.add'))}</button>
       <button type="button" class="menu-item" data-action="edit-task" data-task="${esc(taskId)}">${esc(t('sheet.edit_task'))}</button>
     </div>
     <p class="tiny muted mt-10">${esc(row && row.last ? t('sheet.last_done', { date: fmtDate(row.last.date) }) : t('sheet.no_checkin'))} · ${esc(everyLabel(taskEvery(task)))}</p>`, title);
@@ -910,4 +913,86 @@ export async function resetAll() {
     location.hash = '#/';
     await refresh();
   }, t('error.generic'));
+}
+
+/* ------------------------------------------------------------------ */
+/* calendar export                                                      */
+/* ------------------------------------------------------------------ */
+
+/** Web Share with a real file on Android, download everywhere else. */
+async function deliverCalendar(text, filename) {
+  const blob = new Blob([text], { type: 'text/calendar;charset=utf-8' });
+  const file = typeof File !== 'undefined'
+    ? new File([blob], filename, { type: 'text/calendar' })
+    : null;
+  if (file && navigator.canShare && navigator.share) {
+    try {
+      if (navigator.canShare({ files: [file] })) {
+        await navigator.share({ files: [file], title: filename });
+        return true;
+      }
+    } catch (err) {
+      /* A cancelled share is a decision, not a failure. */
+      if (err && err.name === 'AbortError') return true;
+    }
+  }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  return true;
+}
+
+async function allCalendarData() {
+  const [tasks, logs, pigs, treatments, symptoms] = await Promise.all([
+    db.all('tasks'), db.all('logs'), db.all('pigs'), db.all('treatments'), db.all('symptoms'),
+  ]);
+  return { tasks, logs, pigs, treatments, symptoms, today: todayISO() };
+}
+
+/** Full export from Settings, filtered by the saved calendar checkboxes. */
+export async function exportCalendar() {
+  await guarded(async () => {
+    const prefs = getCalendarPrefs();
+    const data = await allCalendarData();
+    const events = calendarEvents({ ...data, include: prefs, alarm: prefs.alarm });
+    if (!countEvents(events)) { toast(t('calendar.empty')); return; }
+    const text = buildICS(events, { alarm: prefs.alarm });
+    await deliverCalendar(text, calendarFileName(todayISO()));
+    toast(t('calendar.toast', { n: countEvents(events) }));
+  }, t('calendar.export_failed'));
+}
+
+/** One care task, from its action sheet: same UID, so a later full export replaces it. */
+export async function exportTaskCalendar(taskId) {
+  await guarded(async () => {
+    const task = await db.get('tasks', taskId);
+    if (!task) return;
+    const prefs = getCalendarPrefs();
+    const [logs, pigs, treatments] = await Promise.all([db.all('logs'), db.all('pigs'), db.all('treatments')]);
+    const event = taskCalendarEvent({ task, logs, pigs, treatments, today: todayISO(), alarm: prefs.alarm });
+    if (!event) { toast(t('calendar.empty')); return; }
+    await deliverCalendar(buildICS([event], { alarm: prefs.alarm }), calendarFileName(todayISO()));
+    toast(t('calendar.toast', { n: 1 }));
+  }, t('calendar.export_failed'));
+}
+
+/** One treatment, from its concern screen: only that span leaves the phone. */
+export async function exportTreatmentCalendar(treatmentId) {
+  await guarded(async () => {
+    const treatment = await db.get('treatments', treatmentId);
+    if (!treatment) return;
+    const prefs = getCalendarPrefs();
+    const [pig, concern] = await Promise.all([
+      db.get('pigs', treatment.pigId),
+      treatment.symptomId ? db.get('symptoms', treatment.symptomId) : null,
+    ]);
+    const event = treatmentCalendarEvent({ treatment, pig, concern, today: todayISO(), alarm: prefs.alarm });
+    if (!event) { toast(t('calendar.empty')); return; }
+    await deliverCalendar(buildICS([event], { alarm: prefs.alarm }), calendarFileName(todayISO()));
+    toast(t('calendar.toast', { n: 1 }));
+  }, t('calendar.export_failed'));
 }

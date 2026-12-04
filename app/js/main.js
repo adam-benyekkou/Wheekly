@@ -16,7 +16,7 @@ import { exportBackup, importBackup } from './backup.js';
 import { exportPigPdf, exportVetPdf } from './pdf.js';
 import { reportError } from './ui.js';
 import { setTheme } from './theme.js';
-import { setCurrency, setDensity } from './prefs.js';
+import { setCurrency, setDensity, getCalendarPrefs, setCalendarPrefs } from './prefs.js';
 import { promptInstall } from './install.js';
 import { t, setLang, applyLang, getLocale, localeTag } from './i18n/index.js';
 
@@ -263,6 +263,9 @@ document.addEventListener('click', async (e) => {
       case 'export-vet-pdf': await exportVetPdf(); return;
       case 'vet-filter': await applyVetFilter(id.pig || ''); return;
       case 'export-backup': await exportBackup(); return;
+      case 'export-calendar': await actions.exportCalendar(); return;
+      case 'calendar-task': closeSheet(); await actions.exportTaskCalendar(id.task); return;
+      case 'calendar-treatment': await actions.exportTreatmentCalendar(id.treatment); return;
       case 'snooze-backup': {
         try { localStorage.setItem('wheekly.backupSnooze', new Date().toISOString().slice(0, 10)); } catch { /* storage blocked */ }
         toast(t('home.backup_ok'));
@@ -313,6 +316,15 @@ document.addEventListener('click', (e) => {
 
 document.addEventListener('change', async (e) => {
   const input = e.target;
+  if (input.dataset && input.dataset.calendar) {
+    const prefs = getCalendarPrefs();
+    prefs[input.dataset.calendar] = input.checked;
+    setCalendarPrefs(prefs);
+    const y = window.scrollY;
+    await route();
+    window.scrollTo(0, y);
+    return;
+  }
   if ((input.id === 'task-n' || input.id === 'task-unit') && input.form && input.form.dataset.form === 'task') {
     refreshEveryHint(input.form);
     return;

@@ -122,7 +122,8 @@ export async function viewPigPhotos(pigId) {
     ${!entries.length ? `<div class="empty"><span class="empty-art">${icon('camera')}</span>${esc(t('symptom.no_dossiers'))}</div>` : ''}
     ${alone.length ? `<div class="section"><div class="section-head"><h2>${esc(t('treatment.head'))}</h2></div>
       ${alone.map((x) => `<div class="card treat-card"><div class="treat-body">${treatmentLine(x)}</div>
-        <button class="btn ghost sm" type="button" data-action="edit-treatment" data-treatment="${esc(x.id)}">${icon('edit')} ${esc(t('treatment.edit_aria', { name: x.name }))}</button></div>`).join('')}
+        <button class="btn ghost sm" type="button" data-action="edit-treatment" data-treatment="${esc(x.id)}">${icon('edit')} ${esc(t('treatment.edit_aria', { name: x.name }))}</button>
+        ${treatmentStatus(x) === 'active' && treatmentEnd(x) ? `<button class="btn ghost sm" type="button" data-action="calendar-treatment" data-treatment="${esc(x.id)}">${icon('calendar')} ${esc(t('calendar.add'))}</button>` : ''}</div>`).join('')}
     </div>` : ''}
     <div class="btn-row"><button class="btn block" data-action="open-symptom-form" data-pig="${esc(pig.id)}">${icon('plus')} ${esc(t('pig.new_dossier'))}</button></div>`;
 }
@@ -130,12 +131,14 @@ export async function viewPigPhotos(pigId) {
 /** One treatment row on the concern screen, with its own quiet actions. */
 function treatmentRow(treatment, today) {
   const active = treatmentStatus(treatment, today) === 'active';
+  const canExport = active && !!treatmentEnd(treatment);
   return `<div class="treat-card${active ? '' : ' done'}">
     <button class="treat-body" type="button" data-action="edit-treatment" data-treatment="${esc(treatment.id)}" aria-label="${esc(t('treatment.edit_aria', { name: treatment.name }))}">
       ${treatmentLine(treatment, today)}
     </button>
     <div class="treat-actions">
       <span class="pill ${active ? 'due' : 'soon'}">${esc(t(active ? 'treatment.status.active' : 'treatment.status.done'))}</span>
+      ${canExport ? `<button class="btn ghost sm" type="button" data-action="calendar-treatment" data-treatment="${esc(treatment.id)}">${icon('calendar')} ${esc(t('calendar.add'))}</button>` : ''}
       <button class="btn ghost sm" type="button" data-action="toggle-treatment" data-treatment="${esc(treatment.id)}">${esc(t(active ? 'treatment.finish' : 'treatment.reopen'))}</button>
     </div>
   </div>`;
