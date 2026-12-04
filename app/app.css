@@ -186,6 +186,10 @@ b,strong{font-weight:var(--fw-head)}
 .add-btn svg{stroke:var(--accent-soft-ink)}
 
 main{padding:var(--s3) var(--pad) 0;outline:none}
+/* The router focuses <main> after every navigation so screen readers land on the
+   new screen. That focus is not a control: painting the global ring around the
+   whole page read as a brown frame at launch. Controls keep their ring. */
+main:focus-visible{outline:none}
 
 /* ---------- shared type / sections ---------- */
 .page-head{display:flex;align-items:flex-start;justify-content:space-between;gap:var(--s3);margin:var(--s2) 0 var(--s3)}
