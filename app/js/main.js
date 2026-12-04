@@ -221,7 +221,6 @@ document.addEventListener('click', async (e) => {
       case 'pick-import': $('#import-file').click(); return;
       case 'reset-data': await actions.resetAll(); return;
       case 'set-palette': setTheme({ palette: id.palette }); await route(); return;
-      case 'set-mode': setTheme({ mode: id.mode }); await route(); return;
       case 'set-density': setDensity(id.density); await route(); return;
       case 'set-lang': {
         const lang = setLang(id.lang);

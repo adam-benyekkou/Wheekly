@@ -5,7 +5,7 @@ import { icon, faceSvg } from '../ui.js';
 import { CURRENCIES, daysBetween, todayISO } from '../model.js';
 import { getCurrency, getDensity } from '../prefs.js';
 import { t, num, getLangPref, localeTag } from '../i18n/index.js';
-import { getTheme, resolveMode } from '../theme.js';
+import { getTheme } from '../theme.js';
 import { canInstall, isStandalone } from '../install.js';
 import { APP_VERSION } from '../version.js';
 
@@ -47,11 +47,9 @@ function swatchPreview(id) {
 
 function appearanceCard() {
   const theme = getTheme();
-  const mode = resolveMode(theme.mode);
-  /* Four light palettes and one dark: the polarity is part of the palette.
-     Offering "Clair / Sombre" for them was a dead control (paletteFor ignores
-     mode), so it is disabled with one line that says why. */
-  const fixed = theme.palette !== 'custom';
+  /* Each palette carries its own light: four light skins and one dark. There is
+     no separate light/dark control to offer, because it would contradict the
+     palette card the person just picked. */
   const pv = (id) => `<button class="palette-card${id === 'dusk' ? ' palette-wide' : ''}" type="button" data-action="set-palette" data-palette="${id}"
       aria-pressed="${theme.palette === id}" aria-label="${esc(t(PALETTE_KEYS[id]) + (id === 'dusk' ? t('settings.palette.dark_warm') : ''))}">
       <span class="palette-check" aria-hidden="true">${icon('check')}</span>
@@ -64,15 +62,6 @@ function appearanceCard() {
     <p class="tiny muted">${esc(t('settings.appearance_body'))}</p>
     <div class="palette-grid" role="group" aria-label="${esc(t('settings.palette_group'))}">
       ${Object.keys(PALETTE_KEYS).map(pv).join('')}
-    </div>
-    <div class="field mt-18">
-      <label>${esc(t('settings.light_dark'))}</label>
-      <div class="theme-row" role="group" aria-label="${esc(t('settings.light_dark'))}">
-        <button class="btn ghost sm" type="button" data-action="set-mode" data-mode="system" aria-pressed="${theme.mode === 'system'}" ${fixed ? 'disabled' : ''}>${esc(t('settings.follow_system'))}</button>
-        <button class="btn ghost sm" type="button" data-action="set-mode" data-mode="light" aria-pressed="${theme.mode === 'light'}" ${fixed ? 'disabled' : ''}>${esc(t('settings.mode_light'))}</button>
-        <button class="btn ghost sm" type="button" data-action="set-mode" data-mode="dark" aria-pressed="${theme.mode === 'dark'}" ${fixed ? 'disabled' : ''}>${esc(t('settings.mode_dark'))}</button>
-      </div>
-      ${fixed ? `<p class="tiny muted mt-6">${esc(t('settings.mode_fixed'))}</p>` : ''}
     </div>
     <div class="custom-accent">
       <input type="color" id="accent-color" value="${esc(theme.custom)}" aria-label="${esc(t('settings.custom_accent_aria'))}">

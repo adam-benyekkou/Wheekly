@@ -14,18 +14,18 @@
     return {
       palette: typeof saved.palette === 'string' ? saved.palette : 'cream',
       custom: typeof saved.custom === 'string' && /^#[0-9a-f]{6}$/i.test(saved.custom) ? saved.custom : '#A24F52',
-      mode: ['light', 'dark', 'system'].indexOf(saved.mode) >= 0 ? saved.mode : 'system',
     };
   }
 
-  function resolveMode(mode) {
-    if (mode === 'dark' || mode === 'light') return mode;
-    try { return matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'; } catch (e) { return 'light'; }
+  /* Polarity comes from the palette itself (Dusk is the only dark skin); an old
+     saved `mode` is ignored on purpose, like in theme.js. */
+  function modeOf(palette) {
+    return palette === 'dusk' ? 'dark' : 'light';
   }
 
   function apply(theme) {
     if (!api) return theme;
-    var mode = resolveMode(theme.mode);
+    var mode = modeOf(theme.palette);
     var palette = api.paletteFor(theme.palette, theme.custom, mode);
     var vars = api.cssVars(palette);
     for (var name in vars) root.style.setProperty(name, vars[name]);
@@ -51,12 +51,4 @@
   applyDensity();
   var applied = apply(read());
   globalThis.__WHEEKLY_THEME = applied;
-
-  /* Follow the OS while the user keeps the "follow system" choice. */
-  try {
-    var mq = matchMedia('(prefers-color-scheme: dark)');
-    var onChange = function () { if (read().mode === 'system') apply(read()); };
-    if (mq.addEventListener) mq.addEventListener('change', onChange);
-    else if (mq.addListener) mq.addListener(onChange);
-  } catch (e) { /* matchMedia unavailable: the saved mode still applies */ }
 })();
