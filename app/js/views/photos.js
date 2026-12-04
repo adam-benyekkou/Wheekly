@@ -8,7 +8,7 @@ import { esc } from '../text.js';
 import { icon, blobURL, pageHead } from '../ui.js';
 import {
   fmtDate, fmtShort, fmtMoney, daysBetween, todayISO, concernTiming, treatmentSummary, treatmentTiming,
-  treatmentStatus, treatmentEnd, activeTreatments, treatmentFrequency,
+  treatmentStatus, treatmentEnd, activeTreatments, treatmentFrequency, taskEvery, everyLabel, taskTitle,
 } from '../model.js';
 import { t } from '../i18n/index.js';
 import { getCurrency } from '../prefs.js';
@@ -157,6 +157,9 @@ export async function viewSymptom(id) {
   const visits = (await db.all('visits'))
     .filter((v) => v.symptomId === id)
     .sort((a, b) => String(b.date).localeCompare(String(a.date)));
+  const linkedCare = (await db.all('tasks'))
+    .filter((x) => x.concernId === id)
+    .sort((a, b) => Number(!!a.archivedAt) - Number(!!b.archivedAt) || String(a.createdAt || '').localeCompare(String(b.createdAt || '')));
   const money = (n) => fmtMoney(n, getCurrency());
 
   const compare = photos.length >= 1 ? `<div class="card">
@@ -186,6 +189,17 @@ export async function viewSymptom(id) {
       ${finished.length ? `<div class="section-head mt-16"><h2>${esc(t('treatment.finished_head'))}</h2></div>
         <div class="treat-list">${finished.map((x) => treatmentRow(x, today)).join('')}</div>` : ''}
       <div class="btn-row"><button class="btn block" type="button" data-action="open-treatment-form" data-pig="${esc(entry.pigId)}" data-symptom="${esc(entry.id)}">${icon('pill')} ${esc(t('treatment.add'))}</button></div>
+    </div>
+
+    <div class="section">
+      <div class="section-head"><h2>${esc(t('symptom.care_head'))}</h2></div>
+      ${linkedCare.length ? `<div class="treat-list">${linkedCare.map((x) => `<div class="treat-card${x.archivedAt ? ' done' : ''}">
+        <button class="treat-body" type="button" data-action="edit-task" data-task="${esc(x.id)}" aria-label="${esc(t('care.open_aria', { name: taskTitle(x) }))}">
+          <b class="treat-name">${esc(taskTitle(x))}</b>
+          <span class="treat-time">${esc(everyLabel(taskEvery(x)))}</span>
+          ${x.archivedAt ? `<span class="pill">${esc(t('care.pill.archived'))}</span>` : (x.paused ? `<span class="pill">${esc(t('care.pill.paused'))}</span>` : '')}
+        </button>
+      </div>`).join('')}</div>` : `<p class="tiny muted">${esc(t('symptom.no_care'))}</p>`}
     </div>
 
     <div class="sub-actions">

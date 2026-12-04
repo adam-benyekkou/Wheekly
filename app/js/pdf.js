@@ -53,7 +53,7 @@ export async function gatherPigHistory(pigId) {
   const concernById = new Map(symptoms.map((s) => [s.id, s.title]));
   const careByConcern = {};
   for (const task of tasks) {
-    if (task.concernId && !task.archivedAt) (careByConcern[task.concernId] = careByConcern[task.concernId] || []).push(task);
+    if (task.concernId) (careByConcern[task.concernId] = careByConcern[task.concernId] || []).push(task);
   }
   for (const s of symptoms.sort((a, b) => String(b.date).localeCompare(String(a.date)))) {
     const photos = await db.byIndex('photos', 'symptomId', s.id);
@@ -272,7 +272,7 @@ export async function exportVetPdf() {
             if (timingT.state === 'done' && timingT.span) line(timingT.span, { indent: 12, size: 8.5 });
             if (x.notes) line(x.notes, { indent: 12, size: 8.5 });
           });
-          healthTasks.filter((x) => x.concernId === s.id && !x.archivedAt).forEach((task) => {
+          healthTasks.filter((x) => x.concernId === s.id).forEach((task) => {
             line(t('pdf.linked_care', { name: taskTitle(task), every: everyLabel(taskEvery(task)) }), { indent: 8, size: 8.5 });
           });
         });

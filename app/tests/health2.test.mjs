@@ -193,6 +193,12 @@ test('both PDFs print the linked concern and the linked care', () => {
   assert.equal(DICT.fr['pdf.linked_care'], 'Soin lié\u202F: {name} · {every}');
 });
 
+test('deleting a concern detaches its care tasks and visits instead of orphaning them', () => {
+  const actions = read('js', 'actions.js');
+  assert.match(actions, /tasks\.forEach\(\(x\) => s\.tasks\.put\(\{ \.\.\.x, concernId: null \}\)\)/);
+  assert.match(actions, /visits\.forEach\(\(v\) => s\.visits\.put\(\{ \.\.\.v, symptomId: null \}\)\)/);
+});
+
 test('every new label exists in both languages', () => {
   const keys = [
     'pig.new_dossier', 'pig.no_dossiers', 'form.symptom.photo_optional',
@@ -201,6 +207,7 @@ test('every new label exists in both languages', () => {
     'symptom.archive_body_many', 'symptom.archive_ok', 'symptom.archive_keep',
     'symptom.actions.add_care', 'symptom.actions.add_visit',
     'symptom.visits_head', 'symptom.visit_count', 'symptom.no_visits',
+    'symptom.care_head', 'symptom.no_care',
     'vet.concern', 'pdf.concern_line', 'pdf.linked_care', 'validate.invalid_concern_id',
   ];
   for (const key of keys) {

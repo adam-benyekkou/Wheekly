@@ -526,6 +526,8 @@ export async function deleteSymptom(symptomId) {
     if (!symptom) return;
     const photos = await db.byIndex('photos', 'symptomId', symptomId);
     const treatments = await db.byIndex('treatments', 'symptomId', symptomId);
+    const tasks = (await db.all('tasks')).filter((x) => x.concernId === symptomId);
+    const visits = (await db.all('visits')).filter((v) => v.symptomId === symptomId);
     const ok = await confirmSheet({
       title: t('confirm.delete_dossier_title', { title: symptom.title }),
       body: `<p>${esc(t('confirm.delete_dossier_body', { n: photos.length }))}</p>`,
@@ -533,11 +535,13 @@ export async function deleteSymptom(symptomId) {
       danger: true,
     });
     if (!ok) return;
-    await db.transaction(['symptoms', 'photos', 'treatments'], 'readwrite', (s) => {
+    await db.transaction(['symptoms', 'photos', 'treatments', 'tasks', 'visits'], 'readwrite', (s) => {
       s.symptoms.delete(symptomId);
       photos.forEach((p) => s.photos.delete(p.id));
-      /* The treatments stay in the log, now on their own. */
+      /* Treatments, care tasks and visits stay in the log, now on their own. */
       treatments.forEach((x) => s.treatments.put({ ...x, symptomId: null }));
+      tasks.forEach((x) => s.tasks.put({ ...x, concernId: null }));
+      visits.forEach((v) => s.visits.put({ ...v, symptomId: null }));
     });
     closeSheet(true);
     toast(t('toast.dossier_deleted'));
