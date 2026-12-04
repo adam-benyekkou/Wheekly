@@ -741,6 +741,11 @@ export function openConcerns(symptoms = [], pigId = '') {
     .sort((a, b) => String(b.startDate || b.date || '').localeCompare(String(a.startDate || a.date || '')));
 }
 
+/** Care tasks still active for one concern: what "resolve" may offer to archive. */
+export function tasksForConcern(tasks = [], concernId = '') {
+  return (tasks || []).filter((t) => t && t.concernId === concernId && !t.archivedAt);
+}
+
 /**
  * Concerns a vet visit may be attached to: the open ones, plus the ones
  * resolved within `days` — a check-up often follows a concern that just

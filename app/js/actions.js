@@ -7,7 +7,7 @@ import { db, getPigs, seedDefaults, STORES, careRowFor, careRows } from './db.js
 import { esc } from './text.js';
 import { toast, openSheet, closeSheet, compressImage, emit, uid, confirmSheet, guarded, sheetHead, pigAvatar } from './ui.js';
 import { pigFormHTML, taskFormHTML, symptomFormHTML, checkinFormHTML, visitFormHTML, weightFormHTML, treatmentFormHTML } from './forms.js';
-import { todayISO, normalizeEvery, isValidISODate, isValidId, isValidFrequencyInput, taskEvery, everyLabel, fmtDate, fmtGrams, weightGuard, taskTitle, treatmentStatus, treatmentEnd } from './model.js';
+import { todayISO, normalizeEvery, isValidISODate, isValidId, isValidFrequencyInput, taskEvery, everyLabel, fmtDate, fmtGrams, weightGuard, taskTitle, treatmentStatus, treatmentEnd, tasksForConcern } from './model.js';
 import { renderWeighFeedback, renderWeighToday, refreshWeigh } from './views/weigh.js';
 import { updateCareRowEl, refreshCare } from './views/care.js';
 import { t } from './i18n/index.js';
@@ -499,7 +499,7 @@ export async function toggleSymptomStatus(symptomId) {
     /* Resolving never touches the care tasks: the person is offered to archive
        them, one tap, and saying no leaves everything exactly as it was. */
     if (resolved) {
-      const linked = (await db.all('tasks')).filter((x) => x.concernId === symptomId && !x.archivedAt);
+      const linked = tasksForConcern(await db.all('tasks'), symptomId);
       if (linked.length) {
         const names = linked.map((x) => taskTitle(x)).join(', ');
         const ok = await confirmSheet({
