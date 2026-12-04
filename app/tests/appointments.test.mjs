@@ -16,7 +16,7 @@ import { dirname, join } from 'node:path';
 
 import {
   normalizeAppointment, appointmentIsUpcoming, appointmentIsPast, upcomingAppointments,
-  appointmentsForToday, appointmentWhen, clockLabel, migrateSnapshotToV4, validateSnapshot,
+  appointmentsForToday, appointmentWhen, clockLabel, migrateSnapshotToV4, validateSnapshot, vetAppointmentRows,
   todayISO, addDays, APPOINTMENT_LIMITS,
 } from '../js/model.js';
 import { setLocale, t } from '../js/i18n/index.js';
@@ -131,6 +131,17 @@ test('upcoming rows read dated first, then "à prendre" last', () => {
   ];
   const ids = upcomingAppointments(list, TODAY).map((a) => a.id);
   assert.deepEqual(ids, ['appt-early-date', 'appt-late-date', 'appt-undated']);
+});
+
+test('a passed day stays on Véto so its visit can be logged', () => {
+  const list = [
+    appt({ id: 'appt-future', title: 'Futur', date: addDays(TODAY, 4) }),
+    appt({ id: 'appt-past-old', title: 'Vieux passé', date: addDays(TODAY, -20) }),
+    appt({ id: 'appt-past-new', title: 'Passé récent', date: addDays(TODAY, -2) }),
+    appt({ id: 'appt-undated', title: 'À prendre' }),
+  ];
+  const ids = vetAppointmentRows(list, TODAY).map((a) => a.id);
+  assert.deepEqual(ids, ['appt-future', 'appt-past-new', 'appt-past-old', 'appt-undated']);
 });
 
 test('today knows about today and tomorrow only', () => {

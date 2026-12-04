@@ -5,7 +5,7 @@ import { esc } from '../text.js';
 import { icon, pigAvatar, blobURL, deltaChip, weightChart, alertBlock } from '../ui.js';
 import {
   weightSummary, weightDropAlert, fmtGrams, fmtDate, fmtShort, fmtMoney, ageLabel, todayISO, daysBetween, taskTitle,
-  upcomingAppointments,
+  vetAppointmentRows,
 } from '../model.js';
 import { t } from '../i18n/index.js';
 import { concernCards, standaloneTreatments, treatmentLine } from './photos.js';
@@ -140,7 +140,7 @@ export async function viewPig(id) {
 
   if (tab === 'vet') {
     /* This Chon's own appointments come first: what is planned for them. */
-    const upcoming = upcomingAppointments(appointmentRows, todayISO());
+    const upcoming = vetAppointmentRows(appointmentRows, todayISO());
     body = `<div class="section mt-8">
       <div class="section-head"><h2>${esc(t('appt.upcoming_head'))}</h2></div>
       ${upcoming.length ? `<ul class="vet-list vet-appt-list">${upcoming

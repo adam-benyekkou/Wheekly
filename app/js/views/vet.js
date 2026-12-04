@@ -5,7 +5,7 @@
 import { db, getPigs } from '../db.js';
 import { esc } from '../text.js';
 import { icon, pigAvatar, pageHead, blobURL } from '../ui.js';
-import { fmtMoney, fmtShort, todayISO, upcomingAppointments, appointmentWhen, appointmentIsPast } from '../model.js';
+import { fmtMoney, fmtShort, todayISO, upcomingAppointments, vetAppointmentRows, appointmentWhen, appointmentIsPast } from '../model.js';
 import { getCurrency } from '../prefs.js';
 import { t } from '../i18n/index.js';
 
@@ -151,7 +151,7 @@ export function appointmentRowHTML(appointment, pig, concernTitle = '', today = 
 
 /** The "À venir" list, dated rows first, "à prendre" last. */
 export function vetUpcomingHTML(appointments, pigById, concernById = new Map(), today = todayISO()) {
-  const rows = upcomingAppointments(appointments, today);
+  const rows = vetAppointmentRows(appointments, today);
   if (!rows.length) return `<p class="empty">${esc(t('appt.upcoming_empty'))}</p>`;
   return `<ul class="vet-list vet-appt-list">${rows
     .map((a) => appointmentRowHTML(a, pigById.get(a.pigId), a.concernId ? concernById.get(a.concernId) || '' : '', today))
@@ -166,7 +166,7 @@ export async function viewVet() {
     ? `${t('vet.count', { n: visits.length })} · ${money(total)}`
     : t('vet.empty');
   const today = todayISO();
-  const upcoming = upcomingAppointments(appointments, today);
+  const upcoming = vetAppointmentRows(appointments, today);
 
   return `${pageHead(t('vet.title'), sub)}
   ${pigs.length > 1 ? vetFilterHTML(pigs) : ''}
@@ -192,7 +192,7 @@ export async function applyVetFilter(pigId) {
   const upcomingBox = document.getElementById('vet-upcoming-list');
   if (upcomingBox) {
     upcomingBox.innerHTML = vetUpcomingHTML(
-      upcomingAppointments(appointments.filter((a) => !pigId || a.pigId === pigId), today),
+      vetAppointmentRows(appointments.filter((a) => !pigId || a.pigId === pigId), today),
       pigById, concerns, today,
     );
   }

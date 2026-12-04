@@ -971,6 +971,21 @@ export function upcomingAppointments(appointments = [], today = todayISO()) {
     });
 }
 
+/**
+ * The Véto reading order: future dated rows ascending, then the ones whose
+ * day has passed (most recent first — they still need their visit logged),
+ * then the "à prendre" rows. Nothing is dropped, nothing is called late.
+ */
+export function vetAppointmentRows(appointments = [], today = todayISO()) {
+  const open = upcomingAppointments(appointments, today);
+  const dated = open.filter((a) => !!a.date);
+  const undated = open.filter((a) => !a.date);
+  const past = (appointments || [])
+    .filter((a) => appointmentIsPast(a, today))
+    .sort((a, b) => String(b.date).localeCompare(String(a.date)));
+  return [...dated, ...past, ...undated];
+}
+
 /** Appointments to show on Today: those planned today or tomorrow. */
 export function appointmentsForToday(appointments = [], today = todayISO(), days = 1) {
   const limit = addDays(today, days);
