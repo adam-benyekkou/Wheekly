@@ -80,7 +80,7 @@ test('the new icon files are in the app shell, and the version moved', () => {
     assert.ok(sw.includes(`'${file}'`), `${file} is precached`);
   }
   const version = sw.match(/CACHE_VERSION = 'wheekly-v([\d.]+)'/)[1];
-  assert.equal(version, '1.6.48');
+  assert.equal(version, '1.6.49');
 });
 
 test('the brand sources stay vector, under 4 Ko, and share one drawing', () => {
