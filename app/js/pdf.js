@@ -5,7 +5,7 @@
 import { db, weightsFor } from './db.js';
 import { esc } from './text.js';
 import { toast } from './ui.js';
-import { fmtDate, fmtShort, fmtGrams, fmtMoney, ageLabel, todayISO, taskTitle, treatmentSummary, treatmentStatus, treatmentTiming, concernTiming } from './model.js';
+import { fmtDate, fmtShort, fmtGrams, fmtMoney, ageLabel, todayISO, taskTitle, taskEvery, everyLabel, treatmentSummary, treatmentStatus, treatmentTiming, concernTiming } from './model.js';
 import { getCurrency } from './prefs.js';
 import { t } from './i18n/index.js';
 
@@ -50,17 +50,24 @@ export async function gatherPigHistory(pigId) {
     .slice(0, 30)
     .map((l) => ({ date: l.date, name: taskById.has(l.taskId) ? taskTitle(taskById.get(l.taskId)) : t('care.title') }));
   const symptomList = [];
+  const concernById = new Map(symptoms.map((s) => [s.id, s.title]));
+  const careByConcern = {};
+  for (const task of tasks) {
+    if (task.concernId && !task.archivedAt) (careByConcern[task.concernId] = careByConcern[task.concernId] || []).push(task);
+  }
   for (const s of symptoms.sort((a, b) => String(b.date).localeCompare(String(a.date)))) {
     const photos = await db.byIndex('photos', 'symptomId', s.id);
     symptomList.push({
       ...s, photoCount: photos.length,
       treatments: treatments.filter((x) => x.symptomId === s.id),
+      care: careByConcern[s.id] || [],
       timing: concernTiming(s),
     });
   }
   const alone = treatments.filter((x) => !x.symptomId);
   visits.sort((a, b) => String(b.date).localeCompare(String(a.date)));
-  return { pig, weights: pts, careLogs, symptoms: symptomList, alone, visits, total: visits.reduce((n, v) => n + (Number(v.cost) || 0), 0) };
+  const visitList = visits.map((v) => ({ ...v, concernTitle: v.symptomId ? concernById.get(v.symptomId) || '' : '' }));
+  return { pig, weights: pts, careLogs, symptoms: symptomList, alone, visits: visitList, total: visits.reduce((n, v) => n + (Number(v.cost) || 0), 0) };
 }
 
 export async function exportPigPdf(pigId) {
@@ -128,6 +135,9 @@ export async function exportPigPdf(pigId) {
           if (when) line(when, { indent: 8, size: 8.5 });
           if (x.notes) line(x.notes, { indent: 8, size: 8.5 });
         });
+        (s.care || []).forEach((task) => {
+          line(t('pdf.linked_care', { name: taskTitle(task), every: everyLabel(taskEvery(task)) }), { indent: 4, size: 8.5 });
+        });
       });
       (data.alone || []).forEach((x) => {
         line(treatmentSummary(x), { bold: true });
@@ -141,6 +151,7 @@ export async function exportPigPdf(pigId) {
     if (data.visits.length) {
       data.visits.forEach((v) => {
         line(fmtDate(v.date) + '   ·   ' + (v.reason || t('pdf.visit')) + '   ·   ' + money(v.cost), { bold: true });
+        if (v.concernTitle) line(t('pdf.concern_line', { title: v.concernTitle }), { indent: 4, size: 9 });
         if (v.treatment) line(v.treatment, { indent: 4, size: 9 });
         if (v.invoice) line(t('pdf.invoice_attached'), { indent: 4, size: 8.5 });
       });
@@ -169,13 +180,14 @@ export async function exportPigPdf(pigId) {
 /* ------------------------------------------------------------------ */
 /** Every visit of every Chon, newest first, with the family total. */
 export async function gatherFamilyVisits() {
-  const [pigs, visits] = await Promise.all([db.all('pigs'), db.all('visits')]);
+  const [pigs, visits, symptoms, tasks] = await Promise.all([db.all('pigs'), db.all('visits'), db.all('symptoms'), db.all('tasks')]);
   const byId = new Map(pigs.map((pig) => [pig.id, pig]));
+  const concernById = new Map(symptoms.map((s) => [s.id, s.title]));
   const rows = visits
     .filter((v) => byId.has(v.pigId))
     .sort((a, b) => String(b.date).localeCompare(String(a.date)))
-    .map((v) => ({ ...v, pigName: byId.get(v.pigId).name }));
-  return { pigs, visits: rows, total: rows.reduce((n, v) => n + (Number(v.cost) || 0), 0) };
+    .map((v) => ({ ...v, pigName: byId.get(v.pigId).name, concernTitle: v.symptomId ? concernById.get(v.symptomId) || '' : '' }));
+  return { pigs, visits: rows, symptoms, tasks, total: rows.reduce((n, v) => n + (Number(v.cost) || 0), 0) };
 }
 
 /**
@@ -233,6 +245,7 @@ export async function exportVetPdf() {
       heading(bucket.year || t('vet.no_date'), t('vet.year_total', { money: money(bucket.total) }));
       bucket.visits.forEach((v) => {
         line(fmtDate(v.date) + '   ·   ' + v.pigName + '   ·   ' + (v.reason || t('pdf.visit')) + '   ·   ' + money(v.cost), { bold: true });
+        if (v.concernTitle) line(t('pdf.concern_line', { title: v.concernTitle }), { indent: 4, size: 9 });
         if (v.treatment) line(v.treatment, { indent: 4, size: 9 });
         if (v.invoice) line(t('pdf.invoice_attached'), { indent: 4, size: 8.5 });
       });
@@ -242,6 +255,7 @@ export async function exportVetPdf() {
     /* Health concerns and their treatments, one short block per Chon. No
        advice line: this section only mirrors what was logged. */
     const [allSymptoms, allTreatments] = await Promise.all([db.all('symptoms'), db.all('treatments')]);
+    const healthTasks = data.tasks || [];
     const healthPigs = data.pigs.filter((p) => allTreatments.some((x) => x.pigId === p.id)
       || allSymptoms.some((x) => x.pigId === p.id && x.status !== 'resolved'));
     if (healthPigs.length) {
@@ -257,6 +271,9 @@ export async function exportVetPdf() {
             const timingT = treatmentTiming(x);
             if (timingT.state === 'done' && timingT.span) line(timingT.span, { indent: 12, size: 8.5 });
             if (x.notes) line(x.notes, { indent: 12, size: 8.5 });
+          });
+          healthTasks.filter((x) => x.concernId === s.id && !x.archivedAt).forEach((task) => {
+            line(t('pdf.linked_care', { name: taskTitle(task), every: everyLabel(taskEvery(task)) }), { indent: 8, size: 8.5 });
           });
         });
         allTreatments.filter((x) => x.pigId === p.id && !x.symptomId).forEach((x) => {
