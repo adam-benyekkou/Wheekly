@@ -667,17 +667,25 @@ export async function deleteTreatment(treatmentId) {
 /* visits                                                              */
 /* ------------------------------------------------------------------ */
 export async function openVisitForm(pigId = '') {
-  const pigs = await getPigs();
+  const [pigs, symptoms] = await Promise.all([getPigs(), db.all('symptoms')]);
   if (!pigs.length) { toast(t('toast.add_pig_first')); return; }
   const known = !!pigId && pigs.some((p) => p.id === pigId);
   const chosen = known ? pigId : (pigId ? '' : pigs[0].id);
-  openSheet(visitFormHTML(chosen, pigs, null, known), t('form.visit.title'));
+  const byId = new Map(pigs.map((p) => [p.id, p]));
+  const concerns = symptoms
+    .filter((s) => byId.has(s.pigId))
+    .map((s) => ({ id: s.id, title: s.title, pigId: s.pigId, pigName: byId.get(s.pigId).name }));
+  openSheet(visitFormHTML(chosen, pigs, null, known, concerns), t('form.visit.title'));
 }
 
 export async function editVisit(visitId) {
-  const [visit, pigs] = await Promise.all([db.get('visits', visitId), getPigs()]);
+  const [visit, pigs, symptoms] = await Promise.all([db.get('visits', visitId), getPigs(), db.all('symptoms')]);
   if (!visit) return;
-  openSheet(visitFormHTML(visit.pigId, pigs, visit), t('form.visit.edit_title'));
+  const byId = new Map(pigs.map((p) => [p.id, p]));
+  const concerns = symptoms
+    .filter((s) => byId.has(s.pigId))
+    .map((s) => ({ id: s.id, title: s.title, pigId: s.pigId, pigName: byId.get(s.pigId).name }));
+  openSheet(visitFormHTML(visit.pigId, pigs, visit, false, concerns), t('form.visit.edit_title'));
 }
 
 export async function saveVisit(form) {
@@ -699,6 +707,8 @@ export async function saveVisit(form) {
       date: String(fd.get('date') || todayISO()),
       reason,
       treatment: String(fd.get('treatment') || '').trim(),
+      /* Optional link to a health concern; the visit record keeps its shape. */
+      symptomId: isValidId(String(fd.get('symptomId') || '')) ? String(fd.get('symptomId')) : null,
       cost: Number(fd.get('cost') || 0) || 0,
       invoice: invoice || null,
       createdAt: existing ? existing.createdAt : new Date().toISOString(),

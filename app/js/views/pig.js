@@ -41,9 +41,10 @@ export async function viewPig(id) {
   const tab = tabFromHash();
   const currency = getCurrency();
   const money = (n) => fmtMoney(n, currency);
-  const [pts, rows, visits] = await Promise.all([
-    weightsFor(id), tasksForPig(id), db.byIndex('visits', 'pigId', id),
+  const [pts, rows, visits, symptomRows] = await Promise.all([
+    weightsFor(id), tasksForPig(id), db.byIndex('visits', 'pigId', id), db.byIndex('symptoms', 'pigId', id),
   ]);
+  const concernById = new Map(symptomRows.map((s) => [s.id, s]));
   const sum = weightSummary(pts);
   const alert = weightDropAlert(pts);
   const age = ageLabel(pig.birthdate);
@@ -140,7 +141,7 @@ export async function viewPig(id) {
       ${visits.length ? `<div class="card">
         <ul class="log-list">${visits.map((v) => `<li class="visit-li">
           <button class="log-item log-item-btn visit-item" type="button" data-action="edit-visit" data-visit="${esc(v.id)}" aria-label="${esc(t('pig.edit_visit_aria', { reason: v.reason || t('pig.visit') }))}">
-            <span class="when"><b>${esc(v.reason || t('pig.visit'))}</b><span>${esc(fmtDate(v.date))}${v.treatment ? ' · ' + esc(v.treatment) : ''}</span></span>
+            <span class="when"><b>${esc(v.reason || t('pig.visit'))}</b><span>${esc(fmtDate(v.date))}${v.treatment ? ' · ' + esc(v.treatment) : ''}${v.symptomId && concernById.has(v.symptomId) ? ' · ' + esc(concernById.get(v.symptomId).title) : ''}</span></span>
             <span class="val">${money(v.cost)}</span>
             <span class="care-chevron" aria-hidden="true">${icon('chevron')}</span>
           </button>

@@ -36,7 +36,7 @@ const {
   migrateSnapshotToV3, normalizeTreatment, validateSnapshot, dropDoneTreatmentRows,
   todayISO,
 } = await import('../js/model.js');
-const { treatmentFormHTML, pigFormHTML } = await import('../js/forms.js');
+const { treatmentFormHTML, pigFormHTML, visitFormHTML } = await import('../js/forms.js');
 const { setLocale } = await import('../js/i18n/index.js');
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -201,6 +201,19 @@ test('one add button on the concern screen, and one on the Soucis tab', () => {
   assert.equal(count(photos, 'open-treatment-form'), 1, 'a single treatment button, bottom of the sheet');
   assert.equal(count(pig, 'open-symptom-form'), 1, 'a single concern button');
   assert.doesNotMatch(pig, /class="notice"/);
+});
+
+test('a vet visit can be attached to a concern, but never has to be', () => {
+  setLocale('fr');
+  const concerns = [{ id: 's-0001', title: 'Nez qui coule', pigId: PIG.id }];
+  const html = visitFormHTML(PIG.id, [PIG], null, true, concerns);
+  assert.match(html, /id="visit-concern" name="symptomId"/);
+  assert.match(html, /<option value="">Aucun souci<\/option>/);
+  assert.match(html, /<option value="s-0001"/);
+  const visit = { id: 'v-0001', pigId: PIG.id, date: '2026-12-01', reason: 'Contrôle', symptomId: 's-0001' };
+  assert.match(visitFormHTML(PIG.id, [PIG], visit, false, concerns), /<option value="s-0001" selected>/);
+  const alone = visitFormHTML(PIG.id, [PIG], { ...visit, symptomId: null }, false, concerns);
+  assert.match(alone, /<option value="">Aucun souci<\/option>/);
 });
 
 test('the app version ships the v3 schema and the treatments store', () => {

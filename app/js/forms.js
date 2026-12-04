@@ -275,13 +275,15 @@ export function weightFormHTML(pig, weight) {
 /* ------------------------------------------------------------------ */
 /* vet visits                                                          */
 /* ------------------------------------------------------------------ */
-export function visitFormHTML(pigId, pigs, visit = null, lockPig = false) {
+export function visitFormHTML(pigId, pigs, visit = null, lockPig = false, concerns = []) {
   const editing = !!(visit && visit.id);
   const chosenPig = (visit && visit.pigId) || pigId || (pigs[0] && pigs[0].id) || '';
+  const chosenConcern = (visit && visit.symptomId) || '';
   /* An existing visit already belongs to one Chon: editing never asks again.
      A new one asks from Véto, and not from the Chon's own page. */
   const owner = pigs.find((p) => p.id === chosenPig);
   const locked = owner && (editing || lockPig) ? owner : null;
+  const mine = concerns.filter((c) => !c.pigId || c.pigId === chosenPig);
   return `${sheetHead(t(editing ? 'form.visit.edit_title' : 'form.visit.title'))}
   <form data-form="visit" data-id="${esc(visit && visit.id || '')}" data-pig="${esc(chosenPig)}" novalidate>
     <div class="field"><span class="field-label">${esc(t('form.symptom.pig'))}</span>
@@ -292,6 +294,11 @@ export function visitFormHTML(pigId, pigs, visit = null, lockPig = false) {
       <input id="visit-reason" name="reason" type="text" required maxlength="80" placeholder="${esc(t('form.visit.reason_ph'))}" autocomplete="off" value="${esc(visit && visit.reason || '')}"></div>
     <div class="field"><label for="visit-treatment">${esc(t('form.visit.treatment'))} ${optional()}</label>
       <textarea id="visit-treatment" name="treatment" maxlength="400" placeholder="${esc(t('form.visit.treatment_ph'))}">${esc(visit && visit.treatment || '')}</textarea></div>
+    <div class="field"><label for="visit-concern">${esc(t('form.visit.concern'))} ${optional()}</label>
+      <select id="visit-concern" name="symptomId">
+        <option value="">${esc(t('form.visit.no_concern'))}</option>
+        ${mine.map((c) => `<option value="${esc(c.id)}" ${c.id === chosenConcern ? 'selected' : ''}>${esc(c.title)}</option>`).join('')}
+      </select></div>
     <div class="field"><label for="visit-cost">${esc(t('form.visit.cost'))}</label>
       <input id="visit-cost" name="cost" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0.00" value="${visit && visit.cost != null ? Number(visit.cost) : ''}"></div>
     <div class="field"><label>${esc(t('form.visit.invoice'))} ${optional()}</label>
