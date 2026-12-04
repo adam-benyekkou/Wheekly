@@ -265,6 +265,8 @@ document.addEventListener('click', async (e) => {
       case 'cancel-appointment': await actions.cancelAppointment(id.appointment); return;
       case 'delete-appointment': await actions.deleteAppointment(id.appointment); return;
       case 'calendar-appointment': closeSheet(); await actions.exportAppointmentCalendar(id.appointment); return;
+      case 'dose-add': await actions.recordDose(id.treatment); return;
+      case 'dose-undo': await actions.undoDose(id.treatment); return;
       case 'edit-weight': await actions.editWeight(id.weight); return;
       case 'save-weight': await actions.saveWeight(id.pig || selectedWeighPig()); return;
       case 'delete-weight': await actions.deleteWeight(id.weight); return;

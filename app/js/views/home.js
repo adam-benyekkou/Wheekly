@@ -8,7 +8,7 @@ import { icon, pigAvatar, faceSvg } from '../ui.js';
 import {
   weightSummary, weightDropAlert, fmtGrams, fmtDate, fmtShort, daysBetween, todayISO,
   groupCareRows, nextCareGroup, attentionGroups, careLabel, taskTitle,
-  appointmentsForToday, appointmentWhen,
+  appointmentsForToday, appointmentWhen, doseActive, doseProgress,
 } from '../model.js';
 import { t } from '../i18n/index.js';
 import { everyText, careGroupHTML } from './care.js';
@@ -157,6 +157,18 @@ function thenRowAppointment(appointment, pig) {
   </a>`;
 }
 
+/**
+ * A running multi-dose course with its reminder on: the counter and one tap
+ * per dose. No hour, no nudge about a dose that was not taken.
+ */
+function thenRowDose(treatment, progress) {
+  return `<div class="row dose-home">
+    <span class="grow"><b>${esc(treatment.name)}</b><span class="meta">${esc(progress.label)}</span></span>
+    <button class="check-btn" type="button" data-action="dose-add" data-treatment="${esc(treatment.id)}" aria-label="${esc(t('dose.aria_add', { name: treatment.name }))}">${icon('pill')}</button>
+    ${progress.done ? `<button class="btn ghost sm" type="button" data-action="dose-undo" data-treatment="${esc(treatment.id)}" aria-label="${esc(t('dose.aria_undo', { name: treatment.name }))}">${esc(t('dose.undo'))}</button>` : ''}
+  </div>`;
+}
+
 function thenRowWeigh(pig, days, never) {
   return `<a class="row" href="#/weigh?pig=${esc(pig.id)}">
     <span class="grow"><b>${esc(t('home.weigh_hero', { name: pig.name }))}</b>
@@ -194,7 +206,8 @@ export async function viewHome() {
     </div>`;
   }
 
-  const [rows, appointments] = await Promise.all([careRows(), db.all('appointments')]);
+  const today = todayISO();
+  const [rows, appointments, treatments] = await Promise.all([careRows(), db.all('appointments'), db.all('treatments')]);
   const groups = groupCareRows(rows.filter((r) => !r.task.archivedAt));
   const attention = attentionGroups(groups);
   const heroCareGroup = nextCareGroup(groups);
@@ -228,9 +241,15 @@ export async function viewHome() {
   const thenCare = attention.filter((g) => g !== heroCareGroup);
   const thenWeigh = weighDue.filter((w) => !heroWeighPig || w.pig.id !== heroWeighPig.pig.id);
   const pigById = new Map(pigs.map((p) => [p.id, p]));
-  const planned = appointmentsForToday(appointments, todayISO()).filter((a) => pigById.has(a.pigId));
+  const planned = appointmentsForToday(appointments, today).filter((a) => pigById.has(a.pigId));
+  /* Only a reminded, running multi-dose course appears: the log stays quiet. */
+  const doses = treatments
+    .filter((x) => x && x.remind && pigById.has(x.pigId) && doseActive(x, today))
+    .map((x) => ({ treatment: x, progress: doseProgress(x, today) }))
+    .filter((x) => x.progress && x.progress.total > 1);
   const thenItems = [
     ...planned.map((a) => thenRowAppointment(a, pigById.get(a.pigId))),
+    ...doses.map((d) => thenRowDose(d.treatment, d.progress)),
     ...thenCare.map((g) => thenRowCare(g)),
     ...thenWeigh.map((w) => thenRowWeigh(w.pig, w.days, w.never)),
   ];

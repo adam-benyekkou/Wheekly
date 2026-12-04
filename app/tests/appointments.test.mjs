@@ -354,7 +354,7 @@ test('Today shows a planned visit for today or tomorrow, without a badge', () =>
   assert.match(home, /appointmentsForToday/);
   assert.match(home, /appt\.heading/);
   /* A calendar icon in a check circle would read as an alert: there is none. */
-  const row = home.slice(home.indexOf('function thenRowAppointment'), home.indexOf('function thenRowWeigh'));
+  const row = home.slice(home.indexOf('function thenRowAppointment'), home.indexOf('function thenRowDose'));
   assert.doesNotMatch(row, /pill|alert|check-btn/);
 });
 

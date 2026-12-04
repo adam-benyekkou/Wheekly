@@ -9,6 +9,7 @@ import { icon, blobURL, pageHead } from '../ui.js';
 import {
   fmtDate, fmtShort, fmtMoney, daysBetween, todayISO, concernTiming, treatmentSummary, treatmentTiming,
   treatmentStatus, treatmentEnd, activeTreatments, treatmentFrequency, taskEvery, everyLabel, taskTitle,
+  doseProgress, doseActive,
 } from '../model.js';
 import { t } from '../i18n/index.js';
 import { getCurrency } from '../prefs.js';
@@ -128,6 +129,22 @@ export async function viewPigPhotos(pigId) {
     <div class="btn-row"><button class="btn block" data-action="open-symptom-form" data-pig="${esc(pig.id)}">${icon('plus')} ${esc(t('pig.new_dossier'))}</button></div>`;
 }
 
+/**
+ * "Antibiotique · 1 sur 2": one tap logs a dose, the second gesture undoes the
+ * last one. No hour is ever imposed and a missed dose is never signalled.
+ */
+export function doseRowHTML(treatment, today = todayISO()) {
+  const progress = doseActive(treatment, today) ? doseProgress(treatment, today) : null;
+  if (!progress) return '';
+  return `<div class="dose-row">
+    <span class="dose-count">${esc(treatment.name)} · ${esc(progress.label)}</span>
+    <div class="dose-actions">
+      <button class="btn sm" type="button" data-action="dose-add" data-treatment="${esc(treatment.id)}" aria-label="${esc(t('dose.aria_add', { name: treatment.name }))}">${icon('pill')} ${esc(t('dose.add'))}</button>
+      ${progress.done ? `<button class="btn ghost sm" type="button" data-action="dose-undo" data-treatment="${esc(treatment.id)}" aria-label="${esc(t('dose.aria_undo', { name: treatment.name }))}">${esc(t('dose.undo'))}</button>` : ''}
+    </div>
+  </div>`;
+}
+
 /** One treatment row on the concern screen, with its own quiet actions. */
 function treatmentRow(treatment, today) {
   const active = treatmentStatus(treatment, today) === 'active';
@@ -136,6 +153,7 @@ function treatmentRow(treatment, today) {
     <button class="treat-body" type="button" data-action="edit-treatment" data-treatment="${esc(treatment.id)}" aria-label="${esc(t('treatment.edit_aria', { name: treatment.name }))}">
       ${treatmentLine(treatment, today)}
     </button>
+    ${active ? doseRowHTML(treatment, today) : ''}
     <div class="treat-actions">
       <span class="pill ${active ? 'due' : 'soon'}">${esc(t(active ? 'treatment.status.active' : 'treatment.status.done'))}</span>
       ${canExport ? `<button class="btn ghost sm" type="button" data-action="calendar-treatment" data-treatment="${esc(treatment.id)}">${icon('calendar')} ${esc(t('calendar.add'))}</button>` : ''}

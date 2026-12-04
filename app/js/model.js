@@ -674,6 +674,74 @@ export function perDayLabel(n, lang = getLocale()) {
   return t('treatment.per_day', { n: count }, lang);
 }
 
+/**
+ * Doses taken: `doses` is an optional list of `{date, at}` entries, one per
+ * tap. `date` is the *local* calendar day of the tap, stored at write time, so
+ * the daily counter resets at the phone's own midnight and a timezone change
+ * never shuffles yesterday's doses into today.
+ */
+export const MAX_DOSES = 2000;
+
+export function normalizeDoses(doses) {
+  if (!Array.isArray(doses)) return [];
+  const out = [];
+  for (const dose of doses) {
+    if (!dose || typeof dose !== 'object') continue;
+    if (!isValidISODate(dose.date)) continue;
+    if (typeof dose.at !== 'string' || Number.isNaN(new Date(dose.at).getTime())) continue;
+    out.push({ date: dose.date, at: dose.at });
+    if (out.length >= MAX_DOSES) break;
+  }
+  return out;
+}
+
+/** How many doses a day the treatment asks for (0 = not a multi-dose course). */
+export function doseTarget(treatment) {
+  const n = Number(treatment && treatment.perDay);
+  if (!Number.isInteger(n) || n < 1 || n > 24) return 0;
+  return n;
+}
+
+/** Doses logged for one local day. Pure; never mutates the record. */
+export function dosesOn(treatment, iso = todayISO()) {
+  const list = treatment && Array.isArray(treatment.doses) ? treatment.doses : [];
+  return list.filter((d) => d && d.date === iso);
+}
+
+/** "1 sur 2" — the counter, never a judgement. */
+export function doseProgress(treatment, iso = todayISO(), lang = getLocale()) {
+  const total = doseTarget(treatment);
+  if (!total) return null;
+  const done = Math.min(total, dosesOn(treatment, iso).length);
+  return { done, total, label: t('dose.count', { n: done, total }, lang) };
+}
+
+/**
+ * Does the counter belong on screen today? Only a running multi-dose course,
+ * between its first and last day. Missing a dose is never signalled: the
+ * counter simply keeps saying "0 sur 2".
+ */
+export function doseActive(treatment, today = todayISO()) {
+  /* A single daily dose is an ordinary treatment line, not a counter. */
+  if (doseTarget(treatment) < 2) return false;
+  if (treatmentStatus(treatment, today) !== 'active') return false;
+  return !isValidISODate(treatment.startDate) || treatment.startDate <= today;
+}
+
+/** New doses list with one entry appended at `now` (local day of the phone). */
+export function addDose(treatment, now = new Date()) {
+  const list = normalizeDoses(treatment && treatment.doses);
+  return [...list, { date: isoDate(now), at: now.toISOString() }].slice(-MAX_DOSES);
+}
+
+/** New doses list without the last entry logged on `iso`. */
+export function removeDose(treatment, iso = todayISO()) {
+  const list = normalizeDoses(treatment && treatment.doses);
+  const index = list.map((d) => d.date).lastIndexOf(iso);
+  if (index < 0) return list;
+  return [...list.slice(0, index), ...list.slice(index + 1)];
+}
+
 /** What the person typed for the frequency, else the structured count. */
 export function treatmentFrequency(treatment, lang = getLocale()) {
   const free = String(treatment && treatment.frequency || '').trim();
@@ -812,6 +880,9 @@ export function normalizeTreatment(treatment = {}) {
     notes: String(treatment.notes || '').trim(),
     remind: !!treatment.remind,
     taskId: isValidId(treatment.taskId) ? treatment.taskId : null,
+    /* Optional dose log: one entry per tap. Absent in older records — the
+       field is additive, and an empty list means "nothing logged yet". */
+    doses: normalizeDoses(treatment.doses),
     createdAt: typeof treatment.createdAt === 'string' ? treatment.createdAt : null,
   };
   return out;
@@ -1075,6 +1146,10 @@ export function validateSnapshot(snapshot = {}) {
     if (!TREATMENT_STATUSES.includes(x.status)) add('treatments', i, 'invalid_status');
     if (x.notes != null && !isStr(x.notes, TREATMENT_LIMITS.notes)) add('treatments', i, 'invalid_notes');
     if (x.taskId != null && !isValidId(x.taskId)) add('treatments', i, 'invalid_task_id');
+    if (x.doses != null) {
+      if (!Array.isArray(x.doses) || x.doses.length > MAX_DOSES) add('treatments', i, 'invalid_doses');
+      else if (x.doses.some((d) => !d || !isValidISODate(d.date) || typeof d.at !== 'string')) add('treatments', i, 'invalid_doses');
+    }
   });
 
   rows('visits').forEach((v, i) => {

@@ -7,7 +7,7 @@ import { db, getPigs, seedDefaults, STORES, careRowFor, careRows } from './db.js
 import { esc } from './text.js';
 import { toast, openSheet, closeSheet, compressImage, emit, uid, confirmSheet, guarded, sheetHead, pigAvatar } from './ui.js';
 import { pigFormHTML, taskFormHTML, symptomFormHTML, checkinFormHTML, visitFormHTML, weightFormHTML, treatmentFormHTML, appointmentFormHTML, addVetoSheetHTML } from './forms.js';
-import { todayISO, normalizeEvery, isValidISODate, isValidTime, isValidId, isValidFrequencyInput, taskEvery, everyLabel, fmtDate, fmtGrams, weightGuard, taskTitle, treatmentStatus, treatmentEnd, tasksForConcern, APPOINTMENT_LIMITS } from './model.js';
+import { todayISO, normalizeEvery, isValidISODate, isValidTime, isValidId, isValidFrequencyInput, taskEvery, everyLabel, fmtDate, fmtGrams, weightGuard, taskTitle, treatmentStatus, treatmentEnd, tasksForConcern, APPOINTMENT_LIMITS, addDose, removeDose, doseProgress } from './model.js';
 import { renderWeighFeedback, renderWeighToday, refreshWeigh } from './views/weigh.js';
 import { updateCareRowEl, refreshCare } from './views/care.js';
 import { t } from './i18n/index.js';
@@ -939,6 +939,35 @@ export async function deleteAppointment(appointmentId) {
     await db.del('appointments', appointmentId);
     closeSheet(true);
     toast(t('appt.deleted'));
+    await refresh();
+  }, t('error.generic'));
+}
+
+/* ------------------------------------------------------------------ */
+/* doses                                                               */
+/* ------------------------------------------------------------------ */
+/** One tap = one dose, stored on the treatment itself. No new table. */
+export async function recordDose(treatmentId) {
+  await guarded(async () => {
+    const treatment = await db.get('treatments', treatmentId);
+    if (!treatment) return;
+    const today = todayISO();
+    const progress = doseProgress(treatment, today);
+    if (!progress) return;
+    if (progress.done >= progress.total) { toast(t('dose.full')); return; }
+    await db.put('treatments', { ...treatment, doses: addDose(treatment) });
+    toast(t('dose.added'));
+    await refresh();
+  }, t('error.generic'));
+}
+
+/** Undo the last dose of today: the counter goes back by one. */
+export async function undoDose(treatmentId) {
+  await guarded(async () => {
+    const treatment = await db.get('treatments', treatmentId);
+    if (!treatment) return;
+    await db.put('treatments', { ...treatment, doses: removeDose(treatment, todayISO()) });
+    toast(t('dose.removed'));
     await refresh();
   }, t('error.generic'));
 }
