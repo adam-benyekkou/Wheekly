@@ -1,7 +1,7 @@
 /* Wheekly — views/settings.js */
 import { db } from '../db.js';
 import { esc } from '../text.js';
-import { icon } from '../ui.js';
+import { icon, faceSvg } from '../ui.js';
 import { CURRENCIES, daysBetween, todayISO } from '../model.js';
 import { getCurrency, getDensity } from '../prefs.js';
 import { t, num, getLangPref, localeTag } from '../i18n/index.js';
@@ -203,7 +203,7 @@ export async function viewSettings() {
   </div>
 
   <div class="card flat card-tint">
-    <h2 class="h-card">${esc(t('settings.about'))}</h2>
+    <h2 class="h-card">${faceSvg('about-mark')}${esc(t('settings.about'))}</h2>
     <p class="tiny muted mb-6">${esc(t('settings.version', { version: APP_VERSION }))}</p>
     <p class="tiny muted">${esc(t('settings.about_body'))}</p>
     <p class="tiny mt-8"><a class="link" href="../">${esc(t('settings.landing_link'))}</a></p>

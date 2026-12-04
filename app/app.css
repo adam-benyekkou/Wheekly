@@ -47,6 +47,9 @@
   --grid:#EADCCF;
   --shadow-rgb:92, 64, 51;
   --overlay-rgb:62, 44, 36;
+  /* B2 face ink: fixed brown, never a palette token — the face stays light in
+     every theme, so its line must stay dark in every theme. */
+  --pig-line:#5C4033;
 }
 
 /* ---------- primitives: type, space, radius, motion, density ---------- */
@@ -160,14 +163,9 @@ b,strong{font-weight:var(--fw-head)}
   font-weight:var(--fw-head);font-size:min(1.1875rem,22px);letter-spacing:-.015em;text-decoration:none;
 }
 .brand-mark{
-  width:26px;height:26px;flex:0 0 auto;border-radius:50% 50% 46% 46%;
-  background:var(--accent-soft);position:relative;
+  width:28px;height:28px;flex:0 0 auto;display:grid;place-items:center;
 }
-.brand-mark::before,.brand-mark::after{
-  content:"";position:absolute;top:7px;width:4px;height:4px;border-radius:50%;background:var(--accent-soft-ink)
-}
-.brand-mark::before{left:7px}
-.brand-mark::after{right:7px}
+.brand-mark svg{width:28px;height:28px;display:block}
 .topbar-end{display:flex;align-items:center;gap:var(--s2);flex:0 1 auto;min-width:0;overflow:hidden}
 .topbar-date{
   /* A date is a label, not a headline: capped like the tab labels so 200 %
@@ -272,6 +270,14 @@ main{padding:var(--s3) var(--pad) 0;outline:none}
   font-weight:900;font-size:1.25rem;flex:0 0 auto;
 }
 .avatar img{width:100%;height:100%;object-fit:cover;display:block}
+/* the B2 fallback: a disc from the theme, a face tinted per Chon. The ink is a
+   fixed brown so the face reads the same on Cream and on Dusk. */
+.avatar-face{width:100%;height:100%;display:block}
+.af-disc{fill:var(--bg-alt);stroke:var(--border);stroke-width:1.2}
+.af-head{fill:var(--pig-tint,var(--accent-soft));stroke:var(--pig-line);stroke-width:2.2;stroke-linejoin:round}
+.af-blush{fill:var(--pig-blush,var(--accent));opacity:.55}
+.af-ink{fill:var(--pig-line)}
+.af-line{fill:none;stroke:var(--pig-line);stroke-width:1.5;stroke-linecap:round}
 .avatar.xs{width:32px;height:32px;font-size:.9rem}
 .avatar.sm{width:36px;height:36px;font-size:.95rem}
 .avatar.md{width:56px;height:56px;font-size:1.3rem}
@@ -889,6 +895,9 @@ hr.sep{border:0;border-top:1px solid var(--rule);margin:var(--s4) 0}
 .start-card p{font-size:var(--fs-meta)}
 .empty-art.big{width:76px;height:76px;background:var(--accent-soft);color:var(--accent-soft-ink)}
 .empty-art.big svg{width:36px;height:36px}
+/* the first-launch face: the brand itself, at a size where the eyes read */
+.start-face{width:76px;height:76px;margin:0 auto var(--s2);display:block}
+.about-mark{width:24px;height:24px;display:inline-block;vertical-align:-6px;margin-right:var(--s1)}
 .calm-card{display:flex;align-items:center;gap:var(--s4);padding:var(--s4) var(--s5);background:var(--surface-alt);border:0;flex-wrap:wrap}
 .calm-card .empty-art{margin:0;flex:0 0 auto}
 .calm-card b{font-size:var(--fs-title);min-width:0;overflow-wrap:anywhere}

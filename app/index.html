@@ -11,7 +11,9 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Wheekly">
 <link rel="manifest" href="./manifest.webmanifest">
-<link rel="icon" href="./icons/icon-192.png" sizes="192x192">
+<link rel="icon" href="./icons/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="./icons/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="icon" href="./icons/favicon-16.png" sizes="16x16" type="image/png">
 <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
 <link rel="stylesheet" href="./app.css">
 <script src="./js/palettes.js"></script>
@@ -23,7 +25,7 @@
 <div class="app">
   <header class="topbar">
     <a class="brand" href="#/" data-i18n-aria="app.brand_home" aria-label="Accueil Wheekly">
-      <span class="brand-mark" aria-hidden="true"></span>
+      <span class="brand-mark" aria-hidden="true"><svg class="avatar-face" viewBox="0 0 48 48" focusable="false"><circle class="af-disc" cx="24" cy="24" r="24"/><path class="af-head" d="M24 7.5C15.5 7.5 9 14.2 9 23s6.5 15.5 15 15.5S39 32.2 39 23 32.5 7.5 24 7.5Z"/><g class="af-blush"><ellipse cx="13.7" cy="28.4" rx="3.1" ry="1.95"/><ellipse cx="34.3" cy="28.4" rx="3.1" ry="1.95"/></g><path class="af-ink" fill-rule="evenodd" d="M15 21.7a2.75 2.75 0 1 0 5.5 0 2.75 2.75 0 1 0-5.5 0ZM15.75 20a.73.73 0 1 0 1.46 0 .73.73 0 1 0-1.46 0ZM27.5 21.7a2.75 2.75 0 1 0 5.5 0 2.75 2.75 0 1 0-5.5 0ZM28.25 20a.73.73 0 1 0 1.46 0 .73.73 0 1 0-1.46 0Z"/><path class="af-ink" d="M24 26.6c-2.2 0-3.5.6-3.5 1.4 0 .75 1.6 1.7 3.5 1.7s3.5-.95 3.5-1.7c0-.8-1.3-1.4-3.5-1.4Z"/><path class="af-line" d="M24 31.6c-1 1.25-2.2 1.2-2.8.25M24 31.6c1 1.25 2.2 1.2 2.8.25"/></svg></span>
       <span>Wheekly</span>
     </a>
     <div class="topbar-end"><span class="topbar-date" id="topbar-date"></span>

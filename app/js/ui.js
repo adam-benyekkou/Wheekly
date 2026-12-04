@@ -20,7 +20,7 @@ export { uid };
 import { blobURL, revokeUrls } from './bloburls.js';
 export { blobURL, revokeUrls };
 /* one avatar component for every Chon, everywhere */
-export { pigAvatar } from './avatar.js';
+export { pigAvatar, faceSvg } from './avatar.js';
 
 /* ------------------------------------------------------------------ */
 /* tiny event bus (data layer never imports views)                     */

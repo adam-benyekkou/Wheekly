@@ -1,5 +1,5 @@
 /* Wheekly — avatar.js
-   One component renders a Chon: their photo when there is one, their initial
+   One component renders a Chon: their photo when there is one, the B2 head
    otherwise. Every screen that names a Chon goes through it. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -19,13 +19,30 @@ test('a Chon with a photo renders a round, cover-cropped image', () => {
   assert.match(html, /<img src="[^"]+" alt="" loading="lazy" decoding="async">/,
     'decorative by default, lazy so a rail of 8 Chons costs nothing');
   assert.match(css, /\.avatar img\{[^}]*object-fit:cover/, 'photos fill the circle');
+  assert.doesNotMatch(html, /avatar-face/, 'a photo means no fallback face');
 });
 
-test('without a photo the avatar falls back to a coloured initial', () => {
-  assert.equal(pigAvatar({ name: 'choupi' }, 'sm'), '<span class="avatar sm" aria-hidden="true">C</span>');
-  assert.equal(pigAvatar({ name: '' }, 'sm'), '<span class="avatar sm" aria-hidden="true">?</span>', 'a nameless row still renders');
+test('without a photo the avatar falls back to the B2 head, not an initial', () => {
+  const html = pigAvatar({ name: 'choupi' }, 'sm');
+  assert.match(html, /<span class="avatar sm" style="--pig-tint:hsl\([^)]+\);--pig-blush:hsl\([^)]+\)" aria-hidden="true">/);
+  assert.match(html, /<svg class="avatar-face" viewBox="0 0 48 48"/);
+  assert.match(html, /class="af-head"/, 'the head follows the per-Chon tint');
+  assert.match(html, /class="af-ink" fill-rule="evenodd"/, 'eyes are solid with a catchlight');
+  assert.doesNotMatch(html, />C</, 'no letter stands in for the face');
+
+  const nameless = pigAvatar({ name: '' }, 'sm');
+  assert.match(nameless, /avatar-face/, 'a nameless row still renders a face');
   assert.match(pigAvatar({ name: 'Mochi' }, 'md', { alt: true }), /role="img" aria-label="Mochi"/,
     'standalone avatar announces the name');
+});
+
+test('the fallback colour is stable per name and shared across sizes', () => {
+  const a = pigAvatar({ name: 'Mochi' }, 'xs');
+  const b = pigAvatar({ name: 'Mochi' }, 'xl');
+  const c = pigAvatar({ name: 'Choupi' }, 'xs');
+  const tint = (html) => html.match(/--pig-tint:([^;]+);/)[1];
+  assert.equal(tint(a), tint(b), 'same Chon, same hue at every size');
+  assert.notEqual(tint(a), tint(c), 'two Chons do not share a face');
 });
 
 test('the sizes every screen uses exist as tokens, all at least 32 px', () => {
@@ -34,6 +51,8 @@ test('the sizes every screen uses exist as tokens, all at least 32 px', () => {
     assert.ok(m && Number(m[1]) >= 32, `.avatar.${size}`);
   }
   assert.match(css, /\.avatar\{[^}]*border-radius:50%/, 'round');
+  assert.match(css, /\.af-head\{fill:var\(--pig-tint/, 'the head is tinted by CSS, not by the markup');
+  assert.match(css, /\.af-ink\{fill:var\(--pig-line\)\}/, 'the ink stays dark in every theme');
 });
 
 test('the picker rows and the care list use the shared component, not their own disc', () => {

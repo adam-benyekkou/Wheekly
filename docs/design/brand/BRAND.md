@@ -176,3 +176,18 @@ illustration de la landing — à 64 px minimum, **B2 si Adam tient à l'icône 
 dans ce cas, ne pas descendre sous 48 px, et garder une autre marque pour le favicon.
 Choisir B2 comme marque unique, c'est accepter un logo mignon et muet sur l'espèce.
 
+
+### B2 retenue et redessinée sur la référence d'Adam
+
+Adam a tranché : c'est son icône, sans oreilles. Le dessin de `b2-sans-oreilles/` a donc été
+recalé au pixel sur l'image qu'il a envoyée (192 px, comparée en surimpression) : yeux pleins
+avec reflet découpé en haut à gauche — et non des anneaux —, nez large en haut qui se referme
+en pointe, joues `--wp-accent` à 50 %, deux arcs de front. Le contour, le halo, la bouche et
+la bouille ronde étaient déjà justes.
+
+Cette tête est désormais la marque unique de l'app : icônes PWA (any + maskable 80 %, apple),
+favicon simplifié à 32 unités (visage, yeux, nez, joues — sans reflet, front ni bouche) avec
+repli PNG 32/16, en-tête, pastille d'avatar sans photo (teinte dérivée du nom du Chon via
+`--pig-tint`, encre fixe `--pig-line` pour rester lisible en Crépuscule), état vide et page
+hors ligne. À 16 px il ne reste qu'un rond rose et deux points : c'est assumé, le favicon est
+un repère de plus de 48 px, pas une signature.

@@ -1,16 +1,14 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="Wheekly">
-  <!-- Maskable variant: full-bleed cream, face inside the 80 % safe circle. -->
-  <rect width="512" height="512" fill="#FDF7F0"/>
-  <g>
-    <circle cx="158" cy="186" r="52" fill="#E8B4AC"/>
-    <circle cx="354" cy="186" r="52" fill="#E8B4AC"/>
-    <circle cx="256" cy="280" r="140" fill="#F4D3C8"/>
-    <ellipse cx="172" cy="318" rx="28" ry="18" fill="#EFA9A0" opacity="0.55"/>
-    <ellipse cx="340" cy="318" rx="28" ry="18" fill="#EFA9A0" opacity="0.55"/>
-    <circle cx="211" cy="258" r="16" fill="#3B2A22"/>
-    <circle cx="301" cy="258" r="16" fill="#3B2A22"/>
-    <rect x="202" y="298" width="108" height="80" rx="40" fill="#FFFDFB"/>
-    <circle cx="237" cy="338" r="9.5" fill="#3B2A22"/>
-    <circle cx="275" cy="338" r="9.5" fill="#3B2A22"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-labelledby="wt">
+  <style>svg{--wp-ink:#5C4033;--wp-accent:#A24F52;--wp-accent-soft:#F8DCDA;--wp-bg:#FFFDFB;color:var(--wp-ink)}</style>
+  <title id="wt">Wheekly — icône maskable, zone de sécurité 80 %, B2 sans oreilles</title>
+  <rect width="512" height="512" fill="var(--wp-bg, #FFFDFB)"/>
+  <circle cx="256" cy="256" r="167.5" fill="var(--wp-accent-soft, #F8DCDA)" opacity=".55"/>
+  <g transform="translate(16.00 26.00) scale(5.0)">
+  <path d="M48 15c-17 0-30 13.5-30 31.5 0 17.5 13 30.5 30 30.5s30-13 30-30.5C78 28.5 65 15 48 15Z" fill="var(--wp-accent-soft,currentColor)" stroke="var(--wp-ink,currentColor)" stroke-width="2.6" stroke-linejoin="round"/>
+  <g fill="var(--wp-accent,currentColor)" opacity=".5"><ellipse cx="27.4" cy="56.8" rx="6.2" ry="3.9"/><ellipse cx="68.6" cy="56.8" rx="6.2" ry="3.9"/></g>
+  <path fill="var(--wp-ink,currentColor)" fill-rule="evenodd" d="M30 43.4a5.5 5.5 0 1 0 11 0 5.5 5.5 0 1 0-11 0ZM33.05 40.1a1.45 1.45 0 1 0 2.9 0 1.45 1.45 0 1 0-2.9 0ZM55 43.4a5.5 5.5 0 1 0 11 0 5.5 5.5 0 1 0-11 0ZM58.05 40.1a1.45 1.45 0 1 0 2.9 0 1.45 1.45 0 1 0-2.9 0Z"/>
+  <path fill="var(--wp-ink,currentColor)" d="M48 53.5c-4.4 0-7 1.1-7 2.7 0 1.5 3.2 3.4 7 3.4s7-1.9 7-3.4c0-1.6-2.6-2.7-7-2.7Z"/><path d="M48 59.2v4.1" fill="none" stroke="var(--wp-ink,currentColor)" stroke-width="1.8" stroke-linecap="round"/>
+  <path d="M48 63.4c-2 2.5-4.4 2.4-5.6.5M48 63.4c2 2.5 4.4 2.4 5.6.5" fill="none" stroke="var(--wp-ink,currentColor)" stroke-width="1.9" stroke-linecap="round"/>
+  <path d="M40.9 30c1.5-2.3 4.2-2.2 5.5.1M48.6 30.1c1.5-2.3 4.2-2.2 5.5.1" fill="none" stroke="var(--wp-accent,currentColor)" stroke-width="2" stroke-linecap="round" opacity=".8"/>
   </g>
 </svg>

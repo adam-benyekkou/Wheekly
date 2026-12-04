@@ -4,7 +4,7 @@
    the other tasks, the herd, a weight note — sits behind it in hairlines. */
 import { getPigs, careRows, weightsFor } from '../db.js';
 import { esc } from '../text.js';
-import { icon, pigAvatar } from '../ui.js';
+import { icon, pigAvatar, faceSvg } from '../ui.js';
 import {
   weightSummary, weightDropAlert, fmtGrams, fmtDate, fmtShort, daysBetween, todayISO,
   groupCareRows, nextCareGroup, attentionGroups, careLabel, taskTitle,
@@ -175,7 +175,7 @@ export async function viewHome() {
   if (!pigs.length) {
     return `<h1>${esc(t('home.start_title'))}</h1>
     <div class="card start-card mt-16">
-      <div class="empty-art big" aria-hidden="true">${icon('pig')}</div>
+      ${faceSvg('start-face')}
       <p class="muted">${esc(t('home.start_body'))}</p>
       <button class="btn block" data-action="open-pig-form">${icon('plus')} ${esc(t('home.add_first_pig'))}</button>
       <p class="tiny muted center mt-10"><button class="link-plain" type="button" data-action="pick-import">${esc(t('home.restore'))}</button></p>
