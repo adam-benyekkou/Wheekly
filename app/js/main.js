@@ -1,7 +1,7 @@
 /* Wheekly — main.js
    Boot, router and event wiring. */
 import { dbOpen, seedDefaults, careRows, getPigs } from './db.js';
-import { everyTitle, isValidFrequencyInput, groupCareRows, attentionGroups } from './model.js';
+import { everyTitle, isValidFrequencyInput, groupCareRows, attentionGroups, treatmentRecap } from './model.js';
 import { $, $$, icon, toast, closeSheet, trapSheetTab, revokeUrls, compressImage, blobURL, emit, on } from './ui.js';
 import { viewHome } from './views/home.js';
 import { viewPigs } from './views/pigs.js';
@@ -44,6 +44,21 @@ function refreshEveryHint(form) {
   hint.textContent = isValidFrequencyInput(n.value)
     ? everyTitle({ n: Number(n.value), unit: unit ? unit.value : 'day' })
     : t('form.task.freq_error');
+}
+
+/** Live recap under the treatment fields: "Pendant 10 jours, jusqu'au 12 déc." */
+function refreshTreatmentRecap(form) {
+  if (!form || form.dataset.form !== 'treatment') return;
+  const recap = form.querySelector('#treat-recap');
+  const hint = form.querySelector('#treat-remind-hint');
+  const perDay = Number((form.querySelector('#treat-per-day') || {}).value || 0);
+  if (hint) hint.textContent = t(perDay > 1 ? 'form.treatment.remind_multi' : 'form.treatment.remind_hint');
+  if (!recap) return;
+  recap.textContent = treatmentRecap({
+    startDate: (form.querySelector('#treat-start') || {}).value,
+    endDate: (form.querySelector('#treat-end') || {}).value,
+    durationDays: (form.querySelector('#treat-days') || {}).value,
+  });
 }
 
 export async function route() {
@@ -186,6 +201,10 @@ document.addEventListener('click', async (e) => {
         return;
       }
       case 'open-symptom-form': await actions.openSymptomForm(id.pig || ''); return;
+      case 'open-treatment-form': await actions.openTreatmentForm(id.pig || '', id.symptom || ''); return;
+      case 'edit-treatment': await actions.openTreatmentForm('', '', id.treatment); return;
+      case 'toggle-treatment': await actions.toggleTreatmentDone(id.treatment); return;
+      case 'delete-treatment': await actions.deleteTreatment(id.treatment); return;
       case 'edit-symptom': await actions.editSymptom(id.symptom); return;
       case 'add-checkin': await actions.openCheckinForm(id.symptom); return;
       case 'delete-checkin': await actions.deleteCheckin(id.photo, id.symptom); return;
@@ -255,6 +274,11 @@ document.addEventListener('change', async (e) => {
     refreshEveryHint(input.form);
     return;
   }
+  if (input.form && input.form.dataset.form === 'treatment'
+    && ['treat-start', 'treat-end', 'treat-days', 'treat-per-day'].includes(input.id)) {
+    refreshTreatmentRecap(input.form);
+    return;
+  }
   if (input.name === 'scope' && input.closest('form[data-form=task]')) {
     const block = document.getElementById('task-pigs-block');
     if (block) block.hidden = input.value === 'household';
@@ -308,6 +332,7 @@ document.addEventListener('change', async (e) => {
 document.addEventListener('input', (e) => {
   if (e.target && e.target.id === 'accent-color') setTheme({ palette: 'custom', custom: e.target.value });
   if (e.target && e.target.id === 'task-n' && e.target.form) refreshEveryHint(e.target.form);
+  if (e.target && ['treat-start', 'treat-end', 'treat-days'].includes(e.target.id) && e.target.form) refreshTreatmentRecap(e.target.form);
 });
 
 document.addEventListener('keydown', (e) => {
@@ -329,6 +354,7 @@ document.addEventListener('submit', async (e) => {
     if (kind === 'pig') return await actions.savePig(form);
     if (kind === 'task') return await actions.saveTask(form);
     if (kind === 'symptom') return await actions.saveSymptom(form);
+    if (kind === 'treatment') return await actions.saveTreatment(form);
     if (kind === 'checkin') return await actions.saveCheckin(form);
     if (kind === 'visit') return await actions.saveVisit(form);
     if (kind === 'weight') return await actions.saveWeightEdit(form);

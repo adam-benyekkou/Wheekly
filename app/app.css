@@ -1029,6 +1029,26 @@ hr.sep{border:0;border-top:1px solid var(--rule);margin:var(--s4) 0}
 .density-card .preview i:nth-child(2){width:70%}
 .density-card.comfortable .preview i{margin-bottom:5px}
 
+/* ---------- treatments ---------- */
+.treat-list{display:flex;flex-direction:column;gap:var(--s3)}
+.treat-card{
+  display:flex;flex-direction:column;gap:var(--s2);
+  background:var(--surface);border:1px solid var(--border);border-radius:var(--r-md);
+  padding:var(--s3) var(--s4);
+}
+.treat-body{
+  display:flex;flex-direction:column;gap:var(--s1);width:100%;min-height:48px;
+  text-align:left;background:transparent;border:0;padding:0;color:var(--text);cursor:pointer;
+}
+.treat-name{font-size:var(--fs-title);font-weight:var(--fw-head);overflow-wrap:anywhere}
+.treat-detail{font-size:var(--fs-meta);color:var(--text);overflow-wrap:anywhere}
+.treat-time{font-size:var(--fs-meta);color:var(--text-soft);overflow-wrap:anywhere}
+.treat-note{font-size:var(--fs-meta);color:var(--text-soft);overflow-wrap:anywhere}
+.treat-line{overflow-wrap:anywhere}
+.treat-actions{display:flex;align-items:center;gap:var(--s2);flex-wrap:wrap;justify-content:space-between}
+.treat-card.done{background:var(--bg-alt)}
+.treat-card.done .treat-name{color:var(--text-soft)}
+
 @media(min-width:560px){
   .thumb-grid{grid-template-columns:repeat(4,1fr)}
   .pig-list{grid-template-columns:1fr 1fr}

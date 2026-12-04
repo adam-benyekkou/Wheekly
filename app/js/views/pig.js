@@ -7,6 +7,7 @@ import {
   weightSummary, weightDropAlert, fmtGrams, fmtDate, fmtShort, fmtMoney, ageLabel, todayISO, daysBetween, taskTitle,
 } from '../model.js';
 import { t } from '../i18n/index.js';
+import { concernCards, standaloneTreatments, treatmentLine } from './photos.js';
 import { careRowHTML } from './care.js';
 import { getCurrency } from '../prefs.js';
 import { notWeighedPill } from '../empty-state.js';
@@ -30,28 +31,10 @@ function tabFromHash() {
 }
 
 async function dossierCards(pig) {
-  const entries = await db.byIndex('symptoms', 'pigId', pig.id);
-  entries.sort((a, b) => String(b.startDate || b.date).localeCompare(String(a.startDate || a.date)));
-  const cards = [];
-  for (const s of entries) {
-    const photos = (await db.byIndex('photos', 'symptomId', s.id)).sort((a, b) => String(a.takenAt).localeCompare(String(b.takenAt)));
-    const first = photos[0], last = photos[photos.length - 1];
-    const days = first && last ? daysBetween(first.takenAt, last.takenAt) : 0;
-    cards.push(`<a class="dossier-card ${s.status === 'resolved' ? 'resolved' : 'open'}" href="#/symptom/${esc(s.id)}">
-      <span class="dossier-thumb">${first ? `<img src="${blobURL(first.blob)}" alt="">` : `<span class="empty-art">${icon('camera')}</span>`}</span>
-      <span class="grow">
-        <b>${esc(s.title)}</b>
-        <span class="meta">${esc(t('confirm.photo_count', { n: photos.length }))}${days ? esc(t('pig.dossier_meta_days', { n: days })) : ''}</span>
-        <span class="dossier-foot">
-          <span class="pill ${s.status === 'resolved' ? 'soon' : 'due'}">${esc(t(s.status === 'resolved' ? 'care.pill.resolved' : 'care.pill.open'))}</span>
-          <span class="tiny muted">${esc(t('pig.started', { date: fmtDate(s.startDate || s.date) }))}</span>
-        </span>
-      </span>
-    </a>`);
-  }
-  return { entries, html: cards.join('') };
+  /* Replaced by concernCards() in photos.js: the tab lists health concerns
+     with their active treatments. Kept out of the bundle path. */
+  return concernCards(pig);
 }
-
 export async function viewPig(id) {
   const pig = await db.get('pigs', id);
   if (!pig) return missingPig();
@@ -135,13 +118,17 @@ export async function viewPig(id) {
   }
 
   if (tab === 'photos') {
-    const { entries, html } = await dossierCards(pig);
-    const open = entries.filter((e) => e.status !== 'resolved').length;
+    const { entries, open, resolved, openHtml, resolvedHtml, treatments } = await concernCards(pig);
+    const alone = standaloneTreatments(treatments);
     body = `<div class="section mt-8">
       <div class="section-head"><h2>${esc(t('pig.dossiers'))}</h2>
-        ${open ? `<span class="pill due">${esc(t('pig.open_count', { n: open }))}</span>` : (entries.length ? `<span class="pill soon">${esc(t('pig.all_resolved'))}</span>` : '')}
+        ${open.length ? `<span class="pill due">${esc(t('pig.open_count', { n: open.length }))}</span>` : (entries.length ? `<span class="pill soon">${esc(t('pig.all_resolved'))}</span>` : '')}
       </div>
-      ${html || `<div class="empty"><span class="empty-art">${icon('camera')}</span>${esc(t('pig.no_dossiers'))}</div>`}
+      ${openHtml}
+      ${resolvedHtml ? `<div class="section-head mt-16"><h2>${esc(t('symptom.resolved_head'))}</h2></div>${resolvedHtml}` : ''}
+      ${!entries.length ? `<div class="empty"><span class="empty-art">${icon('camera')}</span>${esc(t('pig.no_dossiers'))}</div>` : ''}
+      ${alone.length ? `<div class="section-head mt-16"><h2>${esc(t('treatment.head'))}</h2></div>
+        ${alone.map((x) => `<div class="card treat-card"><button class="treat-body" type="button" data-action="edit-treatment" data-treatment="${esc(x.id)}" aria-label="${esc(t('treatment.edit_aria', { name: x.name }))}">${treatmentLine(x)}</button></div>`).join('')}` : ''}
       <div class="btn-row"><button class="btn ghost block" data-action="open-symptom-form" data-pig="${esc(pig.id)}">${icon('camera')} ${esc(t('pig.new_dossier'))}</button></div>
       ${entries.length ? `<p class="tiny muted center mt-10"><a class="link" href="#/pig/${esc(pig.id)}/photos">${esc(t('pig.full_timeline'))}</a></p>` : ''}
     </div>`;

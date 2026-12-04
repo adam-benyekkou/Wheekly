@@ -1,10 +1,15 @@
 /* Wheekly — views/photos.js
-   Symptom dossiers: one dossier per thing you noticed, with dated photo
-   check-ins added over time. Day 0 is the first check-in, never "now". */
+   Health concerns (the old symptom dossiers): one concern per thing you
+   noticed, its dated photos, its notes and its treatments. Day 0 is the first
+   check-in, never "now". Wheekly keeps a record: no dose, no advice, no
+   judgement about how long a concern lasts. */
 import { db } from '../db.js';
 import { esc } from '../text.js';
 import { icon, blobURL, pageHead } from '../ui.js';
-import { fmtDate, fmtShort, daysBetween } from '../model.js';
+import {
+  fmtDate, fmtShort, daysBetween, todayISO, concernTiming, treatmentSummary, treatmentTiming,
+  treatmentStatus, treatmentEnd, activeTreatments, treatmentFrequency,
+} from '../model.js';
 import { t } from '../i18n/index.js';
 import { missingPig } from './pig.js';
 
@@ -13,37 +18,126 @@ async function checkinsFor(symptomId) {
     .sort((a, b) => String(a.takenAt).localeCompare(String(b.takenAt)) || String(a.createdAt || '').localeCompare(String(b.createdAt || '')));
 }
 
+/** Concerns of one Chon, open first, newest first inside each group. */
+export async function concernsFor(pigId) {
+  const entries = await db.byIndex('symptoms', 'pigId', pigId);
+  entries.sort((a, b) => {
+    const openA = a.status === 'resolved' ? 1 : 0;
+    const openB = b.status === 'resolved' ? 1 : 0;
+    return (openA - openB) || String(b.startDate || b.date).localeCompare(String(a.startDate || a.date));
+  });
+  return entries;
+}
+
+export async function treatmentsForPig(pigId) {
+  return (await db.byIndex('treatments', 'pigId', pigId))
+    .sort((a, b) => String(a.startDate).localeCompare(String(b.startDate)) || String(a.createdAt || '').localeCompare(String(b.createdAt || '')));
+}
+
+export async function treatmentsForSymptom(symptomId) {
+  const list = await db.byIndex('treatments', 'symptomId', symptomId);
+  return list.sort((a, b) => String(a.startDate).localeCompare(String(b.startDate)) || String(a.createdAt || '').localeCompare(String(b.createdAt || '')));
+}
+
+function statusPill(status, lang = undefined) {
+  return `<span class="pill ${status === 'resolved' ? 'soon' : 'due'}">${esc(t(status === 'resolved' ? 'care.pill.resolved' : 'care.pill.open', {}, lang))}</span>`;
+}
+
+/** One timeline line for a treatment: name, dose/frequency, then its dates. */
+export function treatmentLine(treatment, today = todayISO()) {
+  const timing = treatmentTiming(treatment, today);
+  const end = treatmentEnd(treatment);
+  const active = treatmentStatus(treatment, today) === 'active';
+  let time = '';
+  if (active && timing.day && timing.total) {
+    time = t('treatment.day_line', { since: timing.since, day: timing.day, total: timing.total });
+    if (timing.remainingLabel) time += ` · ${timing.remainingLabel}`;
+  } else if (active) {
+    time = t('treatment.since_line', { since: timing.since || '' });
+  } else if (timing.span) {
+    time = timing.span;
+  }
+  const detail = [treatment.dose, treatmentFrequency(treatment)].filter(Boolean).join(' · ');
+  return `<b class="treat-name">${esc(treatment.name)}</b>
+    ${detail ? `<span class="treat-detail">${esc(detail)}</span>` : ''}
+    ${time ? `<span class="treat-time">${esc(time)}</span>` : ''}
+    ${treatment.notes ? `<span class="treat-note">${esc(treatment.notes)}</span>` : ''}
+    ${treatment.remind && active && end ? `<span class="treat-time">${esc(t('treatment.reminder_on'))}</span>` : ''}`;
+}
+
+async function concernCard(pig, entry, treatments) {
+  const photos = await checkinsFor(entry.id);
+  const first = photos[0], last = photos[photos.length - 1];
+  const timing = concernTiming(entry);
+  const mine = treatments.filter((x) => x.symptomId === entry.id);
+  const active = activeTreatments(mine);
+  return `<a class="dossier-card ${entry.status === 'resolved' ? 'resolved' : 'open'}" href="#/symptom/${esc(entry.id)}">
+      <span class="dossier-thumb">${first ? `<img src="${blobURL(first.blob)}" alt="">` : `<span class="empty-art">${icon('camera')}</span>`}</span>
+      <span class="grow">
+        <b>${esc(entry.title)}</b>
+        <span class="meta">${esc(timing ? timing.label : '')}${photos.length ? ' · ' + esc(t('confirm.photo_count', { n: photos.length })) : ''}</span>
+        ${active.map((x) => `<span class="meta treat-line">${esc(treatmentSummary(x))}</span>`).join('')}
+        <span class="dossier-foot">
+          ${statusPill(entry.status)}
+          <span class="tiny muted">${esc(entry.status === 'resolved'
+            ? t('symptom.resolved_on', { date: fmtShort(String(entry.resolvedAt || entry.startDate).slice(0, 10)) })
+            : t('pig.started', { date: fmtDate(entry.startDate || entry.date) }))}</span>
+        </span>
+      </span>
+    </a>`;
+}
+
+/** The whole "Soucis" list of one Chon, open first, then resolved. */
+export async function concernCards(pig) {
+  const entries = await concernsFor(pig.id);
+  const treatments = await treatmentsForPig(pig.id);
+  const open = entries.filter((e) => e.status !== 'resolved');
+  const resolved = entries.filter((e) => e.status === 'resolved');
+  const openCards = [];
+  for (const entry of open) openCards.push(await concernCard(pig, entry, treatments));
+  const resolvedCards = [];
+  for (const entry of resolved) resolvedCards.push(await concernCard(pig, entry, treatments));
+  return { entries, treatments, open, resolved, openHtml: openCards.join(''), resolvedHtml: resolvedCards.join('') };
+}
+
+/** Standalone treatments (vitamin C, a one-off course): no concern of their own. */
+export function standaloneTreatments(treatments = [], today = todayISO()) {
+  return treatments.filter((x) => !x.symptomId);
+}
+
 export async function viewPigPhotos(pigId) {
   const pig = await db.get('pigs', pigId);
   if (!pig) return missingPig();
-  const entries = await db.byIndex('symptoms', 'pigId', pigId);
-  entries.sort((a, b) => String(b.startDate || b.date).localeCompare(String(a.startDate || a.date)));
-  const cards = [];
-  let openCount = 0;
-  for (const e of entries) {
-    const photos = await checkinsFor(e.id);
-    if (e.status !== 'resolved') openCount++;
-    const first = photos[0], last = photos[photos.length - 1];
-    const days = first && last ? daysBetween(first.takenAt, last.takenAt) : 0;
-    cards.push(`<a class="timeline-entry" href="#/symptom/${esc(e.id)}">
-      <div class="te-head"><h3>${esc(e.title)}</h3>
-        <span class="pill ${e.status === 'resolved' ? 'soon' : 'due'}">${esc(t(e.status === 'resolved' ? 'care.pill.resolved' : 'care.pill.open'))}</span></div>
-      <div class="thumb-grid">
-        ${first ? `<span class="thumb"><img src="${blobURL(first.blob)}" alt=""><span class="thumb-date">${esc(t('symptom.day0'))} · ${esc(fmtShort(first.takenAt))}</span></span>` : ''}
-        ${last && last !== first ? `<span class="thumb"><img src="${blobURL(last.blob)}" alt=""><span class="thumb-date">${esc(t('symptom.latest'))} · ${esc(fmtShort(last.takenAt))}</span></span>` : ''}
-        ${photos.length > 2 ? `<span class="thumb thumb-more">+${photos.length - 2}</span>` : ''}
-      </div>
-      <p class="tiny muted mt-8">${esc(t('confirm.photo_count', { n: photos.length }))}${days ? esc(t('pig.dossier_meta_days', { n: days })) : ''} · ${esc(t('pig.started', { date: fmtDate(e.startDate || e.date) }))}</p>
-    </a>`);
-  }
+  const { entries, open, resolved, openHtml, resolvedHtml, treatments } = await concernCards(pig);
+  const alone = standaloneTreatments(treatments);
   return `<a class="link" href="#/pig/${esc(pig.id)}">← ${esc(pig.name)}</a>
     ${pageHead(t('symptom.photos_of', { name: pig.name }), t('symptom.photos_sub'))}
-    <div class="btn-row mb-16"><button class="btn block" data-action="open-symptom-form" data-pig="${esc(pig.id)}">${icon('camera')} ${esc(t('pig.new_dossier'))}</button></div>
-    <div class="row-meta row-meta">
+    <div class="row-meta">
       <span class="tiny muted">${esc(t('symptom.dossier_count', { n: entries.length }))}</span>
-      ${openCount ? `<span class="pill due">${esc(t('pig.open_count', { n: openCount }))}</span>` : (entries.length ? `<span class="pill soon">${esc(t('pig.all_resolved'))}</span>` : '')}
+      ${open.length ? `<span class="pill due">${esc(t('pig.open_count', { n: open.length }))}</span>` : (entries.length ? statusPill('resolved') : '')}
     </div>
-    ${cards.length ? cards.join('') : `<div class="empty"><span class="empty-art">${icon('camera')}</span>${esc(t('symptom.no_dossiers'))}</div>`}`;
+    ${openHtml ? `<div class="section"><div class="section-head"><h2>${esc(t('symptom.open_head'))}</h2></div>${openHtml}</div>` : ''}
+    ${resolvedHtml ? `<div class="section"><div class="section-head"><h2>${esc(t('symptom.resolved_head'))}</h2></div>${resolvedHtml}</div>` : ''}
+    ${!entries.length ? `<div class="empty"><span class="empty-art">${icon('camera')}</span>${esc(t('symptom.no_dossiers'))}</div>` : ''}
+    ${alone.length ? `<div class="section"><div class="section-head"><h2>${esc(t('treatment.head'))}</h2></div>
+      ${alone.map((x) => `<div class="card treat-card"><div class="treat-body">${treatmentLine(x)}</div>
+        <button class="btn ghost sm" type="button" data-action="edit-treatment" data-treatment="${esc(x.id)}">${icon('edit')} ${esc(t('treatment.edit_aria', { name: x.name }))}</button></div>`).join('')}
+    </div>` : ''}
+    <div class="btn-row"><button class="btn block" data-action="open-symptom-form" data-pig="${esc(pig.id)}">${icon('camera')} ${esc(t('pig.new_dossier'))}</button></div>`;
+}
+
+/** One treatment row on the concern screen, with its own quiet actions. */
+function treatmentRow(treatment, today) {
+  const active = treatmentStatus(treatment, today) === 'active';
+  return `<div class="treat-card${active ? '' : ' done'}">
+    <button class="treat-body" type="button" data-action="edit-treatment" data-treatment="${esc(treatment.id)}" aria-label="${esc(t('treatment.edit_aria', { name: treatment.name }))}">
+      ${treatmentLine(treatment, today)}
+    </button>
+    <div class="treat-actions">
+      <span class="pill ${active ? 'due' : 'soon'}">${esc(t(active ? 'treatment.status.active' : 'treatment.status.done'))}</span>
+      <button class="btn ghost sm" type="button" data-action="toggle-treatment" data-treatment="${esc(treatment.id)}">${esc(t(active ? 'treatment.finish' : 'treatment.reopen'))}</button>
+    </div>
+  </div>`;
 }
 
 export async function viewSymptom(id) {
@@ -54,6 +148,11 @@ export async function viewSymptom(id) {
   const first = photos[0], last = photos[photos.length - 1];
   const days = first && last ? daysBetween(first.takenAt, last.takenAt) : 0;
   const resolved = entry.status === 'resolved';
+  const today = todayISO();
+  const treatments = await treatmentsForSymptom(id);
+  const active = treatments.filter((x) => treatmentStatus(x, today) === 'active');
+  const finished = treatments.filter((x) => treatmentStatus(x, today) !== 'active');
+  const timing = concernTiming(entry, today);
 
   const compare = photos.length >= 1 ? `<div class="card">
       <div class="section-head mb-0"><h2>${esc(t('symptom.day0_vs_latest'))}</h2>
@@ -65,14 +164,24 @@ export async function viewSymptom(id) {
       <p class="tiny muted m-0">${esc(t('symptom.compare_hint'))}</p>
     </div>` : '';
 
-  return `<a class="link" href="#/pig/${esc(entry.pigId)}/photos">${esc(t('symptom.back_timeline', { name: pig ? pig.name : t('pig.back_pigs') }))}</a>
-    ${pageHead(entry.title, `${pig ? pig.name + ' · ' : ''}${t(resolved ? 'care.pill.resolved' : 'care.pill.open')} · ${t('pig.started', { date: fmtDate(entry.startDate || entry.date) })}`)}
+  return `<a class="link" href="#/pig/${esc(entry.pigId)}?tab=photos">${esc(t('symptom.back_timeline', { name: pig ? pig.name : t('pig.back_pigs') }))}</a>
+    ${pageHead(entry.title, `${pig ? pig.name + ' · ' : ''}${t(resolved ? 'care.pill.resolved' : 'care.pill.open')}${timing && timing.label ? ' · ' + timing.label : ''}`)}
     <div class="btn-row mb-8">
       <button class="btn sm" data-action="add-checkin" data-symptom="${esc(entry.id)}">${icon('camera')} ${esc(t('symptom.add_checkin'))}</button>
       <button class="btn ghost sm" data-action="edit-symptom" data-symptom="${esc(entry.id)}">${icon('edit')} ${esc(t('pig.edit'))}</button>
       <button class="btn ghost sm" data-action="toggle-symptom" data-symptom="${esc(entry.id)}">${esc(t(resolved ? 'symptom.reopen' : 'symptom.resolve'))}</button>
     </div>
     ${compare}
+
+    <div class="section">
+      <div class="section-head"><h2>${esc(t('treatment.head'))}</h2>
+        ${active.length ? `<span class="pill due">${esc(t('pig.open_count', { n: active.length }))}</span>` : ''}</div>
+      ${active.length ? `<div class="treat-list">${active.map((x) => treatmentRow(x, today)).join('')}</div>` : `<p class="tiny muted">${esc(t('treatment.none'))}</p>`}
+      ${finished.length ? `<div class="section-head mt-16"><h2>${esc(t('treatment.finished_head'))}</h2></div>
+        <div class="treat-list">${finished.map((x) => treatmentRow(x, today)).join('')}</div>` : ''}
+      <div class="btn-row"><button class="btn block" type="button" data-action="open-treatment-form" data-pig="${esc(entry.pigId)}" data-symptom="${esc(entry.id)}">${icon('pill')} ${esc(t('treatment.add'))}</button></div>
+    </div>
+
     <div class="section">
       <div class="section-head"><h2>${esc(t('symptom.checkins'))}</h2><span class="tiny muted">${esc(t('symptom.oldest_first'))}</span></div>
       ${photos.length ? `<div class="card"><div class="checkin-list">${photos.map((p) => `

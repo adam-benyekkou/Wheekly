@@ -6,8 +6,8 @@
 import { db, getPigs, seedDefaults, STORES, careRowFor, careRows } from './db.js';
 import { esc } from './text.js';
 import { toast, openSheet, closeSheet, compressImage, emit, uid, confirmSheet, guarded, sheetHead, pigAvatar } from './ui.js';
-import { pigFormHTML, taskFormHTML, symptomFormHTML, checkinFormHTML, visitFormHTML, weightFormHTML } from './forms.js';
-import { todayISO, normalizeEvery, isValidISODate, isValidId, isValidFrequencyInput, taskEvery, everyLabel, fmtDate, fmtGrams, weightGuard, taskTitle } from './model.js';
+import { pigFormHTML, taskFormHTML, symptomFormHTML, checkinFormHTML, visitFormHTML, weightFormHTML, treatmentFormHTML } from './forms.js';
+import { todayISO, normalizeEvery, isValidISODate, isValidId, isValidFrequencyInput, taskEvery, everyLabel, fmtDate, fmtGrams, weightGuard, taskTitle, treatmentStatus, treatmentEnd } from './model.js';
 import { renderWeighFeedback, renderWeighToday, refreshWeigh } from './views/weigh.js';
 import { updateCareRowEl, refreshCare } from './views/care.js';
 import { t } from './i18n/index.js';
@@ -64,11 +64,12 @@ export async function deletePig(pigId) {
   await guarded(async () => {
     const pig = await db.get('pigs', pigId);
     if (!pig) return;
-    const [weights, visits, symptoms, logs] = await Promise.all([
+    const [weights, visits, symptoms, logs, treatments] = await Promise.all([
       db.byIndex('weights', 'pigId', pigId),
       db.byIndex('visits', 'pigId', pigId),
       db.byIndex('symptoms', 'pigId', pigId),
       db.byIndex('logs', 'pigId', pigId),
+      db.byIndex('treatments', 'pigId', pigId),
     ]);
     const photos = [];
     for (const s of symptoms) photos.push(...await db.byIndex('photos', 'symptomId', s.id));
@@ -90,13 +91,14 @@ export async function deletePig(pigId) {
     if (!ok) return;
     const tasks = (await db.all('tasks')).filter((t) => (t.pigIds || []).includes(pigId));
     const now = new Date().toISOString();
-    await db.transaction(['pigs', 'weights', 'visits', 'symptoms', 'photos', 'logs', 'tasks'], 'readwrite', (s) => {
+    await db.transaction(['pigs', 'weights', 'visits', 'symptoms', 'photos', 'logs', 'tasks', 'treatments'], 'readwrite', (s) => {
       s.pigs.delete(pigId);
       weights.forEach((w) => s.weights.delete(w.id));
       visits.forEach((v) => s.visits.delete(v.id));
       symptoms.forEach((x) => s.symptoms.delete(x.id));
       photos.forEach((p) => s.photos.delete(p.id));
       logs.forEach((l) => s.logs.delete(l.id));
+      treatments.forEach((x) => s.treatments.delete(x.id));
       tasks.forEach((tt) => {
         tt.pigIds = (tt.pigIds || []).filter((id) => id !== pigId);
         if (!tt.pigIds.length) tt.archivedAt = tt.archivedAt || now;
@@ -465,7 +467,7 @@ export async function toggleSymptomStatus(symptomId) {
     symptom.status = resolved ? 'resolved' : 'open';
     symptom.resolvedAt = resolved ? new Date().toISOString() : null;
     await db.put('symptoms', symptom);
-    toast(t(resolved ? 'toast.marked_resolved' : 'toast.reopened'));
+    toast(t(resolved ? 'toast.concern_resolved' : 'toast.concern_reopened'));
     await refresh();
   }, t('error.generic'));
 }
@@ -475,6 +477,7 @@ export async function deleteSymptom(symptomId) {
     const symptom = await db.get('symptoms', symptomId);
     if (!symptom) return;
     const photos = await db.byIndex('photos', 'symptomId', symptomId);
+    const treatments = await db.byIndex('treatments', 'symptomId', symptomId);
     const ok = await confirmSheet({
       title: t('confirm.delete_dossier_title', { title: symptom.title }),
       body: `<p>${esc(t('confirm.delete_dossier_body', { n: photos.length }))}</p>`,
@@ -482,14 +485,181 @@ export async function deleteSymptom(symptomId) {
       danger: true,
     });
     if (!ok) return;
-    await db.transaction(['symptoms', 'photos'], 'readwrite', (s) => {
+    await db.transaction(['symptoms', 'photos', 'treatments'], 'readwrite', (s) => {
       s.symptoms.delete(symptomId);
       photos.forEach((p) => s.photos.delete(p.id));
+      /* The treatments stay in the log, now on their own. */
+      treatments.forEach((x) => s.treatments.put({ ...x, symptomId: null }));
     });
     closeSheet(true);
     toast(t('toast.dossier_deleted'));
     location.hash = `#/pig/${symptom.pigId}/photos`;
     await refresh();
+  }, t('error.generic'));
+}
+
+/* ------------------------------------------------------------------ */
+/* treatments                                                          */
+/* ------------------------------------------------------------------ */
+export async function openTreatmentForm(pigId = '', symptomId = '', treatmentId = '') {
+  const treatment = treatmentId ? await db.get('treatments', treatmentId) : null;
+  const ownerId = treatment ? treatment.pigId : pigId;
+  const pig = ownerId ? await db.get('pigs', ownerId) : null;
+  if (!pig) { toast(t('toast.add_pig_first')); return; }
+  const concerns = await db.byIndex('symptoms', 'pigId', pig.id);
+  const title = treatment ? treatment.name : t('form.treatment.new_title');
+  openSheet(treatmentFormHTML(pig, concerns, treatment, symptomId || (treatment && treatment.symptomId) || ''), title);
+}
+
+/** The care task behind an optional reminder: once a day, anchored today. */
+function reminderTask(treatment, existing = null) {
+  return {
+    id: existing ? existing.id : uid(),
+    name: treatment.name,
+    icon: 'pill',
+    every: { n: 1, unit: 'day' },
+    scope: 'pigs',
+    pigIds: [treatment.pigId],
+    startDate: existing && isValidISODate(existing.startDate) ? existing.startDate : todayISO(),
+    firstDue: existing && isValidISODate(existing.firstDue) ? existing.firstDue : todayISO(),
+    paused: false,
+    archivedAt: existing ? (existing.archivedAt || null) : null,
+    isDefault: false,
+    treatmentId: treatment.id,
+    createdAt: existing ? existing.createdAt : new Date().toISOString(),
+  };
+}
+
+export async function saveTreatment(form) {
+  const fd = new FormData(form);
+  const id = String(form.dataset.id || '');
+  const btn = form.querySelector('[type=submit]');
+  await guarded(async () => {
+    const existing = id ? await db.get('treatments', id) : null;
+    const name = String(fd.get('name') || '').trim();
+    if (!name) { toast(t('toast.treatment_named')); return; }
+    const pigId = String(fd.get('pigId') || (existing && existing.pigId) || '');
+    if (!isValidId(pigId)) { toast(t('toast.pick_pig')); return; }
+    const startDate = String(fd.get('startDate') || '');
+    if (!isValidISODate(startDate)) { toast(t('toast.treatment_date')); return; }
+    const endRaw = String(fd.get('endDate') || '');
+    const endDate = isValidISODate(endRaw) ? endRaw : null;
+    const daysRaw = String(fd.get('durationDays') || '').trim();
+    const durationDays = /^\d+$/.test(daysRaw) && Number(daysRaw) >= 1 && Number(daysRaw) <= 3650
+      ? Number(daysRaw) : null;
+    const perDayRaw = Number(fd.get('perDay') || 0);
+    const perDay = Number.isInteger(perDayRaw) && perDayRaw >= 1 && perDayRaw <= 24 ? perDayRaw : null;
+    const symptomRaw = String(fd.get('symptomId') || '');
+    const symptomId = isValidId(symptomRaw) ? symptomRaw : null;
+    if (btn) { btn.disabled = true; btn.textContent = t('common.saving'); }
+    const record = {
+      id: existing ? existing.id : uid(),
+      pigId,
+      symptomId,
+      name,
+      dose: String(fd.get('dose') || '').trim(),
+      form: String(fd.get('form') || '').trim(),
+      frequency: String(fd.get('frequency') || '').trim(),
+      perDay,
+      startDate,
+      endDate,
+      durationDays,
+      status: existing ? existing.status : 'active',
+      notes: String(fd.get('notes') || '').trim(),
+      remind: false,
+      taskId: existing ? (existing.taskId || null) : null,
+      createdAt: existing ? existing.createdAt : new Date().toISOString(),
+    };
+    /* Several doses a day never get an hourly reminder: the frequency stays
+       written and that's all. */
+    const wantsRemind = !!fd.get('remind') && (perDay == null || perDay <= 1)
+      && treatmentStatus(record, todayISO()) === 'active';
+    record.remind = wantsRemind;
+
+    let taskPut = null;
+    const linked = record.taskId ? await db.get('tasks', record.taskId) : null;
+    if (wantsRemind) {
+      taskPut = reminderTask(record, linked);
+      record.taskId = taskPut.id;
+    } else if (linked) {
+      /* Reminder turned off: the care task is archived, never deleted, so its
+         past ticks stay in the log. */
+      taskPut = { ...linked, archivedAt: linked.archivedAt || new Date().toISOString() };
+      record.taskId = null;
+    }
+    await db.transaction(['treatments', 'tasks'], 'readwrite', (s) => {
+      s.treatments.put(record);
+      if (taskPut) s.tasks.put(taskPut);
+    });
+    closeSheet(true);
+    toast(t(existing ? 'toast.treatment_updated' : 'toast.treatment_saved'));
+    if (wantsRemind) toast(t('toast.reminder_added'));
+    await refresh();
+    badge();
+  }, t('error.generic'));
+}
+
+export async function toggleTreatmentDone(treatmentId) {
+  await guarded(async () => {
+    const treatment = await db.get('treatments', treatmentId);
+    if (!treatment) return;
+    const previous = { ...treatment };
+    const task = treatment.taskId ? await db.get('tasks', treatment.taskId) : null;
+    const today = todayISO();
+    const active = treatmentStatus(treatment, today) === 'active';
+    if (active) {
+      const end = treatmentEnd(treatment);
+      treatment.status = 'done';
+      treatment.endDate = end && end < today ? end : today;
+    } else {
+      /* Reopening starts again from today: the past plan made it done. */
+      treatment.status = 'active';
+      treatment.endDate = null;
+      treatment.durationDays = null;
+    }
+    await db.transaction(['treatments', 'tasks'], 'readwrite', (s) => {
+      s.treatments.put(treatment);
+      if (task) s.tasks.put({ ...task, archivedAt: active ? (task.archivedAt || new Date().toISOString()) : null });
+    });
+    toast(t(active ? 'toast.treatment_done' : 'toast.treatment_reopened'), {
+      action: t('undo.label'),
+      timeout: 5000,
+      onAction: async () => {
+        await guarded(async () => {
+          await db.transaction(['treatments', 'tasks'], 'readwrite', (s) => {
+            s.treatments.put(previous);
+            if (task) s.tasks.put(task);
+          });
+          await refresh();
+          toast(t('toast.undo_done'));
+        }, t('error.generic'));
+      },
+    });
+    await refresh();
+    badge();
+  }, t('error.generic'));
+}
+
+export async function deleteTreatment(treatmentId) {
+  const treatment = await db.get('treatments', treatmentId);
+  if (!treatment) return;
+  const ok = await confirmSheet({
+    title: t('confirm.delete_treatment_title', { name: treatment.name }),
+    body: `<p>${esc(t('confirm.delete_treatment_body'))}</p>`,
+    okLabel: t('confirm.delete_treatment'),
+    danger: true,
+  });
+  if (!ok) return;
+  await guarded(async () => {
+    const task = treatment.taskId ? await db.get('tasks', treatment.taskId) : null;
+    await db.transaction(['treatments', 'tasks'], 'readwrite', (s) => {
+      s.treatments.delete(treatmentId);
+      if (task) s.tasks.put({ ...task, archivedAt: task.archivedAt || new Date().toISOString() });
+    });
+    closeSheet(true);
+    toast(t('toast.treatment_deleted'));
+    await refresh();
+    badge();
   }, t('error.generic'));
 }
 

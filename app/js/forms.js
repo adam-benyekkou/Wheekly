@@ -5,7 +5,7 @@
    active language; the text a person typed is never translated. */
 import { sheetHead, icon, blobURL, pigAvatar } from './ui.js';
 import { esc } from './text.js';
-import { todayISO, everyTitle, normalizeEvery, taskEvery, taskTitle, isValidISODate } from './model.js';
+import { todayISO, everyTitle, normalizeEvery, taskEvery, taskTitle, isValidISODate, treatmentRecap } from './model.js';
 import { t } from './i18n/index.js';
 
 const optional = () => `<span class="muted label-plain">${esc(t('common.optional'))}</span>`;
@@ -191,6 +191,70 @@ export function checkinFormHTML(symptom) {
       <input id="ci-note" name="note" type="text" maxlength="160" placeholder="${esc(t('form.checkin.note_ph'))}" autocomplete="off"></div>
     <div class="btn-row"><button class="btn block" type="submit">${esc(t('form.checkin.save'))}</button></div>
   </form>`;
+}
+
+/* ------------------------------------------------------------------ */
+/* treatments                                                          */
+/* ------------------------------------------------------------------ */
+/**
+ * A treatment sheet, always opened from one Chon (or from one of their
+ * concerns): the Chon is locked, never asked again. Every field is free text —
+ * no dose is prefilled, no medicine is suggested. The concern is optional,
+ * because a course of vitamin C can live on its own.
+ */
+export function treatmentFormHTML(pig, concerns = [], treatment = null, symptomId = null) {
+  const editing = !!(treatment && treatment.id);
+  const chosen = treatment ? (treatment.symptomId || '') : (symptomId || '');
+  const start = (treatment && treatment.startDate) || todayISO();
+  const end = treatment && treatment.endDate || '';
+  const days = treatment && treatment.durationDays || '';
+  const perDay = treatment && Number(treatment.perDay) ? Number(treatment.perDay) : 0;
+  const recap = treatmentRecap({ startDate: start, endDate: end, durationDays: days });
+  const remind = !!(treatment && treatment.remind);
+  return `${sheetHead(t(editing ? 'form.treatment.edit_title' : 'form.treatment.new_title'))}
+  <form data-form="treatment" data-id="${esc(treatment && treatment.id || '')}" data-pig="${esc(pig.id)}" data-symptom="${esc(chosen)}" novalidate>
+    <div class="field"><span class="field-label">${esc(t('form.symptom.pig'))}</span>
+      ${lockedPigRow(pig)}
+      <input type="hidden" name="pigId" value="${esc(pig.id)}">
+    </div>
+    <div class="field"><label for="treat-name">${esc(t('form.treatment.name'))}</label>
+      <input id="treat-name" name="name" type="text" required maxlength="80" placeholder="${esc(t('form.treatment.name_ph'))}" autocomplete="off" value="${esc(treatment && treatment.name || '')}"></div>
+    <div class="field"><label for="treat-dose">${esc(t('form.treatment.dose'))} ${optional()}</label>
+      <input id="treat-dose" name="dose" type="text" maxlength="60" placeholder="${esc(t('form.treatment.dose_ph'))}" autocomplete="off" value="${esc(treatment && treatment.dose || '')}"></div>
+    <div class="field"><label for="treat-form">${esc(t('form.treatment.form'))} ${optional()}</label>
+      <input id="treat-form" name="form" type="text" maxlength="60" placeholder="${esc(t('form.treatment.form_ph'))}" autocomplete="off" value="${esc(treatment && treatment.form || '')}"></div>
+    <div class="field"><label for="treat-frequency">${esc(t('form.treatment.frequency'))} ${optional()}</label>
+      <input id="treat-frequency" name="frequency" type="text" maxlength="80" placeholder="${esc(t('form.treatment.frequency_ph'))}" autocomplete="off" value="${esc(treatment && treatment.frequency || '')}"></div>
+    <div class="field"><label for="treat-per-day">${esc(t('form.treatment.per_day'))}</label>
+      <select id="treat-per-day" name="perDay">
+        <option value="0" ${perDay === 0 ? 'selected' : ''}>${esc(t('form.treatment.per_day_none'))}</option>
+        ${[1, 2, 3, 4, 5, 6, 8, 10, 12].map((n) => `<option value="${n}" ${perDay === n ? 'selected' : ''}>${n}</option>`).join('')}
+      </select>
+      <div class="hint">${esc(t('form.treatment.per_day_hint'))}</div>
+    </div>
+    <div class="field"><label for="treat-start">${esc(t('form.treatment.start'))}</label>
+      <input id="treat-start" name="startDate" type="date" value="${esc(start)}" required></div>
+    <div class="field-row">
+      <div class="field"><label for="treat-end">${esc(t('form.treatment.end'))} ${optional()}</label>
+        <input id="treat-end" name="endDate" type="date" value="${esc(end)}"></div>
+      <div class="field"><label for="treat-days">${esc(t('form.treatment.duration'))} ${optional()}</label>
+        <input id="treat-days" name="durationDays" type="number" inputmode="numeric" min="1" max="3650" step="1" value="${esc(days)}"></div>
+    </div>
+    <div class="hint" id="treat-recap" aria-live="polite">${esc(recap)}</div>
+    <div class="field"><label for="treat-notes">${esc(t('form.treatment.notes'))} ${optional()}</label>
+      <textarea id="treat-notes" name="notes" maxlength="600" placeholder="${esc(t('form.treatment.notes_ph'))}">${esc(treatment && treatment.notes || '')}</textarea></div>
+    <div class="field"><label for="treat-concern">${esc(t('form.treatment.concern'))} ${optional()}</label>
+      <select id="treat-concern" name="symptomId">
+        <option value="">${esc(t('form.treatment.no_concern'))}</option>
+        ${concerns.map((c) => `<option value="${esc(c.id)}" ${c.id === chosen ? 'selected' : ''}>${esc(c.title)}</option>`).join('')}
+      </select></div>
+    <div class="field">
+      <label class="row-check"><input type="checkbox" name="remind" ${remind ? 'checked' : ''}> <span>${esc(t('form.treatment.remind'))}</span></label>
+      <div class="hint" id="treat-remind-hint">${esc(t(perDay > 1 ? 'form.treatment.remind_multi' : 'form.treatment.remind_hint'))}</div>
+    </div>
+    <div class="btn-row"><button class="btn block" type="submit">${esc(t(editing ? 'form.treatment.save' : 'form.treatment.create'))}</button></div>
+  </form>
+  ${editing ? `<div class="btn-row"><button class="btn block danger" type="button" data-action="delete-treatment" data-treatment="${esc(treatment.id)}">${esc(t('form.treatment.delete'))}</button></div>` : ''}`;
 }
 
 /* ------------------------------------------------------------------ */
