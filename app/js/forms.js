@@ -161,16 +161,16 @@ export function symptomFormHTML(pigId, pigs, symptom = null, lockPig = false) {
     <div class="field"><label for="sym-title">${esc(t('form.symptom.what'))}</label>
       <input id="sym-title" name="title" type="text" required maxlength="80" placeholder="${esc(t('form.symptom.what_ph'))}" autocomplete="off" value="${esc(symptom && symptom.title || '')}"></div>
     <div class="field"><label for="sym-date">${esc(t('form.symptom.day0'))}</label>
-      <input id="sym-date" name="date" type="date" value="${esc(symptom && symptom.startDate || todayISO())}" max="${todayISO()}" required></div>
-    ${editing ? '' : `<div class="field"><label>${esc(t('form.symptom.first_photo'))}</label>
+      <input id="sym-date" name="date" type="date" value="${esc(symptom && (symptom.startDate || symptom.date) || todayISO())}" max="${todayISO()}" required></div>
+    ${editing ? '' : `<div class="field"><label>${esc(t('form.symptom.first_photo'))} ${optional()}</label>
       <label class="btn ghost sm file-btn w-full">${esc(t('form.symptom.pick_photo'))}
         <input type="file" name="photos" accept="image/*" multiple data-preview="sym-preview">
       </label>
       <div class="thumb-grid mt-8" id="sym-preview"></div>
-      <div class="hint">${esc(t('form.symptom.photo_hint'))}</div>
-    </div>
-    <div class="field"><label for="sym-note">${esc(t('form.symptom.note'))} ${optional()}</label>
-      <input id="sym-note" name="note" type="text" maxlength="160" placeholder="${esc(t('form.symptom.note_ph'))}" autocomplete="off"></div>`}
+      <div class="hint">${esc(t('form.symptom.photo_optional'))}</div>
+    </div>`}
+    <div class="field"><label for="sym-notes">${esc(t('form.symptom.notes'))} ${optional()}</label>
+      <textarea id="sym-notes" name="notes" maxlength="600" placeholder="${esc(t('form.symptom.notes_ph'))}">${esc(symptom && symptom.notes || '')}</textarea></div>
     <div class="btn-row"><button class="btn block" type="submit">${esc(t(editing ? 'form.symptom.save' : 'form.symptom.create'))}</button></div>
   </form>
   ${editing ? `<div class="btn-row"><button class="btn block danger" type="button" data-action="delete-symptom" data-symptom="${esc(symptom.id)}">${esc(t('form.symptom.delete'))}</button></div>` : ''}`;

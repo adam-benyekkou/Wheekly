@@ -881,6 +881,7 @@ export function validateSnapshot(snapshot = {}) {
     if (!isStr(s.title, 120) || !s.title.trim()) add('symptoms', i, 'missing_title');
     if (!isValidISODate(s.startDate)) add('symptoms', i, 'invalid_start_date');
     if (!['open', 'resolved'].includes(s.status)) add('symptoms', i, 'invalid_status');
+    if (s.notes != null && !isStr(s.notes, 1200)) add('symptoms', i, 'invalid_notes');
   });
 
   rows('photos').forEach((p, i) => {

@@ -380,19 +380,21 @@ export async function saveSymptom(form) {
     if (!title) { toast(t('toast.title_needed')); return; }
     const date = String(fd.get('date') || todayISO());
     if (!isValidISODate(date)) { toast(t('toast.valid_start')); return; }
+    const notes = String(fd.get('notes') || '').trim();
     if (!existing) {
       const pigId = String(fd.get('pigId') || '');
       if (!pigId) { toast(t('toast.pick_pig')); return; }
+      /* A photo is a help, never a condition: a concern can be noted without
+         one, and dated photos can be added later from its own screen. */
       const files = Array.from((form.querySelector('input[name=photos]') || {}).files || []);
-      if (!files.length) { toast(t('toast.photo_needed')); return; }
       if (btn) { btn.disabled = true; btn.textContent = t('common.saving'); }
       const entry = {
-        id: uid(), pigId, title, status: 'open', startDate: date, date,
+        id: uid(), pigId, title, notes, status: 'open', startDate: date, date,
         resolvedAt: null, createdAt: new Date().toISOString(),
       };
       const checkins = [];
       for (const file of files.slice(0, 12)) {
-        checkins.push({ id: uid(), symptomId: entry.id, takenAt: date, note: String(fd.get('note') || '').trim(), blob: await compressImage(file, 1200, 0.82), createdAt: new Date().toISOString() });
+        checkins.push({ id: uid(), symptomId: entry.id, takenAt: date, note: notes, blob: await compressImage(file, 1200, 0.82), createdAt: new Date().toISOString() });
       }
       await db.transaction(['symptoms', 'photos'], 'readwrite', (s) => {
         s.symptoms.put(entry);
@@ -405,6 +407,7 @@ export async function saveSymptom(form) {
       return;
     }
     existing.title = title;
+    existing.notes = notes;
     existing.startDate = date;
     existing.date = date;
     await db.put('symptoms', existing);

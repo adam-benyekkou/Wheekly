@@ -123,7 +123,7 @@ export async function viewPigPhotos(pigId) {
       ${alone.map((x) => `<div class="card treat-card"><div class="treat-body">${treatmentLine(x)}</div>
         <button class="btn ghost sm" type="button" data-action="edit-treatment" data-treatment="${esc(x.id)}">${icon('edit')} ${esc(t('treatment.edit_aria', { name: x.name }))}</button></div>`).join('')}
     </div>` : ''}
-    <div class="btn-row"><button class="btn block" data-action="open-symptom-form" data-pig="${esc(pig.id)}">${icon('camera')} ${esc(t('pig.new_dossier'))}</button></div>`;
+    <div class="btn-row"><button class="btn block" data-action="open-symptom-form" data-pig="${esc(pig.id)}">${icon('plus')} ${esc(t('pig.new_dossier'))}</button></div>`;
 }
 
 /** One treatment row on the concern screen, with its own quiet actions. */
@@ -172,6 +172,7 @@ export async function viewSymptom(id) {
       <button class="btn ghost sm" data-action="toggle-symptom" data-symptom="${esc(entry.id)}">${esc(t(resolved ? 'symptom.reopen' : 'symptom.resolve'))}</button>
     </div>
     ${compare}
+    ${entry.notes ? `<p class="pig-notes mt-16">${esc(entry.notes)}</p>` : ''}
 
     <div class="section">
       <div class="section-head"><h2>${esc(t('treatment.head'))}</h2>

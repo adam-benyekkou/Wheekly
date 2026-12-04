@@ -130,7 +130,7 @@ export async function viewPig(id) {
       ${!entries.length ? `<div class="empty"><span class="empty-art">${icon('camera')}</span>${esc(t('pig.no_dossiers'))}</div>` : ''}
       ${alone.length ? `<div class="section-head mt-16"><h2>${esc(t('treatment.head'))}</h2></div>
         ${alone.map((x) => `<div class="card treat-card"><button class="treat-body" type="button" data-action="edit-treatment" data-treatment="${esc(x.id)}" aria-label="${esc(t('treatment.edit_aria', { name: x.name }))}">${treatmentLine(x)}</button></div>`).join('')}` : ''}
-      <div class="btn-row"><button class="btn ghost block" data-action="open-symptom-form" data-pig="${esc(pig.id)}">${icon('camera')} ${esc(t('pig.new_dossier'))}</button></div>
+      <div class="btn-row"><button class="btn block" data-action="open-symptom-form" data-pig="${esc(pig.id)}">${icon('plus')} ${esc(t('pig.new_dossier'))}</button></div>
       ${entries.length ? `<p class="tiny muted center mt-10"><a class="link" href="#/pig/${esc(pig.id)}/photos">${esc(t('pig.full_timeline'))}</a></p>` : ''}
     </div>`;
   }
