@@ -12,7 +12,7 @@ import { renderWeighFeedback, renderWeighToday, refreshWeigh } from './views/wei
 import { updateCareRowEl, refreshCare } from './views/care.js';
 import { t } from './i18n/index.js';
 import { getCalendarPrefs } from './prefs.js';
-import { buildICS, calendarEvents, taskCalendarEvent, treatmentCalendarEvent, calendarFileName, countEvents } from './ics.js';
+import { buildICS, calendarEvents, taskCalendarEvent, treatmentCalendarEvent, appointmentCalendarEvent, calendarFileName, countEvents } from './ics.js';
 
 export const refresh = () => emit('wheekly:refresh');
 const badge = () => emit('wheekly:badge');
@@ -1100,10 +1100,10 @@ async function deliverCalendar(text, filename) {
 }
 
 async function allCalendarData() {
-  const [tasks, logs, pigs, treatments, symptoms] = await Promise.all([
-    db.all('tasks'), db.all('logs'), db.all('pigs'), db.all('treatments'), db.all('symptoms'),
+  const [tasks, logs, pigs, treatments, symptoms, appointments] = await Promise.all([
+    db.all('tasks'), db.all('logs'), db.all('pigs'), db.all('treatments'), db.all('symptoms'), db.all('appointments'),
   ]);
-  return { tasks, logs, pigs, treatments, symptoms, today: todayISO() };
+  return { tasks, logs, pigs, treatments, symptoms, appointments, today: todayISO() };
 }
 
 /** Full export from Settings, filtered by the saved calendar checkboxes. */
@@ -1127,6 +1127,23 @@ export async function exportTaskCalendar(taskId) {
     const prefs = getCalendarPrefs();
     const [logs, pigs, treatments] = await Promise.all([db.all('logs'), db.all('pigs'), db.all('treatments')]);
     const event = taskCalendarEvent({ task, logs, pigs, treatments, today: todayISO(), alarm: prefs.alarm });
+    if (!event) { toast(t('calendar.empty')); return; }
+    await deliverCalendar(buildICS([event], { alarm: prefs.alarm }), calendarFileName(todayISO()));
+    toast(t('calendar.toast', { n: 1 }));
+  }, t('calendar.export_failed'));
+}
+
+/** One appointment, from its row: same UID, so a later export replaces it. */
+export async function exportAppointmentCalendar(appointmentId) {
+  await guarded(async () => {
+    const appointment = await db.get('appointments', appointmentId);
+    if (!appointment) return;
+    const prefs = getCalendarPrefs();
+    const [pig, concern] = await Promise.all([
+      db.get('pigs', appointment.pigId),
+      appointment.concernId ? db.get('symptoms', appointment.concernId) : null,
+    ]);
+    const event = appointmentCalendarEvent({ appointment, pig, concern, today: todayISO(), alarm: prefs.alarm });
     if (!event) { toast(t('calendar.empty')); return; }
     await deliverCalendar(buildICS([event], { alarm: prefs.alarm }), calendarFileName(todayISO()));
     toast(t('calendar.toast', { n: 1 }));

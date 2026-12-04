@@ -527,7 +527,7 @@ export function weightDropAlert(points) {
  */
 const BACKUP_PALETTES = ['cream', 'sage', 'lavender', 'apricot', 'dusk', 'custom'];
 /** Calendar export choices. Every field defaults to on, including the alarm. */
-export const CALENDAR_DEFAULTS = { care: true, treatments: true, birthdays: true, alarm: true };
+export const CALENDAR_DEFAULTS = { care: true, treatments: true, birthdays: true, appointments: true, alarm: true };
 
 /** Tolerant shape for localStorage and old backups: missing means default. */
 export function normalizeCalendarPrefs(raw) {

@@ -2,12 +2,13 @@
    "What do I do right now?" answered by the screen itself: the headline is the
    next care task, the button under it is the gesture, and everything else —
    the other tasks, the herd, a weight note — sits behind it in hairlines. */
-import { getPigs, careRows, weightsFor } from '../db.js';
+import { db, getPigs, careRows, weightsFor } from '../db.js';
 import { esc } from '../text.js';
 import { icon, pigAvatar, faceSvg } from '../ui.js';
 import {
   weightSummary, weightDropAlert, fmtGrams, fmtDate, fmtShort, daysBetween, todayISO,
   groupCareRows, nextCareGroup, attentionGroups, careLabel, taskTitle,
+  appointmentsForToday, appointmentWhen,
 } from '../model.js';
 import { t } from '../i18n/index.js';
 import { everyText, careGroupHTML } from './care.js';
@@ -147,6 +148,15 @@ function thenRowCare(group) {
   return `<div class="row">${main}</div>`;
 }
 
+/** A planned vet visit for today or tomorrow: a line, never a badge. */
+function thenRowAppointment(appointment, pig) {
+  const who = pig ? `${pig.name} · ` : '';
+  return `<a class="row" href="#/vet">
+    <span class="grow"><b>${esc(t('appt.heading'))} · ${esc(appointment.title)}</b>
+      <span class="meta">${esc(who + (appointmentWhen(appointment) || ''))}</span></span>
+  </a>`;
+}
+
 function thenRowWeigh(pig, days, never) {
   return `<a class="row" href="#/weigh?pig=${esc(pig.id)}">
     <span class="grow"><b>${esc(t('home.weigh_hero', { name: pig.name }))}</b>
@@ -184,7 +194,7 @@ export async function viewHome() {
     </div>`;
   }
 
-  const rows = await careRows();
+  const [rows, appointments] = await Promise.all([careRows(), db.all('appointments')]);
   const groups = groupCareRows(rows.filter((r) => !r.task.archivedAt));
   const attention = attentionGroups(groups);
   const heroCareGroup = nextCareGroup(groups);
@@ -217,7 +227,10 @@ export async function viewHome() {
   /* "Then": everything else that is due, three rows at most. */
   const thenCare = attention.filter((g) => g !== heroCareGroup);
   const thenWeigh = weighDue.filter((w) => !heroWeighPig || w.pig.id !== heroWeighPig.pig.id);
+  const pigById = new Map(pigs.map((p) => [p.id, p]));
+  const planned = appointmentsForToday(appointments, todayISO()).filter((a) => pigById.has(a.pigId));
   const thenItems = [
+    ...planned.map((a) => thenRowAppointment(a, pigById.get(a.pigId))),
     ...thenCare.map((g) => thenRowCare(g)),
     ...thenWeigh.map((w) => thenRowWeigh(w.pig, w.days, w.never)),
   ];

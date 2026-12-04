@@ -18,7 +18,7 @@
    Birthdays are the one long series (ten years), because an annual date that
    stops after one year would be a broken reminder. */
 import {
-  addDays, addMonths, computeCareRows, isValidISODate, taskEvery, taskTitle,
+  addDays, addMonths, computeCareRows, isValidISODate, isValidTime, taskEvery, taskTitle,
   todayISO, treatmentEnd, treatmentStatus, treatmentFrequency, everyLabel,
 } from './model.js';
 import { t } from './i18n/index.js';
@@ -208,16 +208,54 @@ export function birthdayEvents({ pigs = [], today = todayISO(), alarm = true } =
   return events;
 }
 
+/**
+ * Vet appointments: only the ones that are still upcoming and have a real
+ * date. A time, when known, makes a one-hour timed event in floating local
+ * time (no TZID: the calendar app uses the phone's own zone). An undated
+ * "à prendre" row cannot be exported — there is no day to write.
+ */
+export function appointmentEvents({ appointments = [], pigs = [], symptoms = [], today = todayISO(), alarm = true } = {}) {
+  const events = [];
+  for (const appointment of appointments || []) {
+    if (!appointment || appointment.status !== 'open') continue;
+    if (!isValidISODate(appointment.date) || appointment.date < today) continue;
+    const pig = (pigs || []).find((p) => p && p.id === appointment.pigId);
+    const concern = appointment.concernId
+      ? (symptoms || []).find((s) => s && s.id === appointment.concernId)
+      : null;
+    const summary = pig
+      ? t('calendar.appointment_title', { title: appointment.title }) + ' · ' + pig.name
+      : t('calendar.appointment_title', { title: appointment.title });
+    const description = [
+      pig ? t('calendar.pig_line', { name: pig.name }) : '',
+      appointment.place || '',
+      concern ? t('calendar.concern_line', { title: concern.title }) : '',
+    ].filter(Boolean).join('\n');
+    events.push({
+      uid: `appointment-${appointment.id}@wheekly.app`,
+      start: appointment.date,
+      end: appointment.date,
+      time: isValidTime(appointment.time) ? appointment.time : null,
+      summary,
+      description,
+      alarm: !!alarm,
+      rrule: null,
+    });
+  }
+  return events;
+}
+
 /** Every exportable event, filtered by the Settings checkboxes. */
 export function calendarEvents({
-  tasks = [], logs = [], pigs = [], treatments = [], symptoms = [], today = todayISO(),
+  tasks = [], logs = [], pigs = [], treatments = [], symptoms = [], appointments = [], today = todayISO(),
   include = {}, alarm = true,
 } = {}) {
-  const on = { care: true, treatments: true, birthdays: true, ...include };
+  const on = { care: true, treatments: true, birthdays: true, appointments: true, ...include };
   const events = [];
   if (on.care) events.push(...careEvents({ tasks, logs, pigs, treatments, today, alarm }));
   if (on.treatments) events.push(...treatmentEvents({ treatments, pigs, symptoms, today, alarm }));
   if (on.birthdays) events.push(...birthdayEvents({ pigs, today, alarm }));
+  if (on.appointments) events.push(...appointmentEvents({ appointments, pigs, symptoms, today, alarm }));
   return events.sort((a, b) => String(a.start).localeCompare(String(b.start)) || a.uid.localeCompare(b.uid));
 }
 
@@ -237,20 +275,44 @@ export function treatmentCalendarEvent({ treatment, pig, concern, today = todayI
   return events[0] || null;
 }
 
+/** One-hour span for a timed appointment, without crossing midnight. */
+export function endClock(time) {
+  if (!isValidTime(time)) return '';
+  const [h, m] = String(time).split(':').map(Number);
+  if (h >= 23) return '23:59';
+  return `${String(h + 1).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+}
+
+/** Local (floating) DATE-TIME: no Z, no TZID — the phone's own zone. */
+export function icsDateTime(iso, time) {
+  return `${icsDate(iso)}T${String(time).replace(':', '')}00`;
+}
+
+/** The single event behind one appointment, or null when it has no date. */
+export function appointmentCalendarEvent({ appointment, pig, concern, today = todayISO(), alarm = true } = {}) {
+  const events = appointmentEvents({
+    appointments: appointment ? [appointment] : [], pigs: pig ? [pig] : [],
+    symptoms: concern ? [concern] : [], today, alarm,
+  });
+  return events[0] || null;
+}
+
 function vevent(event, alarm) {
+  const timed = !!event.time;
   const lines = [
     'BEGIN:VEVENT',
     `UID:${event.uid}`,
     `DTSTAMP:${icsStamp(event.stamp || new Date())}`,
-    `DTSTART;VALUE=DATE:${icsDate(event.start)}`,
-    `DTEND;VALUE=DATE:${icsDate(addDays(event.end || event.start, 1))}`,
+    timed ? `DTSTART:${icsDateTime(event.start, event.time)}` : `DTSTART;VALUE=DATE:${icsDate(event.start)}`,
+    timed ? `DTEND:${icsDateTime(event.end || event.start, endClock(event.time))}` : `DTEND;VALUE=DATE:${icsDate(addDays(event.end || event.start, 1))}`,
     `SUMMARY:${escapeText(event.summary)}`,
   ];
   if (event.description) lines.push(`DESCRIPTION:${escapeText(event.description)}`);
   if (event.rrule) lines.push(`RRULE:${event.rrule}`);
   if (event.alarm !== false && alarm !== false) {
+    /* All-day rows ring at 9 am; a timed appointment one hour before. */
     lines.push('BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${escapeText(event.summary)}`,
-      `TRIGGER;VALUE=DATE-TIME:${icsDate(event.start)}T090000`, 'END:VALARM');
+      timed ? 'TRIGGER:-PT1H' : `TRIGGER;VALUE=DATE-TIME:${icsDate(event.start)}T090000`, 'END:VALARM');
   }
   lines.push('END:VEVENT');
   return lines;

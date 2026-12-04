@@ -121,6 +121,7 @@ function calendarCard(prefs, ready) {
       ${row('care', t('calendar.care'))}
       ${row('treatments', t('calendar.treatments'))}
       ${row('birthdays', t('calendar.birthdays'))}
+      ${row('appointments', t('calendar.appointments'))}
       ${row('alarm', t('calendar.alarm'))}
     </div>
     ${ready ? '' : `<p class="tiny muted mb-8">${esc(t('calendar.empty'))}</p>`}

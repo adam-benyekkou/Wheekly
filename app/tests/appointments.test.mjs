@@ -48,6 +48,7 @@ globalThis.localStorage = {
 
 const { appointmentFormHTML, addVetoSheetHTML, visitFormHTML } = await import('../js/forms.js');
 const { appointmentRowHTML, vetUpcomingHTML } = await import('../js/views/vet.js');
+const { appointmentEvents, appointmentCalendarEvent, buildICS, calendarEvents, endClock } = await import('../js/ics.js');
 
 const TODAY = '2026-12-04';
 const PIG = 'pig-ophelia';
@@ -292,4 +293,74 @@ test('a visit logged from an appointment can carry the link', () => {
   assert.match(html, /value="2026-12-01"/);
   /* Editing a normal visit adds no link field. */
   assert.doesNotMatch(visitFormHTML('pig-ophelia', PIGS, { id: 'v-0001', pigId: 'pig-ophelia', date: '2026-11-20', reason: 'Griffes' }), /appointmentId/);
+});
+
+/* ---------------------------------------------------------------- */
+/* calendar export                                                  */
+/* ---------------------------------------------------------------- */
+test('an appointment with a time becomes a one-hour timed event', () => {
+  const events = appointmentEvents({
+    appointments: [appt({ date: '2026-12-20', time: '14:00' })],
+    pigs: PIGS, today: TODAY,
+  });
+  assert.equal(events.length, 1);
+  assert.equal(events[0].uid, 'appointment-appt-0001@wheekly.app');
+  assert.equal(events[0].time, '14:00');
+  const ics = buildICS(events, { now: new Date('2026-12-04T10:00:00Z') });
+  assert.match(ics, /DTSTART:20261220T140000/);
+  assert.match(ics, /DTEND:20261220T150000/);
+  assert.match(ics, /TRIGGER:-PT1H/);
+  assert.doesNotMatch(ics, /DTSTART;VALUE=DATE:20261220/);
+});
+
+test('an appointment without a time is an all-day event, alarm at 9 am', () => {
+  const [event] = appointmentEvents({ appointments: [appt({ date: '2026-12-20' })], pigs: PIGS, today: TODAY });
+  assert.equal(event.time, null);
+  const ics = buildICS([event], { now: new Date('2026-12-04T10:00:00Z') });
+  assert.match(ics, /DTSTART;VALUE=DATE:20261220/);
+  assert.match(ics, /TRIGGER;VALUE=DATE-TIME:20261220T090000/);
+});
+
+test('undated, past, done and cancelled appointments never leave the phone', () => {
+  const list = [
+    appt({ id: 'appt-undated' }),
+    appt({ id: 'appt-past', date: '2026-12-01' }),
+    appt({ id: 'appt-done', date: '2026-12-20', status: 'done' }),
+    appt({ id: 'appt-cancelled', date: '2026-12-20', status: 'cancelled' }),
+    appt({ id: 'appt-ok', date: '2026-12-20' }),
+  ];
+  assert.deepEqual(appointmentEvents({ appointments: list, today: TODAY }).map((e) => e.uid), ['appointment-appt-ok@wheekly.app']);
+  assert.equal(appointmentCalendarEvent({ appointment: list[0], today: TODAY }), null);
+});
+
+test('the full export includes appointments, and the settings flag turns them off', () => {
+  const data = { appointments: [appt({ date: '2026-12-20' })], pigs: PIGS, today: TODAY };
+  assert.equal(calendarEvents({ ...data, include: {} }).length, 1);
+  assert.equal(calendarEvents({ ...data, include: { appointments: false } }).length, 0);
+});
+
+test('the one-hour span never crosses midnight', () => {
+  assert.equal(endClock('14:00'), '15:00');
+  assert.equal(endClock('09:30'), '10:30');
+  assert.equal(endClock('23:15'), '23:59');
+  assert.equal(endClock(''), '');
+});
+
+/* ---------------------------------------------------------------- */
+/* where the rows show up                                           */
+/* ---------------------------------------------------------------- */
+test('Today shows a planned visit for today or tomorrow, without a badge', () => {
+  const home = read('js', 'views', 'home.js');
+  assert.match(home, /appointmentsForToday/);
+  assert.match(home, /appt\.heading/);
+  /* A calendar icon in a check circle would read as an alert: there is none. */
+  const row = home.slice(home.indexOf('function thenRowAppointment'), home.indexOf('function thenRowWeigh'));
+  assert.doesNotMatch(row, /pill|alert|check-btn/);
+});
+
+test('both PDFs print the upcoming appointments, with no advice line', () => {
+  const pdf = read('js', 'pdf.js');
+  assert.equal((pdf.match(/t\('pdf\.appointments'\)/g) || []).length, 4, 'pig + family, PDF and print fallback');
+  assert.match(pdf, /pdf\.no_appointments/);
+  assert.doesNotMatch(pdf, /conseil|should|devriez/i);
 });

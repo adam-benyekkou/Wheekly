@@ -5,7 +5,7 @@
 import { db, weightsFor } from './db.js';
 import { esc } from './text.js';
 import { toast } from './ui.js';
-import { fmtDate, fmtShort, fmtGrams, fmtMoney, ageLabel, todayISO, taskTitle, taskEvery, everyLabel, treatmentSummary, treatmentStatus, treatmentTiming, concernTiming } from './model.js';
+import { fmtDate, fmtShort, fmtGrams, fmtMoney, ageLabel, todayISO, taskTitle, taskEvery, everyLabel, treatmentSummary, treatmentStatus, treatmentTiming, concernTiming, upcomingAppointments, appointmentWhen } from './model.js';
 import { getCurrency } from './prefs.js';
 import { t } from './i18n/index.js';
 
@@ -34,7 +34,7 @@ export function loadJsPDF() {
 }
 
 export async function gatherPigHistory(pigId) {
-  const [pig, pts, tasks, logs, symptoms, visits, treatments] = await Promise.all([
+  const [pig, pts, tasks, logs, symptoms, visits, treatments, appointments] = await Promise.all([
     db.get('pigs', pigId),
     weightsFor(pigId),
     db.all('tasks'),
@@ -42,6 +42,7 @@ export async function gatherPigHistory(pigId) {
     db.byIndex('symptoms', 'pigId', pigId),
     db.byIndex('visits', 'pigId', pigId),
     db.byIndex('treatments', 'pigId', pigId),
+    db.byIndex('appointments', 'pigId', pigId),
   ]);
   const taskById = new Map(tasks.map((task) => [task.id, task]));
   const careLogs = logs
@@ -67,7 +68,11 @@ export async function gatherPigHistory(pigId) {
   const alone = treatments.filter((x) => !x.symptomId);
   visits.sort((a, b) => String(b.date).localeCompare(String(a.date)));
   const visitList = visits.map((v) => ({ ...v, concernTitle: v.symptomId ? concernById.get(v.symptomId) || '' : '' }));
-  return { pig, weights: pts, careLogs, symptoms: symptomList, alone, visits: visitList, total: visits.reduce((n, v) => n + (Number(v.cost) || 0), 0) };
+  /* Only the planned rows that still have a date: a PDF needs a day. */
+  const planned = upcomingAppointments(appointments, todayISO())
+    .filter((a) => a.date)
+    .map((a) => ({ ...a, concernTitle: a.concernId ? concernById.get(a.concernId) || '' : '' }));
+  return { pig, weights: pts, careLogs, symptoms: symptomList, alone, visits: visitList, appointments: planned, total: visits.reduce((n, v) => n + (Number(v.cost) || 0), 0) };
 }
 
 export async function exportPigPdf(pigId) {
@@ -147,6 +152,15 @@ export async function exportPigPdf(pigId) {
       });
     } else line(t('pdf.no_symptoms'));
 
+    heading(t('pdf.appointments'));
+    if (data.appointments.length) {
+      data.appointments.forEach((a) => {
+        line(`${fmtDate(a.date)}   ·   ${a.title}   ·   ${appointmentWhen(a) || ''}`, { bold: true });
+        if (a.place) line(a.place, { indent: 4, size: 9 });
+        if (a.concernTitle) line(t('pdf.concern_line', { title: a.concernTitle }), { indent: 4, size: 9 });
+      });
+    } else line(t('pdf.no_appointments'));
+
     heading(t('pdf.visits'));
     if (data.visits.length) {
       data.visits.forEach((v) => {
@@ -180,14 +194,17 @@ export async function exportPigPdf(pigId) {
 /* ------------------------------------------------------------------ */
 /** Every visit of every Chon, newest first, with the family total. */
 export async function gatherFamilyVisits() {
-  const [pigs, visits, symptoms, tasks] = await Promise.all([db.all('pigs'), db.all('visits'), db.all('symptoms'), db.all('tasks')]);
+  const [pigs, visits, symptoms, tasks, appointments] = await Promise.all([db.all('pigs'), db.all('visits'), db.all('symptoms'), db.all('tasks'), db.all('appointments')]);
   const byId = new Map(pigs.map((pig) => [pig.id, pig]));
   const concernById = new Map(symptoms.map((s) => [s.id, s.title]));
   const rows = visits
     .filter((v) => byId.has(v.pigId))
     .sort((a, b) => String(b.date).localeCompare(String(a.date)))
     .map((v) => ({ ...v, pigName: byId.get(v.pigId).name, concernTitle: v.symptomId ? concernById.get(v.symptomId) || '' : '' }));
-  return { pigs, visits: rows, symptoms, tasks, total: rows.reduce((n, v) => n + (Number(v.cost) || 0), 0) };
+  const planned = upcomingAppointments(appointments.filter((a) => byId.has(a.pigId)), todayISO())
+    .filter((a) => a.date)
+    .map((a) => ({ ...a, pigName: byId.get(a.pigId).name, concernTitle: a.concernId ? concernById.get(a.concernId) || '' : '' }));
+  return { pigs, visits: rows, symptoms, tasks, appointments: planned, total: rows.reduce((n, v) => n + (Number(v.cost) || 0), 0) };
 }
 
 /**
@@ -232,6 +249,15 @@ export async function exportVetPdf() {
     doc.text(pdfSafe(t('vet.count', { n: data.visits.length })), M + 6, y + 12);
     doc.text(pdfSafe(t('pdf.exported', { date: fmtDate(todayISO()) })), W - M - 6, y + 12, { align: 'right' });
     y += 28;
+
+    heading(t('pdf.appointments'));
+    if (data.appointments.length) {
+      data.appointments.forEach((a) => {
+        line(`${fmtDate(a.date)}   ·   ${a.pigName}   ·   ${a.title}   ·   ${appointmentWhen(a) || ''}`, { bold: true });
+        if (a.place) line(a.place, { indent: 4, size: 9 });
+        if (a.concernTitle) line(t('pdf.concern_line', { title: a.concernTitle }), { indent: 4, size: 9 });
+      });
+    } else line(t('pdf.no_appointments'));
 
     const years = new Map();
     for (const visit of data.visits) {
@@ -311,9 +337,11 @@ export function printableVetHistory(data) {
     return `<h2>${esc(bucket.year)} <span class="total">${esc(t('vet.year_total', { money: money(total) }))}</span></h2>
     <table><tr><th>${esc(t('pdf.date_col'))}</th><th>${esc(t('vet.chon_col'))}</th><th>${esc(t('pdf.reason_col'))}</th><th>${esc(t('pdf.treatment_col'))}</th><th>${esc(t('pdf.cost_col'))}</th></tr>${rows}</table>`;
   }).join('');
+  const plannedRows = (data.appointments || []).map((a) => `<tr><td>${esc(fmtDate(a.date))}</td><td>${esc(a.pigName)}</td><td>${esc(a.title)}</td><td>${esc(a.place || '')}</td></tr>`).join('');
   const html = `<!DOCTYPE html><html lang="${esc(document.documentElement.lang || 'fr')}"><head><meta charset="utf-8"><title>Wheekly — ${esc(t('vet.title'))}</title>
   <style>body{font-family:system-ui,sans-serif;color:#3E2C24;margin:28px;line-height:1.45}h1{font-size:22px;margin:0}h2{font-size:14px;text-transform:uppercase;letter-spacing:.06em;color:#8A6F60;border-bottom:1px solid #EADCCF;padding-bottom:4px;margin:22px 0 8px;display:flex;justify-content:space-between;gap:12px}table{width:100%;border-collapse:collapse;font-size:12px}td,th{text-align:left;padding:4px 6px;border-bottom:1px solid #F1E6DA;vertical-align:top}.muted{color:#8A6F60;font-size:12px}.total{font-weight:700;margin-top:10px;text-transform:none;letter-spacing:0}@media print{body{margin:14mm}}</style></head>
   <body><h1>${esc(t('vet.title'))}</h1><p class="muted">${esc(t('vet.count', { n: data.visits.length }))} · ${esc(t('pdf.exported', { date: fmtDate(todayISO()) }))}</p>
+  <h2>${esc(t('pdf.appointments'))}</h2>${plannedRows ? `<table><tr><th>${esc(t('pdf.date_col'))}</th><th>${esc(t('vet.chon_col'))}</th><th>${esc(t('pdf.reason_col'))}</th><th>${esc(t('form.appointment.place'))}</th></tr>${plannedRows}</table>` : `<p class="muted">${esc(t('pdf.no_appointments'))}</p>`}
   ${sections}
   <p class="total">${esc(t('pdf.total', { money: money(data.total) }))}</p>
   <p class="muted mt-26">${esc(t('pdf.printed_from'))}</p>
@@ -335,12 +363,14 @@ export function printableHistory(data) {
   const care = data.careLogs.map((c) => `<tr><td>${esc(fmtDate(c.date))}</td><td>${esc(c.name)}</td></tr>`).join('');
   const syms = data.symptoms.map((s) => `<tr><td>${esc(fmtDate(s.date))}</td><td>${esc(s.title)}</td><td>${s.photoCount}</td></tr>`).join('');
   const visits = data.visits.map((v) => `<tr><td>${esc(fmtDate(v.date))}</td><td>${esc(v.reason || '')}</td><td>${esc(v.treatment || '')}</td><td>${money(v.cost)}</td></tr>`).join('');
+  const planned = (data.appointments || []).map((a) => `<tr><td>${esc(fmtDate(a.date))}</td><td>${esc(a.title)}</td><td>${esc(a.place || '')}</td></tr>`).join('');
   const html = `<!DOCTYPE html><html lang="${esc(document.documentElement.lang || 'fr')}"><head><meta charset="utf-8"><title>Wheekly — ${esc(data.pig.name)}</title>
   <style>body{font-family:system-ui,sans-serif;color:#3E2C24;margin:28px;line-height:1.45}h1{font-size:22px;margin:0}h2{font-size:14px;text-transform:uppercase;letter-spacing:.06em;color:#8A6F60;border-bottom:1px solid #EADCCF;padding-bottom:4px;margin:22px 0 8px}table{width:100%;border-collapse:collapse;font-size:12px}td,th{text-align:left;padding:4px 6px;border-bottom:1px solid #F1E6DA;vertical-align:top}.muted{color:#8A6F60;font-size:12px}.total{font-weight:700;margin-top:10px}@media print{body{margin:14mm}}</style></head>
   <body><h1>${esc(data.pig.name)}</h1><p class="muted">${data.pig.birthdate ? esc(t('pdf.born', { date: fmtDate(data.pig.birthdate) })) : ''} ${esc(ageLabel(data.pig.birthdate) || '')} · ${esc(t('pdf.exported', { date: fmtDate(todayISO()) }))}</p>
   <h2>${esc(t('pdf.weight_history'))}</h2>${rows ? `<table>${rows}</table>` : `<p class="muted">${esc(t('pdf.no_weights_short'))}</p>`}
   <h2>${esc(t('pdf.care'))}</h2>${care ? `<table>${care}</table>` : `<p class="muted">${esc(t('pdf.no_care_short'))}</p>`}
   <h2>${esc(t('pdf.symptoms'))}</h2>${syms ? `<table><tr><th>${esc(t('pdf.date_col'))}</th><th>${esc(t('pdf.entry_col'))}</th><th>${esc(t('pdf.photos_col'))}</th></tr>${syms}</table>` : `<p class="muted">${esc(t('pdf.no_entries_short'))}</p>`}
+  <h2>${esc(t('pdf.appointments'))}</h2>${planned ? `<table><tr><th>${esc(t('pdf.date_col'))}</th><th>${esc(t('pdf.reason_col'))}</th><th>${esc(t('form.appointment.place'))}</th></tr>${planned}</table>` : `<p class="muted">${esc(t('pdf.no_appointments'))}</p>`}
   <h2>${esc(t('pdf.visits'))}</h2>${visits ? `<table><tr><th>${esc(t('pdf.date_col'))}</th><th>${esc(t('pdf.reason_col'))}</th><th>${esc(t('pdf.treatment_col'))}</th><th>${esc(t('pdf.cost_col'))}</th></tr>${visits}</table><p class="total">${esc(t('pdf.total_short', { money: money(data.total) }))}</p>` : `<p class="muted">${esc(t('pdf.no_visits_short'))}</p>`}
   <h2>${esc(t('pdf.notes'))}</h2><p>${esc(data.pig.notes || '—')}</p>
   <p class="muted mt-26">${esc(t('pdf.printed_from'))}</p>

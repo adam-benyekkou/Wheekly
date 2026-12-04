@@ -197,8 +197,9 @@ test('settings.calendar round-trips a backup and an old backup gains the default
   assert.deepEqual(clean.calendar, prefs);
   const old = normalizeBackupSettings({ theme: 'cream', lang: 'fr' });
   assert.equal(old.calendar, undefined, 'an old backup has no calendar block');
-  assert.deepEqual(normalizeCalendarPrefs(undefined), { care: true, treatments: true, birthdays: true, alarm: true });
-  assert.deepEqual(normalizeCalendarPrefs('broken'), { care: true, treatments: true, birthdays: true, alarm: true });
+  /* Appointments joined the list in v4: every scope defaults to on. */
+  assert.deepEqual(normalizeCalendarPrefs(undefined), { care: true, treatments: true, birthdays: true, appointments: true, alarm: true });
+  assert.deepEqual(normalizeCalendarPrefs('broken'), { care: true, treatments: true, birthdays: true, appointments: true, alarm: true });
 });
 
 test('calendar keys exist in both languages and keep “Chon” capitalised', () => {
