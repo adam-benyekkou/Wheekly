@@ -145,8 +145,8 @@ test('treatment timing: day 4 of 10, 7 days left, then the finished span', () =>
   assert.equal(active.since, 'depuis 4 jours');
   assert.equal(active.day, 4);
   assert.equal(active.total, 10);
-  assert.equal(active.remaining, 7);
-  assert.equal(active.remainingLabel, 'il reste 7 jours');
+  assert.equal(active.remaining, 6);
+  assert.equal(active.remainingLabel, 'il reste 6 jours');
   const done = treatmentTiming(treatment(), '2026-12-20');
   assert.equal(done.state, 'done');
   assert.equal(done.span, 'du 2 déc. au 12 déc. · 10 jours');

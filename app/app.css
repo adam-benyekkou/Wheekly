@@ -1023,7 +1023,7 @@ hr.sep{border:0;border-top:1px solid var(--rule);margin:var(--s4) 0}
 }
 .density-card[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft)}
 .density-card b{font-size:var(--fs-meta);font-weight:800}
-.density-card span{font-size:var(--fs-label);color:var(--text-soft);font-weight:600;line-height:1.25;overflow-wrap:anywhere}
+.density-card span{font-size:var(--fs-label);color:var(--text-soft);font-weight:600;line-height:1.25;overflow-wrap:break-word}
 .density-card .preview{display:flex;flex-direction:column;gap:5px;margin-bottom:var(--s1)}
 .density-card .preview i{display:block;height:5px;border-radius:3px;background:var(--border-strong);opacity:.5}
 .density-card .preview i:nth-child(2){width:70%}
@@ -1040,11 +1040,11 @@ hr.sep{border:0;border-top:1px solid var(--rule);margin:var(--s4) 0}
   display:flex;flex-direction:column;gap:var(--s1);width:100%;min-height:48px;
   text-align:left;background:transparent;border:0;padding:0;color:var(--text);cursor:pointer;
 }
-.treat-name{font-size:var(--fs-title);font-weight:var(--fw-head);overflow-wrap:anywhere}
-.treat-detail{font-size:var(--fs-meta);color:var(--text);overflow-wrap:anywhere}
-.treat-time{font-size:var(--fs-meta);color:var(--text-soft);overflow-wrap:anywhere}
-.treat-note{font-size:var(--fs-meta);color:var(--text-soft);overflow-wrap:anywhere}
-.treat-line{overflow-wrap:anywhere}
+.treat-name{font-size:var(--fs-title);font-weight:var(--fw-head);overflow-wrap:break-word;-webkit-hyphens:auto;hyphens:auto}
+.treat-detail{font-size:var(--fs-meta);color:var(--text);overflow-wrap:break-word;-webkit-hyphens:auto;hyphens:auto}
+.treat-time{font-size:var(--fs-meta);color:var(--text-soft);overflow-wrap:break-word}
+.treat-note{font-size:var(--fs-meta);color:var(--text-soft);overflow-wrap:break-word}
+.treat-line{overflow-wrap:break-word}
 .treat-actions{display:flex;align-items:center;gap:var(--s2);flex-wrap:wrap;justify-content:space-between}
 .treat-card.done{background:var(--bg-alt)}
 .treat-card.done .treat-name{color:var(--text-soft)}

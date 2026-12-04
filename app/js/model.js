@@ -687,7 +687,8 @@ export function treatmentTiming(treatment, today = todayISO(), lang = getLocale(
   if (end) {
     const total = Math.max(1, spanDays(start, end) || 1);
     const day = Math.min(total, Math.max(1, daysBetween(start, today) + 1));
-    const left = daysBetween(today, end);
+    /* Days left after today, so "jour 5 sur 10" and "il reste 5 jours" agree. */
+    const left = Math.max(0, total - day);
     return {
       state, since, day, total,
       remaining: left,
