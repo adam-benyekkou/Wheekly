@@ -2,7 +2,7 @@
    Boot, router and event wiring. */
 import { dbOpen, seedDefaults, careRows, getPigs, invalidateCareCache } from './db.js';
 import { stampDay, everyTitle, isValidFrequencyInput, groupCareRows, attentionGroups, treatmentRecap, visitConcerns } from './model.js';
-import { $, $$, icon, toast, closeSheet, trapSheetTab, revokeUrls, compressImage, blobURL, emit, on } from './ui.js';
+import { $, $$, icon, toast, closeSheet, trapSheetTab, revokeUrls, compressImage, blobURL, emit, on, leaveSheetForReload } from './ui.js';
 import { viewHome } from './views/home.js';
 import { viewPigs } from './views/pigs.js';
 import { viewPig } from './views/pig.js';
@@ -18,6 +18,7 @@ import { reportError } from './ui.js';
 import { setTheme } from './theme.js';
 import { setCurrency, setDensity, getCalendarPrefs, setCalendarPrefs } from './prefs.js';
 import { promptInstall } from './install.js';
+import { shouldAnnounceUpdate } from './update.js';
 import { t, setLang, applyLang, getLocale, localeTag } from './i18n/index.js';
 
 const viewEl = () => $('#view');
@@ -510,8 +511,13 @@ async function boot() {
   renderWeighToday();
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
     navigator.serviceWorker.register('./sw.js').then((reg) => {
+      /* A first visit has no controller: nothing to announce. A later visit
+         with a new worker installed shows one discreet line; the reload only
+         happens on tap, never under an open form. */
+      const hadController = !!navigator.serviceWorker.controller;
+      let reloading = false;
       const announce = () => {
-        if (!navigator.serviceWorker.controller) return;
+        if (!shouldAnnounceUpdate({ hadController, waiting: reg.waiting })) return;
         if (document.getElementById('update-banner')) return;
         const el = document.createElement('div');
         el.id = 'update-banner';
@@ -523,20 +529,23 @@ async function boot() {
         btn.className = 'btn sm';
         btn.type = 'button';
         btn.textContent = t('app.reload');
-        btn.addEventListener('click', () => {
+        btn.addEventListener('click', async () => {
+          if (!(await leaveSheetForReload())) return;
+          reloading = true;
           if (reg.waiting) reg.waiting.postMessage({ type: 'SKIP_WAITING' });
-          location.reload();
+          else location.reload();
         });
         el.append(text, btn);
         document.body.appendChild(el);
       };
-      const hadController = !!navigator.serviceWorker.controller;
-      navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadController) announce(); });
+      navigator.serviceWorker.addEventListener('controllerchange', () => {
+        if (reloading) location.reload();
+      });
       reg.addEventListener('updatefound', () => {
         const worker = reg.installing;
         if (!worker) return;
         worker.addEventListener('statechange', () => {
-          if (worker.state === 'installed' && navigator.serviceWorker.controller) announce();
+          if (worker.state === 'installed') announce();
         });
       });
       if (reg.waiting) announce();

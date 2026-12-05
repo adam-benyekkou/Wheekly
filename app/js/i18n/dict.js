@@ -479,6 +479,7 @@ export const DICT = {
 
     /* unsaved-changes bar ------------------------------------------ */
     'discard.msg': 'Les changements ne sont pas encore enregistrés.',
+    'discard.update_msg': 'Abandonner les modifications\u202f?',
     'discard.keep': 'Continuer',
     'discard.drop': 'Abandonner',
 
@@ -1316,6 +1317,7 @@ export const DICT = {
     'sheet.save_checkin': 'Save check-in',
 
     'discard.msg': 'Changes aren’t saved yet.',
+    'discard.update_msg': 'Discard unsaved changes?',
     'discard.keep': 'Keep editing',
     'discard.drop': 'Discard',
 

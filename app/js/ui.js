@@ -3,6 +3,7 @@
 import { esc } from './text.js';
 import { fmtGrams, fmtShort, fmtDate, uid, formSnapshot } from './model.js';
 import { t, num } from './i18n/index.js';
+import { reloadPlan } from './update.js';
 
 export { esc };
 
@@ -257,22 +258,49 @@ export function openSheet(html, label = t('sheet.dialog')) {
 }
 
 /** Ask before throwing away a half-filled form, without replacing it. */
-function askDiscard() {
+function askDiscard(opts = {}) {
+  const { message = t('discard.msg'), onKeep = null, onDrop = null } = opts;
   const root = modalRoot();
   const sheet = root && root.querySelector('.sheet');
   if (!sheet || sheet.querySelector('.discard-bar')) return;
   const bar = document.createElement('div');
   bar.className = 'discard-bar';
   bar.setAttribute('role', 'alert');
-  bar.innerHTML = `<span>${esc(t('discard.msg'))}</span>
+  bar.innerHTML = `<span>${esc(message)}</span>
     <span class="discard-actions">
       <button class="btn sm ghost" type="button" data-discard="keep">${esc(t('discard.keep'))}</button>
       <button class="btn sm" type="button" data-discard="drop">${esc(t('discard.drop'))}</button>
     </span>`;
-  bar.querySelector('[data-discard=keep]').addEventListener('click', () => bar.remove());
-  bar.querySelector('[data-discard=drop]').addEventListener('click', () => closeSheet(true));
+  bar.querySelector('[data-discard=keep]').addEventListener('click', () => {
+    bar.remove();
+    if (onKeep) onKeep();
+  });
+  bar.querySelector('[data-discard=drop]').addEventListener('click', () => {
+    if (onDrop) onDrop();
+    else closeSheet(true);
+  });
   sheet.appendChild(bar);
   bar.querySelector('[data-discard=keep]').focus({ preventScroll: true });
+}
+
+/**
+ * Before reloading for a new version: never throw a half-filled form away
+ * silently. Resolves true when it is safe to reload (no sheet, or the person
+ * confirmed), false when they chose to keep editing.
+ */
+export function leaveSheetForReload() {
+  return new Promise((resolve) => {
+    const root = modalRoot();
+    const open = !!(root && root.classList.contains('open') && root.querySelector('.sheet'));
+    const plan = reloadPlan({ hasSheet: open, dirty: open && sheetDirty });
+    if (plan === 'reload') { resolve(true); return; }
+    if (plan === 'close-then-reload') { closeSheet(true); resolve(true); return; }
+    askDiscard({
+      message: t('discard.update_msg'),
+      onKeep: () => resolve(false),
+      onDrop: () => { closeSheet(true); resolve(true); },
+    });
+  });
 }
 
 /**

@@ -694,12 +694,12 @@ html{scroll-padding-bottom:104px}
 .sheet .btn-row .btn{flex:1}
 
 /* ---------- update banner ---------- */
+/* One discreet line above the tab bar: 48 px tall, no box, no shadow. */
 .update-banner{
-  position:fixed;left:var(--s3);right:var(--s3);bottom:calc(var(--nav-h) + var(--safe-b) + 10px);z-index:70;
+  position:fixed;left:0;right:0;bottom:calc(var(--nav-h) + var(--safe-b));z-index:70;
   display:flex;align-items:center;gap:var(--s3);justify-content:space-between;
-  background:var(--surface);border:1.5px solid var(--accent);border-radius:var(--r-md);
-  padding:var(--s2) var(--s2) var(--s2) var(--s4);box-shadow:var(--shadow);font-size:var(--fs-meta);font-weight:600;
-  max-width:696px;margin:0 auto;
+  min-height:48px;background:var(--surface);border-top:1px solid var(--border);
+  padding:0 var(--s4);font-size:var(--fs-meta);font-weight:600;
 }
 .update-banner .btn{flex:0 0 auto}
 

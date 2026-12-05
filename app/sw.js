@@ -1,6 +1,6 @@
 /* Wheekly service worker — app shell offline after the first visit.
    Bump CACHE_VERSION when shipping changes to any cached file. */
-const CACHE_VERSION = 'wheekly-v1.6.77';
+const CACHE_VERSION = 'wheekly-v1.6.78';
 const RUNTIME_CACHE = 'wheekly-runtime-v1';
 const APP_SHELL = [
   './',
@@ -24,6 +24,7 @@ const APP_SHELL = [
   './js/i18n/index.js',
   './js/i18n/dict.js',
   './js/version.js',
+  './js/update.js',
   './js/forms.js',
   './js/actions.js',
   './js/backup.js',
@@ -55,8 +56,14 @@ self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_VERSION)
       .then((cache) => cache.addAll(APP_SHELL.map((url) => new Request(url, { cache: 'reload' }))))
-      .then(() => self.skipWaiting())
   );
+});
+
+/* No skipWaiting on install: the new worker waits, so a page with a half-filled
+   form keeps its old version and its typing. The banner asks the person to tap,
+   then sends this message. */
+self.addEventListener('message', (event) => {
+  if (event.data && event.data.type === 'SKIP_WAITING') self.skipWaiting();
 });
 
 self.addEventListener('activate', (event) => {
