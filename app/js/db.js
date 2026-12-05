@@ -50,6 +50,15 @@ export const STORES = {
 
 let dbPromise = null;
 
+/* One BroadcastChannel per tab: after a write, other tabs re-render. A
+   message is never sent back to the tab that wrote it. */
+const tabBus = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('wheekly') : null;
+/* Node's channel keeps the test process alive; no-op in a browser. */
+try { if (tabBus && tabBus.unref) tabBus.unref(); } catch { /* older engines */ }
+function announce(name) {
+  try { if (tabBus) tabBus.postMessage({ type: 'write', store: name }); } catch { /* channel closed */ }
+}
+
 function createSchema(idb) {
   for (const [name, def] of Object.entries(STORES)) {
     if (idb.objectStoreNames.contains(name)) continue;
@@ -111,14 +120,21 @@ export function dbOpen() {
       idb.onversionchange = () => {
         idb.close();
         dbPromise = null;
-        toast(t('toast.db_updated_other_tab'));
+        /* Persistent: the tab is now stale, a 2.6 s toast would be missed. */
+        toast(t('toast.db_updated_other_tab'), {
+          action: t('app.reload'),
+          onAction: () => location.reload(),
+          timeout: 0,
+        });
       };
       idb.onclose = () => { dbPromise = null; };
       resolve(idb);
     };
-    req.onerror = () => reject(req.error);
+    /* A rejected promise must never be cached for the life of the tab: after
+       a transient failure (another tab blocking the upgrade), Retry works. */
+    req.onerror = () => { dbPromise = null; reject(req.error); };
     req.onblocked = () => {
-      toast(t('toast.close_other_tabs'));
+      toast(t('toast.close_other_tabs'), { timeout: 6000 });
     };
   });
   return dbPromise;
@@ -146,11 +162,30 @@ function reqVal(request) {
 export const db = {
   all: (name) => withStore(name, 'readonly', (s) => reqVal(s.getAll())),
   get: (name, id) => withStore(name, 'readonly', (s) => reqVal(s.get(id))),
-  put: (name, value) => withStore(name, 'readwrite', (s) => { s.put(value); return value; }),
-  putMany: (name, values) => withStore(name, 'readwrite', (s) => { values.forEach((v) => s.put(v)); return values; }),
-  del: (name, id) => withStore(name, 'readwrite', (s) => { s.delete(id); }),
-  clear: (name) => withStore(name, 'readwrite', (s) => { s.clear(); }),
+  put: (name, value) => withStore(name, 'readwrite', (s) => { s.put(value); announce(name); return value; }),
+  putMany: (name, values) => withStore(name, 'readwrite', (s) => { values.forEach((v) => s.put(v)); announce(name); return values; }),
+  del: (name, id) => withStore(name, 'readwrite', (s) => { s.delete(id); announce(name); }),
+  clear: (name) => withStore(name, 'readwrite', (s) => { s.clear(); announce(name); }),
   byIndex: (name, index, value) => withStore(name, 'readonly', (s) => reqVal(s.index(index).getAll(value))),
+
+  /**
+   * Merge `fields` into the stored record *inside* the readwrite transaction,
+   * so two tabs editing different fields of the same Chon (or concern,
+   * treatment, appointment) both keep their change. Writing a whole record
+   * built from a stale snapshot is what lost the other tab's notes.
+   */
+  patch: (name, id, fields) => withStore(name, 'readwrite', (s) => {
+    const box = { __req: true, value: undefined };
+    const request = s.get(id);
+    request.onsuccess = () => {
+      const current = request.result;
+      if (!current) { box.value = null; return; }
+      box.value = { ...current, ...fields };
+      s.put(box.value);
+    };
+    announce(name);
+    return box;
+  }),
 
   /**
    * One transaction across several stores. `work` receives {storeName: store}.
@@ -162,7 +197,10 @@ export const db = {
     try { tx = idb.transaction(names, mode); } catch (err) { reject(err); return; }
     const stores = {};
     for (const name of names) stores[name] = tx.objectStore(name);
-    tx.oncomplete = () => resolve(true);
+    tx.oncomplete = () => {
+      if (mode === 'readwrite') names.forEach(announce);
+      resolve(true);
+    };
     tx.onerror = () => reject(tx.error);
     tx.onabort = () => reject(tx.error || new Error('Transaction aborted'));
     Promise.resolve()
@@ -174,16 +212,20 @@ export const db = {
   })),
 };
 
-export async function seedDefaults() {
-  const tasks = await db.all('tasks');
-  if (tasks.length) { await ensureTaskNameKeys(tasks); return; }
-  const now = new Date().toISOString();
-  const base = { scope: 'pigs', pigIds: [], startDate: todayISO(), paused: false, archivedAt: null, isDefault: true, createdAt: now };
-  await db.putMany('tasks', [
+/** The three default care tasks, as fresh rows. Pure enough to be tested. */
+export function defaultTasks(now = new Date().toISOString(), startDate = todayISO()) {
+  const base = { scope: 'pigs', pigIds: [], startDate, paused: false, archivedAt: null, isDefault: true, createdAt: now };
+  return [
     { id: uid(), name: 'Vitamin C', nameKey: 'vitamin_c', every: { n: 1, unit: 'day' }, icon: 'pill', ...base },
     { id: uid(), name: 'Nail trim', nameKey: 'nail_trim', every: { n: 4, unit: 'week' }, icon: 'scissors', ...base },
     { id: uid(), name: 'Cage clean', nameKey: 'cage_clean', every: { n: 1, unit: 'week' }, icon: 'basket', ...base, scope: 'household' },
-  ]);
+  ];
+}
+
+export async function seedDefaults() {
+  const tasks = await db.all('tasks');
+  if (tasks.length) { await ensureTaskNameKeys(tasks); return; }
+  await db.putMany('tasks', defaultTasks());
 }
 
 /** Add the stable key to default tasks saved before i18n; never renames. */

@@ -452,6 +452,29 @@ document.addEventListener('submit', async (e) => {
 
 on('wheekly:refresh', () => route());
 on('wheekly:badge', () => refreshBadge());
+
+/* Another tab wrote: redraw once the user is not filling a sheet, so an open
+   form is never wiped under their fingers. Writes merge fields (db.patch), so
+   this refresh shows both tabs' edits instead of one overwriting the other. */
+let staleFromOtherTab = false;
+let otherTabTimer = null;
+function otherTabWrote() {
+  const root = document.getElementById('modal-root');
+  if (root && root.classList.contains('open')) { staleFromOtherTab = true; return; }
+  clearTimeout(otherTabTimer);
+  otherTabTimer = setTimeout(() => route().catch(() => {}), 120);
+}
+on('wheekly:sheet-closed', () => {
+  if (!staleFromOtherTab) return;
+  staleFromOtherTab = false;
+  route().catch(() => {});
+});
+if (typeof BroadcastChannel !== 'undefined') {
+  const channel = new BroadcastChannel('wheekly');
+  channel.onmessage = (event) => {
+    if (event && event.data && event.data.type === 'write') otherTabWrote();
+  };
+}
 /* The install prompt can arrive after Settings was drawn: redraw that one
    screen so the discreet Install row appears where it belongs. */
 on('wheekly:installable', () => { if (parseRoute()[0] === 'settings') route(); });

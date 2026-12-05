@@ -58,7 +58,8 @@ export function toast(msg, opts = {}) {
   }
   el.classList.add('show');
   clearTimeout(toast._t);
-  toast._t = setTimeout(hideToast, timeout);
+  /* timeout: 0 keeps the message until the person acts on it (stale tab). */
+  if (timeout > 0) toast._t = setTimeout(hideToast, timeout);
 }
 
 export function hideToast() {
@@ -352,6 +353,7 @@ export function closeSheet(force = false) {
   root.innerHTML = '';
   sheetDirty = false;
   document.body.style.overflow = '';
+  emit('wheekly:sheet-closed');
   if (sheetReturnFocus && document.contains(sheetReturnFocus)) {
     try { sheetReturnFocus.focus({ preventScroll: true }); } catch { /* detached */ }
   }

@@ -3,7 +3,7 @@
    Each public action is wrapped by `guarded`, so a failed IndexedDB write
    (quota, blocked transaction) always ends in one clear toast instead of a
    silent no-op. Labels are translated; the text a person typed is not. */
-import { db, getPigs, seedDefaults, STORES, careRowFor, careRows } from './db.js';
+import { db, getPigs, STORES, careRowFor, careRows, defaultTasks } from './db.js';
 import { esc } from './text.js';
 import { toast, openSheet, closeSheet, compressImage, emit, uid, confirmSheet, guarded, sheetHead, pigAvatar } from './ui.js';
 import { pigFormHTML, taskFormHTML, symptomFormHTML, checkinFormHTML, visitFormHTML, weightFormHTML, treatmentFormHTML, appointmentFormHTML, addVetoSheetHTML } from './forms.js';
@@ -45,8 +45,20 @@ export async function savePig(form) {
       notes: String(fd.get('notes') || '').trim(),
       createdAt: existing ? existing.createdAt : new Date().toISOString(),
     };
-    await db.put('pigs', pig);
-    if (!existing) await extendDefaultsToPig(pig);
+    if (existing) {
+      /* Merge only what this form owns: the other tab's fields survive. */
+      await db.patch('pigs', pig.id, {
+        name: pig.name, photo: pig.photo, birthdate: pig.birthdate, notes: pig.notes,
+      });
+    } else {
+      /* Pig + the three default tasks in one commit: never a Chon without
+         its care rows. */
+      const defaults = await defaultsToExtend(pig.id);
+      await db.transaction(['pigs', 'tasks'], 'readwrite', (s) => {
+        s.pigs.put(pig);
+        defaults.forEach((task) => s.tasks.put(task));
+      });
+    }
     closeSheet(true);
     toast(existing ? t('toast.pig_updated', { name }) : t('toast.pig_saved', { name }));
     if (location.hash.startsWith('#/weigh')) await refreshWeigh();
@@ -54,12 +66,12 @@ export async function savePig(form) {
   }, t('error.generic'));
 }
 
-/** The three defaults follow every new pig (custom tasks keep their own scope). */
-async function extendDefaultsToPig(pig) {
+/** Default tasks that must gain a newly created Chon, already rewritten. */
+async function defaultsToExtend(pigId) {
   const tasks = await db.all('tasks');
-  const touched = tasks.filter((task) => task.isDefault && task.scope === 'pigs' && !task.archivedAt && !(task.pigIds || []).includes(pig.id));
-  touched.forEach((task) => { task.pigIds = [...(task.pigIds || []), pig.id]; });
-  if (touched.length) await db.putMany('tasks', touched);
+  return tasks
+    .filter((task) => task.isDefault && task.scope === 'pigs' && !task.archivedAt && !(task.pigIds || []).includes(pigId))
+    .map((task) => ({ ...task, pigIds: [...(task.pigIds || []), pigId] }));
 }
 
 export async function deletePig(pigId) {
@@ -245,12 +257,16 @@ export async function completeCareGroup(taskId) {
     const rows = (await careRows(true)).filter((r) => r.task.id === taskId
       && (r.state === 'overdue' || r.state === 'today'));
     if (!rows.length) { toast(t('toast.nothing_due')); return; }
-    const created = [];
-    for (const row of rows) {
-      const log = { id: uid(), taskId, pigId: row.pigId || null, date: todayISO(), createdAt: new Date().toISOString() };
-      await db.put('logs', log);
-      created.push(log.id);
-    }
+    /* One transaction for the whole group: a quota hit on the third Chon can
+       no longer leave two ticks behind and an error toast. */
+    const now = new Date().toISOString();
+    const logs = rows.map((row) => ({
+      id: uid(), taskId, pigId: row.pigId || null, date: todayISO(), createdAt: now,
+    }));
+    const created = logs.map((log) => log.id);
+    await db.transaction(['logs'], 'readwrite', (s) => {
+      logs.forEach((log) => s.logs.put(log));
+    });
     await refreshCare(taskId);
     badge();
     toast(t('toast.done_for_pigs', { n: rows.length, name: taskTitle(task) }), {
@@ -435,11 +451,8 @@ export async function saveSymptom(form) {
       await refresh();
       return;
     }
-    existing.title = title;
-    existing.notes = notes;
-    existing.startDate = date;
-    existing.date = date;
-    await db.put('symptoms', existing);
+    /* Only the fields this sheet owns: a note typed in another tab stays. */
+    await db.patch('symptoms', existing.id, { title, notes, startDate: date, date });
     closeSheet(true);
     toast(t('toast.dossier_updated'));
     await refresh();
@@ -643,10 +656,13 @@ export async function saveTreatment(form) {
       taskPut = { ...linked, archivedAt: linked.archivedAt || new Date().toISOString() };
       record.taskId = null;
     }
-    await db.transaction(['treatments', 'tasks'], 'readwrite', (s) => {
-      s.treatments.put(record);
-      if (taskPut) s.tasks.put(taskPut);
-    });
+    if (existing) {
+      const { id: _id, createdAt: _created, status: _status, ...fields } = record;
+      await db.patch('treatments', existing.id, fields);
+    } else {
+      await db.put('treatments', record);
+    }
+    if (taskPut) await db.put('tasks', taskPut);
     closeSheet(true);
     toast(t(existing ? 'toast.treatment_updated' : 'toast.treatment_saved'));
     if (wantsRemind) toast(t('toast.reminder_added'));
@@ -884,20 +900,23 @@ export async function saveAppointment(form) {
     if (!noDate && !date) { toast(t('form.appointment.date_needed')); return; }
     if (btn) { btn.disabled = true; btn.textContent = t('common.saving'); }
     const time = !noDate && isValidTime(String(fd.get('time') || '')) ? String(fd.get('time')) : null;
-    await db.put('appointments', {
-      id: existing ? existing.id : uid(),
+    const fields = {
       pigId,
       title,
-      status: existing ? existing.status : 'open',
       date,
       time,
       place: String(fd.get('place') || '').trim().slice(0, APPOINTMENT_LIMITS.place),
       notes: String(fd.get('notes') || '').trim().slice(0, APPOINTMENT_LIMITS.notes),
       concernId: isValidId(String(fd.get('concernId') || '')) ? String(fd.get('concernId')) : null,
-      visitId: existing ? existing.visitId || null : null,
-      createdAt: existing ? existing.createdAt : new Date().toISOString(),
-      doneAt: existing ? existing.doneAt || null : null,
-    });
+    };
+    if (existing) {
+      await db.patch('appointments', existing.id, fields);
+    } else {
+      await db.put('appointments', {
+        id: uid(), ...fields, status: 'open', visitId: null,
+        createdAt: new Date().toISOString(), doneAt: null,
+      });
+    }
     closeSheet(true);
     toast(t(existing ? 'appt.updated' : 'appt.saved'));
     await refresh();
@@ -982,7 +1001,8 @@ export async function recordDose(treatmentId) {
     const progress = doseProgress(treatment, today);
     if (!progress) return;
     if (progress.done >= progress.total) { toast(t('dose.full')); return; }
-    await db.put('treatments', { ...treatment, doses: addDose(treatment) });
+    /* Merge the dose list at write time, not the whole stale record. */
+    await db.patch('treatments', treatment.id, { doses: addDose(treatment) });
     toast(t('dose.added'));
     await refresh();
   }, t('error.generic'));
@@ -993,7 +1013,7 @@ export async function undoDose(treatmentId) {
   await guarded(async () => {
     const treatment = await db.get('treatments', treatmentId);
     if (!treatment) return;
-    await db.put('treatments', { ...treatment, doses: removeDose(treatment, todayISO()) });
+    await db.patch('treatments', treatment.id, { doses: removeDose(treatment, todayISO()) });
     toast(t('dose.removed'));
     await refresh();
   }, t('error.generic'));
@@ -1116,8 +1136,14 @@ export async function resetAll() {
   });
   if (!ok) return;
   await guarded(async () => {
-    for (const name of Object.keys(STORES)) await db.clear(name);
-    await seedDefaults();
+    /* Clearing eight stores and seeding the defaults in eight separate
+       transactions could stop halfway and leave an empty log. One commit. */
+    const names = Object.keys(STORES);
+    const defaults = defaultTasks();
+    await db.transaction(names, 'readwrite', (s) => {
+      names.forEach((name) => s[name].clear());
+      defaults.forEach((task) => s.tasks.put(task));
+    });
     toast(t('toast.data_erased'));
     location.hash = '#/';
     await refresh();
