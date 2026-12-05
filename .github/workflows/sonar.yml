@@ -13,4 +13,4 @@ jobs:
         uses: SonarSource/sonarqube-scan-action@v4
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
-          SONAR_HOST_URL: https://sonar.cavydev.com
+          SONAR_HOST_URL: https://sonar-ci.cavydev.com
