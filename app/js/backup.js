@@ -15,6 +15,7 @@ import { toast, confirmSheet, guarded } from './ui.js';
 import { esc } from './text.js';
 import { getTheme, setTheme } from './theme.js';
 import { getDensity, setDensity, getCurrency, getCalendarPrefs, setCalendarPrefs } from './prefs.js';
+import { getNotifPrefs, setNotifPrefs } from './notify.js';
 import { t, setLang, getLangPref, getLocale } from './i18n/index.js';
 import { buildPackage, readPackage } from './package.js';
 import { APP_VERSION } from './version.js';
@@ -33,6 +34,10 @@ export function readSettings() {
     out.currency = getCurrency();
     out.lastExport = localStorage.getItem('wheekly.lastExport') || '';
   } catch { /* storage blocked: defaults are fine */ }
+  /* Reminders live in localStorage too: carried through the backup, restored
+     as-is. A device without the permission keeps the toggle off on its own,
+     because a notification is only ever shown when the permission is there. */
+  try { out.notif = getNotifPrefs(); } catch { /* storage blocked */ }
   return out;
 }
 
@@ -326,6 +331,7 @@ export async function importBackup(file) {
         if (settings.density) setDensity(settings.density);
         if (settings.lastExport) localStorage.setItem('wheekly.lastExport', settings.lastExport);
         if (settings.calendar) setCalendarPrefs(settings.calendar);
+        if (settings.notif) setNotifPrefs(settings.notif);
       } catch { /* storage blocked: a damaged settings block never blocks the restore */ }
     }
     if (settings && settings.lang) {

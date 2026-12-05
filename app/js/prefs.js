@@ -7,6 +7,8 @@ import { getLocale } from './i18n/index.js';
 const KEY = 'wheekly.currency';
 const DENSITY_KEY = 'wheekly.density';
 const CALENDAR_KEY = 'wheekly.calendar';
+/* Care reminders keep their own module (js/notify.js): same storage, but the
+   permission and the day stamps belong together. */
 export const DENSITIES = ['comfortable', 'compact'];
 
 export function getCurrency() {

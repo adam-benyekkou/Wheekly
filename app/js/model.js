@@ -621,6 +621,28 @@ export function normalizeCalendarPrefs(raw) {
   return out;
 }
 
+/* Local care reminders. The toggle is OFF by default, always: a reminder that
+   starts itself is not a calm app. `lastSent` maps a task id to the local day
+   it was last announced, so a reload never rings the same care twice. */
+export const NOTIF_DEFAULTS = { enabled: false, lastSent: {} };
+const LOCAL_DAY = /^\d{4}-\d{2}-\d{2}$/;
+
+/** Tolerant shape for a stored pref or a backup: anything odd reads as off. */
+export function normalizeNotifPrefs(raw) {
+  const out = { enabled: false, lastSent: {} };
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
+  out.enabled = raw.enabled === true;
+  const sent = raw.lastSent;
+  if (sent && typeof sent === 'object' && !Array.isArray(sent)) {
+    for (const [taskId, date] of Object.entries(sent)) {
+      if (typeof taskId !== 'string' || !taskId) continue;
+      if (typeof date !== 'string' || !LOCAL_DAY.test(date)) continue;
+      out.lastSent[taskId] = date;
+    }
+  }
+  return out;
+}
+
 export function normalizeBackupSettings(settings) {
   if (!settings || typeof settings !== 'object') return null;
   const out = {};
@@ -640,6 +662,11 @@ export function normalizeBackupSettings(settings) {
   if (typeof settings.lastExport === 'string' && /^\d{4}-\d{2}-\d{2}/.test(settings.lastExport)) out.lastExport = settings.lastExport;
   if (settings.calendar && typeof settings.calendar === 'object' && !Array.isArray(settings.calendar)) {
     out.calendar = normalizeCalendarPrefs(settings.calendar);
+  }
+  /* Additive only: a backup written before reminders simply has no block, and
+     an imported one never switches a reminder on by itself. */
+  if (settings.notif && typeof settings.notif === 'object' && !Array.isArray(settings.notif)) {
+    out.notif = normalizeNotifPrefs(settings.notif);
   }
   return Object.keys(out).length ? out : null;
 }

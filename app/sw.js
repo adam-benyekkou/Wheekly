@@ -1,6 +1,6 @@
 /* Wheekly service worker — app shell offline after the first visit.
    Bump CACHE_VERSION when shipping changes to any cached file. */
-const CACHE_VERSION = 'wheekly-v1.6.91';
+const CACHE_VERSION = 'wheekly-v1.6.92';
 const RUNTIME_CACHE = 'wheekly-runtime-v1';
 const APP_SHELL = [
   './',
@@ -17,6 +17,7 @@ const APP_SHELL = [
   './js/install.js',
   './js/db.js',
   './js/model.js',
+  './js/notify.js',
   './js/ui.js',
   './js/avatar.js',
   './js/bloburls.js',
@@ -75,6 +76,23 @@ self.addEventListener('activate', (event) => {
     caches.keys().then((keys) => Promise.all(
       keys.filter((key) => key !== CACHE_VERSION && key !== RUNTIME_CACHE).map((key) => caches.delete(key))
     )).then(() => self.clients.claim())
+  );
+});
+
+/* A tapped care reminder opens the Care screen it belongs to, in an existing
+   tab when there is one. No new window per reminder: one app, one place. */
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const where = (event.notification.data && event.notification.data.url) || './#/care';
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
+      for (const client of list) {
+        if (!client.url.startsWith(self.registration.scope)) continue;
+        if (client.navigate) return client.navigate(where).then((c) => (c || client).focus());
+        return client.focus();
+      }
+      return self.clients.openWindow(where);
+    })
   );
 });
 

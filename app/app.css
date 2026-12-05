@@ -654,6 +654,12 @@ html{scroll-padding-bottom:104px}
 .chip input{accent-color:var(--accent);margin:0;width:18px;height:18px}
 .chip:has(input:checked){background:var(--accent-soft);border-color:var(--accent)}
 .row-check{display:flex;align-items:center;gap:var(--s3);font-weight:700;font-size:var(--fs-meta);text-transform:none;letter-spacing:0;color:var(--text);min-height:48px}
+/* A toggle row is a 56 px line: the label wraps, the box stays at the left. */
+.notif-row{min-height:56px;align-items:flex-start;padding:var(--s2) 0;cursor:pointer}
+.notif-row span{min-width:0;overflow-wrap:break-word;padding-top:2px}
+.notif-row input{margin-top:2px}
+.notif-row input:disabled{cursor:not-allowed}
+.notif-row:has(input:disabled){cursor:default;color:var(--text-soft)}
 .row-check input{width:22px;height:22px;accent-color:var(--accent)}
 .calendar-checks{display:flex;flex-direction:column;gap:var(--s1);margin:var(--s3) 0}
 .confirm-list{margin:var(--s3) 0;padding-left:var(--s5);font-size:var(--fs-meta);line-height:1.6}

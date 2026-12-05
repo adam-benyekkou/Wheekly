@@ -7,6 +7,7 @@ import { backupDue as backupDueFor, daysSinceBackup, lastExportISO } from './hom
 import { getCurrency, getDensity, getCalendarPrefs } from '../prefs.js';
 import { t, num, getLangPref, localeTag } from '../i18n/index.js';
 import { getTheme } from '../theme.js';
+import { getNotifPrefs, detectNotifSupport } from '../notify.js';
 import { canInstall, isStandalone } from '../install.js';
 import { calendarEvents, countEvents } from '../ics.js';
 import { APP_VERSION } from '../version.js';
@@ -110,6 +111,29 @@ function languageCard() {
   </div>`;
 }
 
+/** Local care reminders: one toggle, off until asked for. */
+function notifCard() {
+  const prefs = getNotifPrefs();
+  const support = detectNotifSupport();
+  const usable = support.state === 'ok';
+  const on = prefs.enabled && usable;
+  /* The explanation never blames the person: the platform cannot, so we say
+     which one and what would change it. */
+  const why = support.state === 'ios-install'
+    ? t('notif.ios')
+    : support.state === 'unsupported' ? t('notif.unsupported') : '';
+  const state = on ? t('notif.on') : (usable ? t('notif.sub') : why);
+  return `<div class="card">
+    <h2 class="h-card">${esc(t('notif.title'))}</h2>
+    <label class="row-check notif-row">
+      <input type="checkbox" id="notif-toggle" data-notif-toggle ${on ? 'checked' : ''} ${usable ? '' : 'disabled'}>
+      <span>${esc(t('notif.toggle'))}</span>
+    </label>
+    <p class="tiny muted">${esc(state)}</p>
+    ${usable ? `<p class="tiny muted m-0">${esc(t('notif.foot'))}</p>` : ''}
+  </div>`;
+}
+
 /** After an export the line updates in place: no scroll jump, no re-render. */
 export function refreshLastExport() {
   const el = document.getElementById('backup-last-export');
@@ -180,6 +204,8 @@ export async function viewSettings() {
   ${densityCard()}
 
   ${languageCard()}
+
+  ${notifCard()}
 
   ${calendarCard(getCalendarPrefs(), countEvents(calendarEvents({
     tasks, logs, pigs, treatments, symptoms, appointments, today: todayISO(), include: getCalendarPrefs(),

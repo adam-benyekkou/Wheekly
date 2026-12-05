@@ -18,6 +18,7 @@ import { reportError } from './ui.js';
 import { setTheme } from './theme.js';
 import { setCurrency, setDensity, getCalendarPrefs, setCalendarPrefs } from './prefs.js';
 import { promptInstall } from './install.js';
+import { enableNotifs, disableNotifs, runCareReminders, detectNotifSupport } from './notify.js';
 import { shouldAnnounceUpdate } from './update.js';
 import { t, setLang, applyLang, getLocale, localeTag } from './i18n/index.js';
 
@@ -334,6 +335,35 @@ document.addEventListener('click', (e) => {
 
 document.addEventListener('change', async (e) => {
   const input = e.target;
+  /* Reminders: the permission is asked here, at the moment of the choice, and
+     nowhere else. A refusal leaves the toggle off and says why. */
+  /* `data-notif-toggle` is a boolean attribute: its value is '' and only the
+     key's presence means "this is the reminder switch". */
+  if (input.dataset && 'notifToggle' in input.dataset) {
+    const wanted = input.checked;
+    input.disabled = true;
+    try {
+      let on = false;
+      if (wanted) {
+        const outcome = await enableNotifs();
+        on = outcome.enabled === true;
+        if (on) toast(t('notif.on'));
+        else toast(t(outcome.outcome === 'denied' ? 'notif.denied' : 'notif.unsupported'));
+      } else {
+        on = disableNotifs().enabled;
+        toast(t('notif.off'));
+      }
+      input.checked = on;
+      /* Turning them on right after a due task: say it now, not tomorrow. */
+      if (on) await runNotifSweep();
+    } finally {
+      input.disabled = false;
+    }
+    const y = window.scrollY;
+    await route();
+    window.scrollTo(0, y);
+    return;
+  }
   if (input.dataset && input.dataset.calendar) {
     const prefs = getCalendarPrefs();
     prefs[input.dataset.calendar] = input.checked;
@@ -459,6 +489,13 @@ document.addEventListener('submit', async (e) => {
 
 on('wheekly:refresh', () => route());
 on('wheekly:badge', () => refreshBadge());
+/* Back to the foreground: the day may have turned, a care task may be due.
+   Same sweep, same one-per-day rule, so nothing repeats. */
+if (typeof document !== 'undefined' && document.addEventListener) {
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') runNotifSweep().catch(() => {});
+  });
+}
 
 /* Another tab wrote: redraw once the user is not filling a sheet, so an open
    form is never wiped under their fingers. Writes merge fields (db.patch), so
@@ -486,6 +523,30 @@ if (typeof BroadcastChannel !== 'undefined') {
 /* The install prompt can arrive after Settings was drawn: redraw that one
    screen so the discreet Install row appears where it belongs. */
 on('wheekly:installable', () => { if (parseRoute()[0] === 'settings') route(); });
+
+/* ------------------------------------------------------------------ */
+/* local care reminders                                                */
+/* ------------------------------------------------------------------ */
+/* One sweep = read the care model, show what is due and not yet announced
+   today, stamp it. Runs at start, on returning to the foreground, and right
+   after the Settings toggle is turned on. Silent by design: a refused
+   notification must never reach the person as an app error. */
+let notifSweepRunning = false;
+export async function runNotifSweep() {
+  if (notifSweepRunning) return;
+  notifSweepRunning = true;
+  try {
+    if (detectNotifSupport().state !== 'ok') return;
+    const rows = await careRows();
+    const groups = attentionGroups(groupCareRows(rows.filter((r) => !r.task.archivedAt)));
+    const registration = navigator.serviceWorker
+      ? await navigator.serviceWorker.getRegistration().catch(() => null)
+      : null;
+    await runCareReminders(groups, { registration, support: detectNotifSupport() });
+  } catch { /* a reminder is a bonus, never a reason for the app to fail */ } finally {
+    notifSweepRunning = false;
+  }
+}
 
 /* ------------------------------------------------------------------ */
 /* boot                                                                */
@@ -567,6 +628,9 @@ async function startApp() {
   /* Warm the Home weight summary once the first screen is painted: the next
      navigation then never scans every weigh-in. */
   setTimeout(() => { recentWeightsByPig().catch(() => {}); }, 0);
+  /* Once the first screen is up, and only if the person turned them on: the
+     care tasks due today get their one quiet reminder. */
+  setTimeout(() => { runNotifSweep().catch(() => {}); }, 400);
 }
 
 async function boot() {
