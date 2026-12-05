@@ -120,3 +120,14 @@ test('no user-facing label is hardcoded in the JS outside t()', () => {
   }
   assert.deepEqual(problems, [], `hardcoded UI strings:\n${problems.join('\n')}`);
 });
+
+test('a refused backup says “nothing was changed” exactly once', () => {
+  /* importBackup appends backup.unchanged to every validation message: the
+     too-new text must not repeat it, or the person reads it twice. */
+  const fr = `${DICT.fr['backup.too_new']}. ${DICT.fr['backup.unchanged']}`;
+  const en = `${DICT.en['backup.too_new']}. ${DICT.en['backup.unchanged']}`;
+  assert.equal((fr.match(/Rien n’a été modifié/g) || []).length, 1, fr);
+  assert.equal((en.match(/Nothing was changed/g) || []).length, 1, en);
+  assert.equal((fr.match(/lit jusqu’à la v/g) || []).length, 1, fr);
+  assert.equal((en.match(/reads up to v/g) || []).length, 1, en);
+});

@@ -77,7 +77,7 @@ test('the gear opens Settings from every screen, at 48 px', () => {
 test('the vet route is wired and highlights the Véto tab', () => {
   const main = read('js', 'main.js');
   assert.match(main, /case 'vet': html = await viewVet\(\); tab = 'vet';/);
-  assert.match(main, /import \{ viewVet, applyVetFilter \} from '\.\/views\/vet\.js'/);
+  assert.match(main, /import \{ viewVet, applyVetFilter, expandVetYear \} from '\.\/views\/vet\.js'/);
   assert.match(read('sw.js'), /'\.\/js\/views\/vet\.js'/, 'cached by the service worker');
 });
 
@@ -117,7 +117,7 @@ test('a row carries the date, the Chon, the reason, the money and the invoice', 
 
 test('the list shows every year with its own total', () => {
   setLocale('fr');
-  const html = vetListHTML(VISITS, PIG_BY_ID);
+  const html = vetListHTML(VISITS, PIG_BY_ID, new Map(), { today: '2026-12-05' });
   assert.equal((html.match(/class="vet-year"/g) || []).length, 2);
   assert.match(html, /<h2>2026<\/h2>/);
   assert.match(html, /<h2>2025<\/h2>/);

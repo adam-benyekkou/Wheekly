@@ -9,7 +9,7 @@ import { viewPig } from './views/pig.js';
 import { viewPigPhotos, viewSymptom } from './views/photos.js';
 import { viewWeigh, renderWeighToday, refreshWeigh, choosePig, selectedWeighPig } from './views/weigh.js';
 import { viewCare, toggleCareGroup } from './views/care.js';
-import { viewVet, applyVetFilter } from './views/vet.js';
+import { viewVet, applyVetFilter, expandVetYear } from './views/vet.js';
 import { viewSettings } from './views/settings.js';
 import * as actions from './actions.js';
 import { exportBackup, importBackup } from './backup.js';
@@ -268,6 +268,8 @@ document.addEventListener('click', async (e) => {
       case 'export-pdf': await exportPigPdf(id.pig); return;
       case 'export-vet-pdf': await exportVetPdf(); return;
       case 'vet-filter': await applyVetFilter(id.pig || ''); return;
+      case 'toggle-vet-year': await expandVetYear(target.dataset.year || ''); return;
+      case 'more-vet-year': await expandVetYear(target.dataset.year || '', { full: true }); return;
       case 'export-backup': await exportBackup(); return;
       case 'export-calendar': await actions.exportCalendar(); return;
       case 'calendar-task': closeSheet(); await actions.exportTaskCalendar(id.task); return;

@@ -75,16 +75,75 @@ export function vetRowHTML(visit, pig, concernTitle = '') {
   </li>`;
 }
 
-/** The list itself: a year heading with its total, then the visits. */
-export function vetListHTML(visits, pigById, concernById = new Map()) {
+/* A year heavier than this stops at this many rows: 300 visits in one year
+   must not cost 300 rendered lines before anything is read. */
+export const VET_YEAR_PAGE = 50;
+
+/**
+ * Years rendered open: this one and the one before. Everything older keeps its
+ * heading and total and draws its rows on demand, so the screen's weight stops
+ * growing with the family's whole history.
+ */
+export function openVetYears(years = [], today = todayISO()) {
+  const current = Number(String(today).slice(0, 4));
+  return new Set(years.filter((year) => year && Number(year) >= current - 1));
+}
+
+function vetRowsHTML(rows, pigById, concernById) {
+  return `<ul class="vet-list">${rows.map((v) => vetRowHTML(v, pigById.get(v.pigId), v.symptomId ? concernById.get(v.symptomId) || '' : '')).join('')}</ul>`;
+}
+
+/** "Voir les N visites" for a folded year, "Voir les N autres" for a long one. */
+function vetMoreHTML(year, n, action, label) {
+  return `<button class="btn ghost sm block vet-year-more" type="button" data-action="${action}" data-year="${esc(year)}">${esc(label.replace('{n}', String(n)))}</button>`;
+}
+
+/**
+ * The list itself: a year heading with its total, then the visits — recent
+ * years open, older years folded behind one button, a huge year behind two.
+ */
+export function vetListHTML(visits, pigById, concernById = new Map(), options = {}) {
+  const today = options.today || todayISO();
   const years = vetYears(visits);
-  return years.map(({ year, visits: rows, total }) => `<section class="vet-year">
+  const open = options.openYears || openVetYears(years.map((y) => y.year), today);
+  return years.map(({ year, visits: rows, total }) => {
+    let body;
+    if (!open.has(year)) {
+      body = vetMoreHTML(year, rows.length, 'toggle-vet-year', t('vet.show_year'));
+    } else if (rows.length > VET_YEAR_PAGE) {
+      body = vetRowsHTML(rows.slice(0, VET_YEAR_PAGE), pigById, concernById)
+        + vetMoreHTML(year, rows.length - VET_YEAR_PAGE, 'more-vet-year', t('vet.show_more'));
+    } else {
+      body = vetRowsHTML(rows, pigById, concernById);
+    }
+    return `<section class="vet-year" data-vet-year="${esc(year)}">
     <div class="section-head">
       <h2>${esc(year || t('vet.no_date'))}</h2>
       <span class="tiny muted">${esc(t('vet.year_total', { money: money(total) }))}</span>
     </div>
-    <ul class="vet-list">${rows.map((v) => vetRowHTML(v, pigById.get(v.pigId), v.symptomId ? concernById.get(v.symptomId) || '' : '')).join('')}</ul>
-  </section>`).join('');
+    <div class="vet-year-body">${body}</div>
+  </section>`;
+  }).join('');
+}
+
+/**
+ * Draw one year's rows on demand: the folded years and the tail of a long one
+ * come from here, so the first paint stays cheap. `pigId` follows the active
+ * filter chip when there is one.
+ */
+export async function expandVetYear(year, { full = false, pigId } = {}) {
+  const { pigs, visits, concerns } = await vetData();
+  const pigById = new Map(pigs.map((p) => [p.id, p]));
+  const filter = pigId !== undefined
+    ? pigId
+    : (document.querySelector('.vet-chip[aria-pressed="true"]') || {}).dataset?.pig || '';
+  const rows = vetVisitsFor(visits, filter).filter((v) => visitYear(v) === year);
+  const section = Array.from(document.querySelectorAll('.vet-year'))
+    .find((el) => el.dataset.vetYear === year);
+  const body = section && (section.querySelector('.vet-year-body') || section);
+  if (!body) return;
+  body.innerHTML = vetRowsHTML(full ? rows : rows.slice(0, VET_YEAR_PAGE), pigById, concerns)
+    + (full || rows.length <= VET_YEAR_PAGE ? '' : vetMoreHTML(year, rows.length - VET_YEAR_PAGE, 'more-vet-year', t('vet.show_more')));
 }
 
 /** Avatar chips, "Tous" first. `pigs` keeps the family's own order. */

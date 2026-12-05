@@ -774,6 +774,7 @@ html{scroll-padding-bottom:104px}
 .vet-chip[aria-pressed="true"]{background:var(--accent-soft);border-color:transparent;color:var(--accent-soft-ink)}
 .vet-chip-avatar{width:30px;height:30px}
 .vet-year{margin:var(--gap) 0 0}
+.vet-year-more{margin-top:var(--s2)}
 .vet-year:first-child{margin-top:var(--s3)}
 .vet-list{list-style:none;margin:0;padding:0}
 .vet-item{
