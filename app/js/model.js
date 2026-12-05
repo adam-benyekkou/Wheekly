@@ -224,6 +224,24 @@ export function computeCareRows({ tasks, pigs, logs, today = todayISO(), include
   return rows;
 }
 
+/**
+ * The check-in `undoLast` must remove: the most recently *written* log, not
+ * the one with the latest care date. A back-dated check-in (sheet "Fait un
+ * autre jour") is the latest action but carries an older `date`; sorting by
+ * date would delete today's tick instead. `date` only breaks ties when an
+ * import gave several rows the same `createdAt`.
+ */
+export function latestLog(logs = []) {
+  let best = null;
+  for (const log of logs || []) {
+    if (!log || typeof log !== 'object') continue;
+    if (!best) { best = log; continue; }
+    const c = String(log.createdAt || '').localeCompare(String(best.createdAt || ''));
+    if (c > 0 || (c === 0 && String(log.date || '') > String(best.date || ''))) best = log;
+  }
+  return best;
+}
+
 /** Human label for a care row ("3 jours de retard", "À faire aujourd'hui", …). */
 export function careLabel(row, lang = getLocale()) {
   if (row.state === 'paused') return t('care.paused_label', {}, lang);

@@ -7,7 +7,7 @@ import { db, getPigs, seedDefaults, STORES, careRowFor, careRows } from './db.js
 import { esc } from './text.js';
 import { toast, openSheet, closeSheet, compressImage, emit, uid, confirmSheet, guarded, sheetHead, pigAvatar } from './ui.js';
 import { pigFormHTML, taskFormHTML, symptomFormHTML, checkinFormHTML, visitFormHTML, weightFormHTML, treatmentFormHTML, appointmentFormHTML, addVetoSheetHTML } from './forms.js';
-import { todayISO, normalizeEvery, isValidISODate, isValidTime, isValidId, isValidFrequencyInput, taskEvery, everyLabel, fmtDate, fmtGrams, weightGuard, taskTitle, treatmentStatus, treatmentEnd, tasksForConcern, APPOINTMENT_LIMITS, addDose, removeDose, doseProgress } from './model.js';
+import { todayISO, normalizeEvery, isValidISODate, isValidTime, isValidId, isValidFrequencyInput, taskEvery, everyLabel, fmtDate, fmtGrams, weightGuard, taskTitle, treatmentStatus, treatmentEnd, tasksForConcern, APPOINTMENT_LIMITS, addDose, removeDose, doseProgress, latestLog } from './model.js';
 import { renderWeighFeedback, renderWeighToday, refreshWeigh } from './views/weigh.js';
 import { updateCareRowEl, refreshCare } from './views/care.js';
 import { t } from './i18n/index.js';
@@ -278,8 +278,9 @@ export async function undoLast(taskId, pigId) {
     const logs = await db.byIndex('logs', 'taskId', taskId);
     const mine = logs.filter((l) => (l.pigId || null) === (pigId || null));
     if (!mine.length) { toast(t('toast.nothing_to_undo')); return; }
-    mine.sort((a, b) => String(b.date).localeCompare(String(a.date)) || String(b.createdAt).localeCompare(String(a.createdAt)));
-    const last = mine[0];
+    /* The latest *action*, not the latest care date: a back-dated check-in
+       must not make Today's tick the one that disappears. */
+    const last = latestLog(mine);
     await db.del('logs', last.id);
     const row = await careRowFor(taskId, pigId || null);
     if (row) updateCareRowEl(row);
@@ -786,16 +787,36 @@ export async function saveVisit(form) {
     /* A visit logged from a past appointment closes it and keeps the link, so
        the row leaves "À venir" without deleting anything. */
     const linkedId = String(fd.get('appointmentId') || '');
+    let linkedAppointment = null;
     if (isValidId(linkedId)) {
       const appointment = await db.get('appointments', linkedId);
       if (appointment) {
+        linkedAppointment = appointment;
         await db.put('appointments', {
           ...appointment, status: 'done', visitId, doneAt: new Date().toISOString(),
         });
       }
     }
     closeSheet(true);
-    toast(t(existing ? 'toast.visit_updated' : 'toast.visit_saved'));
+    const undoAppointment = linkedAppointment && !existing
+      ? {
+        action: t('undo.label'),
+        timeout: 5000,
+        onAction: async () => {
+          await guarded(async () => {
+            await db.transaction(['visits', 'appointments'], 'readwrite', (s) => {
+              s.visits.delete(visitId);
+              s.appointments.put({
+                ...linkedAppointment, status: 'open', visitId: null, doneAt: null,
+              });
+            });
+            toast(t('toast.undo_done'));
+            await refresh();
+          }, t('error.generic'));
+        },
+      }
+      : undefined;
+    toast(t(existing ? 'toast.visit_updated' : 'toast.visit_saved'), undoAppointment);
     await refresh();
   }, t('error.generic'));
 }
