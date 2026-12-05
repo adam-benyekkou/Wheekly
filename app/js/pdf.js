@@ -14,9 +14,14 @@ let jspdfPromise = null;
 
 /* jsPDF's built-in Type1 fonts cover WinAnsi only: the narrow no-break space
    French grouping uses has no glyph there, so it becomes a plain space. */
-const pdfSafe = (text) => String(text)
+export const pdfSafe = (text) => String(text)
   .replace(/[\u202F\u00A0]/g, ' ')
   .replace(/\u2026/g, '...');
+
+/** File-name slug: ASCII words only, and never an empty name. */
+export function pdfSlug(name) {
+  return String(name || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'pig';
+}
 
 export function loadJsPDF() {
   if (window.jspdf && window.jspdf.jsPDF) return Promise.resolve(window.jspdf.jsPDF);
@@ -179,8 +184,7 @@ export async function exportPigPdf(pigId) {
     doc.setFontSize(8); doc.setTextColor(150, 128, 113);
     doc.text(pdfSafe(t('pdf.footer')), M, 288);
 
-    const slug = data.pig.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'pig';
-    doc.save(`wheekly-${slug}-${todayISO()}.pdf`);
+    doc.save(`wheekly-${pdfSlug(data.pig.name)}-${todayISO()}.pdf`);
     toast(t('toast.pdf_saved'));
   } catch (err) {
     console.warn('jsPDF unavailable, falling back to print view', err);
@@ -322,7 +326,8 @@ export async function exportVetPdf() {
 }
 
 /** The no-library fallback for the family list: one printable table. */
-export function printableVetHistory(data) {
+/** The family table as text, no DOM: what the printable page is made of. */
+export function printableVetHistoryHTML(data) {
   const money = (n) => fmtMoney(n, getCurrency());
   const years = [];
   for (const visit of data.visits) {
@@ -346,6 +351,11 @@ export function printableVetHistory(data) {
   <p class="total">${esc(t('pdf.total', { money: money(data.total) }))}</p>
   <p class="muted mt-26">${esc(t('pdf.printed_from'))}</p>
   </body></html>`;
+  return html;
+}
+
+/** Open the page in a hidden frame and let the person print it. */
+function printHTML(html) {
   const frame = document.createElement('iframe');
   frame.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;';
   document.body.appendChild(frame);
@@ -357,7 +367,12 @@ export function printableVetHistory(data) {
   };
 }
 
-export function printableHistory(data) {
+export function printableVetHistory(data) {
+  printHTML(printableVetHistoryHTML(data));
+}
+
+/** The per-Chon printable page as text, no DOM. */
+export function printableHistoryHTML(data) {
   const money = (n) => fmtMoney(n, getCurrency());
   const rows = data.weights.slice(-40).map((w) => `<tr><td>${esc(fmtDate(w.at))}</td><td>${fmtGrams(w.grams)} g</td></tr>`).join('');
   const care = data.careLogs.map((c) => `<tr><td>${esc(fmtDate(c.date))}</td><td>${esc(c.name)}</td></tr>`).join('');
@@ -375,13 +390,9 @@ export function printableHistory(data) {
   <h2>${esc(t('pdf.notes'))}</h2><p>${esc(data.pig.notes || '—')}</p>
   <p class="muted mt-26">${esc(t('pdf.printed_from'))}</p>
   </body></html>`;
-  const frame = document.createElement('iframe');
-  frame.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;';
-  document.body.appendChild(frame);
-  const doc = frame.contentDocument;
-  doc.open(); doc.write(html); doc.close();
-  frame.onload = () => {
-    try { frame.contentWindow.focus(); frame.contentWindow.print(); } catch (e) { console.warn(e); }
-    setTimeout(() => frame.remove(), 2000);
-  };
+  return html;
+}
+
+export function printableHistory(data) {
+  printHTML(printableHistoryHTML(data));
 }
