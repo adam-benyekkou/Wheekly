@@ -2,7 +2,7 @@
    One pig, four quiet segments: Weight, Care, Photos, Vet. */
 import { db, weightsFor, tasksForPig, careRows } from '../db.js';
 import { esc } from '../text.js';
-import { icon, pigAvatar, blobURL, deltaChip, weightChart, alertBlock } from '../ui.js';
+import { icon, pigAvatar, blobURL, deltaChip, weightChart, alertBlock, missingPig } from '../ui.js';
 import {
   weightSummary, weightDropAlert, fmtGrams, fmtDate, fmtShort, fmtMoney, ageLabel, todayISO, daysBetween, taskTitle,
   vetAppointmentRows,
@@ -21,11 +21,6 @@ const SEGMENTS = [
   ['photos', 'pig.seg.photos', 'camera'],
   ['vet', 'pig.seg.vet', 'receipt'],
 ];
-
-export function missingPig() {
-  return `<a class="link" href="#/pigs">${esc(t('common.back'))}</a>
-  <div class="empty mt-16"><span class="empty-art">${icon('pig')}</span>${esc(t('pig.missing'))}<br><a class="link" href="#/pigs">${esc(t('pig.back_pigs'))}</a></div>`;
-}
 
 function tabFromHash() {
   const q = (location.hash.split('?')[1] || '');

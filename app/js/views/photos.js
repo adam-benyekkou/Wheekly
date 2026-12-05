@@ -5,7 +5,7 @@
    judgement about how long a concern lasts. */
 import { db } from '../db.js';
 import { esc } from '../text.js';
-import { icon, blobURL, pageHead } from '../ui.js';
+import { icon, blobURL, pageHead, missingPig } from '../ui.js';
 import {
   fmtDate, fmtShort, fmtMoney, daysBetween, todayISO, concernTiming, treatmentSummary, treatmentTiming,
   treatmentStatus, treatmentEnd, activeTreatments, treatmentFrequency, taskEvery, everyLabel, taskTitle,
@@ -13,7 +13,6 @@ import {
 } from '../model.js';
 import { t } from '../i18n/index.js';
 import { getCurrency } from '../prefs.js';
-import { missingPig } from './pig.js';
 
 async function checkinsFor(symptomId) {
   return (await db.byIndex('photos', 'symptomId', symptomId))

@@ -450,3 +450,9 @@ export async function compressImage(file, maxDim = 1200, quality = 0.82) {
     if (bmp && typeof bmp.close === 'function') bmp.close();
   }
 }
+
+/* A route that points at a Chon that no longer exists: one door back. */
+export function missingPig() {
+  return `<a class="link" href="#/pigs">${esc(t('common.back'))}</a>
+  <div class="empty mt-16"><span class="empty-art">${icon('pig')}</span>${esc(t('pig.missing'))}<br><a class="link" href="#/pigs">${esc(t('pig.back_pigs'))}</a></div>`;
+}
