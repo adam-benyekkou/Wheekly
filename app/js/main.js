@@ -516,6 +516,38 @@ async function openDatabase() {
   }
 }
 
+/* ---- start screen -------------------------------------------------- */
+/* index.html paints #splash itself, before this module runs. It is removed the
+   moment the first route is on screen. A start that was never really seen (a
+   warm reload) goes without the fade, so it cannot blink; a long one fades out
+   in 160 ms. The gate animation in that file keeps it hidden for the first
+   120 ms, so a quick boot never flashes it at all. */
+function dismissSplash() {
+  const el = document.getElementById('splash');
+  if (!el) return;
+  const shownAt = Number(el.dataset.shownAt || 0);
+  const visibleFor = shownAt ? performance.now() - shownAt : 0;
+  el.style.opacity = getComputedStyle(el).opacity;
+  el.classList.add('is-done');
+  if (visibleFor < 90) { el.remove(); return; }
+  requestAnimationFrame(() => { el.style.opacity = '0'; });
+  setTimeout(() => el.remove(), 260);
+}
+
+const splashEl = document.getElementById('splash');
+if (splashEl) {
+  splashEl.addEventListener('animationstart', (event) => {
+    if (event.animationName === 'splash-gate') splashEl.dataset.shownAt = String(performance.now());
+  });
+}
+/* A database that never answers must not leave the start screen up for ever:
+   after 12 s the shell is shown, where the Retry screen lives. */
+setTimeout(dismissSplash, 12000);
+/* theme-boot.js normally switches app.css on; this is the second chance if that
+   file could not run (a stale cache, a blocked script). */
+const cssLink = document.getElementById('app-css');
+if (cssLink && cssLink.media !== 'all') cssLink.media = 'all';
+
 let appStarted = false;
 let swRegistered = false;
 async function startApp() {
@@ -527,6 +559,10 @@ async function startApp() {
     }
   }
   await route();
+  /* The first route is on screen: the start screen has done its job. This sits
+     right after route(), before the weigh row and the background warm-up, so it
+     never lingers on a slow phone. */
+  dismissSplash();
   renderWeighToday();
   /* Warm the Home weight summary once the first screen is painted: the next
      navigation then never scans every weigh-in. */
@@ -535,7 +571,7 @@ async function startApp() {
 
 async function boot() {
   applyStaticI18n();
-  if (!(await openDatabase())) return;
+  if (!(await openDatabase())) { dismissSplash(); return; }
   await startApp();
   if (!swRegistered && 'serviceWorker' in navigator && location.protocol.startsWith('http')) {
     swRegistered = true;
@@ -587,4 +623,7 @@ window.addEventListener('unhandledrejection', (event) => {
   console.error('Wheekly unhandled rejection', event.reason);
 });
 
-boot();
+boot().catch((err) => {
+  console.error('Wheekly boot failed', err);
+  dismissSplash();
+});

@@ -48,7 +48,17 @@
     root.setAttribute('data-density', value);
   }
 
+  /* app.css is fetched in parallel but kept out of the render-blocking chain
+     (`media="print"`), so the start screen painted by the inline styles in
+     index.html is the first thing on screen. Flip the sheet on once the palette
+     tokens are on <html>: from here every screen is painted with them. */
+  function enableStyles() {
+    var link = document.getElementById('app-css');
+    if (link && link.media !== 'all') link.media = 'all';
+  }
+
   applyDensity();
   var applied = apply(read());
+  enableStyles();
   globalThis.__WHEEKLY_THEME = applied;
 })();

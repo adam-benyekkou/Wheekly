@@ -15,12 +15,65 @@
 <link rel="icon" href="./icons/favicon-32.png" sizes="32x32" type="image/png">
 <link rel="icon" href="./icons/favicon-16.png" sizes="16x16" type="image/png">
 <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
-<link rel="stylesheet" href="./app.css">
+<link rel="apple-touch-startup-image" href="./icons/startup-750x1334.png" media="(device-width: 375px) and (device-height: 667px) and (-webkit-device-pixel-ratio: 2)">
+<link rel="apple-touch-startup-image" href="./icons/startup-1125x2436.png" media="(device-width: 375px) and (device-height: 812px) and (-webkit-device-pixel-ratio: 3)">
+<link rel="apple-touch-startup-image" href="./icons/startup-1170x2532.png" media="(device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3)">
+<link rel="apple-touch-startup-image" href="./icons/startup-1179x2556.png" media="(device-width: 393px) and (device-height: 852px) and (-webkit-device-pixel-ratio: 3)">
+<link rel="apple-touch-startup-image" href="./icons/startup-1284x2778.png" media="(device-width: 428px) and (device-height: 926px) and (-webkit-device-pixel-ratio: 3)">
+<link rel="apple-touch-startup-image" href="./icons/startup-1290x2796.png" media="(device-width: 430px) and (device-height: 932px) and (-webkit-device-pixel-ratio: 3)">
+<!-- Critical boot styles, inlined on purpose: app.css is loaded in parallel and
+     switched on by theme-boot.js once the palette is on <html>, so the start
+     screen can be painted before that sheet lands (a render-blocking link left
+     the phone on the browser's white canvas for ~3 s on a slow 3G start). The
+     only raw values are the :root fallbacks of app.css / palettes.js, used just
+     for the instant before the tokens exist; every other colour is a token. -->
+<style>
+@font-face{font-family:'Nunito Boot';font-style:normal;font-weight:200 1000;font-display:optional;src:url('./fonts/nunito-latin.woff2') format('woff2')}
+html{background:var(--bg,#FDF7F0)}
+#splash{position:fixed;inset:0;z-index:120;display:grid;place-content:center;justify-items:center;background:var(--bg,#FDF7F0);color:var(--text,#3B2A22);pointer-events:none;opacity:0;animation:splash-gate 1ms linear 120ms forwards}
+@media (prefers-color-scheme:dark){
+  html{background:var(--bg,#272120)}
+  #splash{background:var(--bg,#272120);color:var(--text,#F5EADF)}
+}
+#splash .splash-inner{display:grid;justify-items:center;gap:14px}
+#splash .splash-mark{width:96px;height:96px;display:block}
+#splash .splash-word{font-family:'Nunito Boot',ui-rounded,'Segoe UI',system-ui,-apple-system,sans-serif;font-weight:700;font-size:1.75rem;line-height:1.2}
+#splash .avatar-face{width:100%;height:100%;display:block}
+#splash .af-disc{fill:var(--bg-alt,#F4EADF);stroke:var(--border,#E6D7C9);stroke-width:1.2}
+#splash .af-head{fill:var(--accent-soft,#F8DCDA);stroke:var(--pig-line,#5C4033);stroke-width:2.2;stroke-linejoin:round}
+#splash .af-blush{fill:var(--accent,#A24F52);opacity:.55}
+#splash .af-ink{fill:var(--pig-line,#5C4033)}
+#splash .af-line{fill:none;stroke:var(--pig-line,#5C4033);stroke-width:1.5;stroke-linecap:round}
+#splash .splash-sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+@keyframes splash-gate{from{opacity:0}to{opacity:1}}
+@keyframes splash-breathe{from{opacity:.72}to{opacity:1}}
+@media (prefers-reduced-motion:no-preference){#splash .splash-inner{animation:splash-breathe 1.2s ease-in-out 260ms infinite alternate}}
+@media (prefers-reduced-motion:reduce){#splash{animation:splash-gate 1ms linear 120ms forwards!important}}
+#splash.is-done{animation:none!important;opacity:1;transition:opacity 160ms var(--ease,ease)}
+/* Before app.css lands the shell is raw markup: keep it out of the first frame
+   (app.css sets it back to visible). */
+.app,.skip{visibility:hidden}
+</style>
+<link rel="preload" href="./fonts/nunito-latin.woff2" as="font" type="font/woff2" crossorigin fetchpriority="low">
+<link rel="preload" href="./app.css" as="style">
+<link rel="stylesheet" href="./app.css" id="app-css" media="print">
+<noscript><link rel="stylesheet" href="./app.css"></noscript>
+<link rel="preload" href="./js/palettes.js" as="script">
+<link rel="preload" href="./js/theme-boot.js" as="script">
+<link rel="preload" href="./js/lang-boot.js" as="script">
 <script src="./js/palettes.js"></script>
 <script src="./js/theme-boot.js"></script>
 <script src="./js/lang-boot.js"></script>
 </head>
 <body>
+<div id="splash" role="status" aria-live="polite">
+  <span class="splash-inner">
+    <span class="splash-mark" aria-hidden="true"><svg class="avatar-face" viewBox="0 0 48 48" focusable="false"><circle class="af-disc" cx="24" cy="24" r="24"/><path class="af-head" d="M24 7.5C15.5 7.5 9 14.2 9 23s6.5 15.5 15 15.5S39 32.2 39 23 32.5 7.5 24 7.5Z"/><g class="af-blush"><ellipse cx="13.7" cy="28.4" rx="3.1" ry="1.95"/><ellipse cx="34.3" cy="28.4" rx="3.1" ry="1.95"/></g><path class="af-ink" fill-rule="evenodd" d="M15 21.7a2.75 2.75 0 1 0 5.5 0 2.75 2.75 0 1 0-5.5 0ZM15.75 20a.73.73 0 1 0 1.46 0 .73.73 0 1 0-1.46 0ZM27.5 21.7a2.75 2.75 0 1 0 5.5 0 2.75 2.75 0 1 0-5.5 0ZM28.25 20a.73.73 0 1 0 1.46 0 .73.73 0 1 0-1.46 0Z"/><path class="af-ink" d="M24 26.6c-2.2 0-3.5.6-3.5 1.4 0 .75 1.6 1.7 3.5 1.7s3.5-.95 3.5-1.7c0-.8-1.3-1.4-3.5-1.4Z"/><path class="af-line" d="M24 31.6c-1 1.25-2.2 1.2-2.8.25M24 31.6c1 1.25 2.2 1.2 2.8.25"/></svg></span>
+    <span class="splash-word" aria-hidden="true">Wheekly</span>
+  </span>
+  <span class="splash-sr">Wheekly</span>
+</div>
+
 <a class="skip" href="#view" data-i18n="app.skip">Skip to content</a>
 
 <div class="app">

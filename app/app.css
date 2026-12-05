@@ -135,6 +135,7 @@ b,strong{font-weight:var(--fw-head)}
 ::selection{background:var(--accent-soft);color:var(--accent-soft-ink)}
 
 .skip{
+  visibility:visible;
   position:absolute;left:-999px;top:0;background:var(--primary);color:var(--primary-ink);
   padding:12px 18px;z-index:100;border-radius:0 0 12px 0;font-weight:800;text-decoration:none;
 }
@@ -142,6 +143,9 @@ b,strong{font-weight:var(--fw-head)}
 
 .app{
   width:100%;max-width:720px;margin:0 auto;min-height:100dvh;
+  /* The inline boot styles hide the shell until this sheet lands (and the start
+     screen covers it); the app itself is always visible once it is styled. */
+  visibility:visible;
   /* --nav-h + safe + 56: the fixed tab bar sits 34 px below the last line at
      rest, so 360 px screens never lose the pig tabs or the palette cards. */
   padding-bottom:calc(var(--nav-h) + var(--safe-b) + 56px);
