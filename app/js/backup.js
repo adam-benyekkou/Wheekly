@@ -9,8 +9,8 @@
      5. only then open ONE readwrite transaction across every store.
    Any failure before step 5 leaves the existing log untouched; any failure
    inside step 5 aborts the transaction, which rolls every store back. */
-import { db, STORES } from './db.js';
-import { todayISO, migrateV1Snapshot, migrateSnapshotToV4, validateSnapshot, migrateTaskNames, normalizeBackupSettings } from './model.js';
+import { db, STORES, DB_VERSION } from './db.js';
+import { todayISO, migrateV1Snapshot, migrateSnapshotToV4, validateSnapshot, migrateTaskNames, normalizeBackupSettings, repairSnapshotRefs } from './model.js';
 import { toast, confirmSheet, guarded } from './ui.js';
 import { esc } from './text.js';
 import { getTheme, setTheme } from './theme.js';
@@ -33,15 +33,16 @@ export function readSettings() {
   return out;
 }
 
+export function backupPayload(data, settings, exportedAt = new Date().toISOString()) {
+  return { app: 'wheekly', version: DB_VERSION, exportedAt, settings, data };
+}
+
 export async function exportBackup() {
   /* Stamp the export date first: it belongs to the file we are writing, and
      the reminder must not nag again because the payload was built before it. */
   const exportedAt = new Date().toISOString();
   try { localStorage.setItem('wheekly.lastExport', exportedAt); } catch { /* storage blocked */ }
-  const payload = {
-    app: 'wheekly', version: 4, exportedAt,
-    settings: readSettings(), data: {},
-  };
+  const payload = backupPayload({}, readSettings(), exportedAt);
   for (const name of Object.keys(STORES)) {
     const rows = await db.all(name);
     payload.data[name] = await Promise.all(rows.map((row) => encodeRecord(row)));
@@ -118,16 +119,34 @@ export async function decodeRecord(record) {
 }
 
 /** Decode + migrate + validate, in memory. Throws with a readable message. */
+function damaged(errors) {
+  return new Error(t('backup.damaged', {
+    errors: [errors.slice(0, 3).join('; '), errors.length > 3 ? t('backup.more_errors', { n: errors.length - 3 }) : ''].filter(Boolean).join('; '),
+  }));
+}
+
 export async function prepareImport(parsed) {
   if (!parsed || typeof parsed !== 'object' || parsed.app !== 'wheekly' || !parsed.data || typeof parsed.data !== 'object') {
     throw new Error(t('backup.not_wheekly'));
   }
+  /* A file written by a newer app may carry stores this build does not know:
+     importing it would replace the log with a subset. Refuse instead. */
+  const declared = Number(parsed.version) || 1;
+  if (declared > DB_VERSION) throw new Error(t('backup.too_new', { version: declared, current: DB_VERSION }));
   const decoded = {};
   for (const name of Object.keys(STORES)) {
     const rows = parsed.data[name];
     if (rows == null) { decoded[name] = []; continue; }
     if (!Array.isArray(rows)) throw new Error(t('backup.damaged_section', { name: t('backup.section.' + name) }));
     decoded[name] = await Promise.all(rows.map((row) => decodeRecord(row)));
+  }
+  /* Normalisation is deliberately forgiving (it gives defaults to fields an
+     older build never wrote), so a current-format file is checked *before*
+     that pass: `remind: "yes"` or `time: "25:00"` must be refused, not
+     silently coerced. Older files are validated after migration. */
+  if (declared >= DB_VERSION) {
+    const rawErrors = validateSnapshot(decoded);
+    if (rawErrors.length) throw damaged(rawErrors);
   }
   const isV1 = !parsed.version || Number(parsed.version) < 2;
   const legacy = isV1 ? migrateV1Snapshot(decoded) : decoded;
@@ -137,14 +156,27 @@ export async function prepareImport(parsed) {
   /* Old backups carry the English default task names: give them the stable
      key so they read in French, without rewriting what the person typed. */
   snapshot.tasks = migrateTaskNames(snapshot.tasks || []);
-  const errors = validateSnapshot(snapshot);
-  if (errors.length) {
-    throw new Error(t('backup.damaged', {
-      errors: [errors.slice(0, 3).join('; '), errors.length > 3 ? t('backup.more_errors', { n: errors.length - 3 }) : ''].filter(Boolean).join('; '),
-    }));
-  }
+  /* Repair dangling references before validating: a task pointing at a Chon
+     that left the file would otherwise be invisible on every screen. */
+  const repaired = repairSnapshotRefs(snapshot);
+  const errors = validateSnapshot(repaired.snapshot);
+  if (errors.length) throw damaged(errors);
   const settings = normalizeBackupSettings(parsed.settings);
-  return { snapshot, isV1, version: isV1 ? 1 : Number(parsed.version) || 2, settings };
+  return {
+    snapshot: repaired.snapshot,
+    repairs: repaired.repairs,
+    isV1,
+    version: isV1 ? 1 : Number(parsed.version) || 2,
+    settings,
+  };
+}
+
+/** One readable line per kind of repaired reference, or '' if none. */
+export function repairSummary(repairs = {}) {
+  const parts = ['tasks', 'archived', 'concerns', 'links']
+    .filter((kind) => Number(repairs[kind]) > 0)
+    .map((kind) => t(`backup.repair.${kind}`, { n: repairs[kind] }));
+  return parts.join(', ');
 }
 
 export async function importBackup(file) {
@@ -165,7 +197,7 @@ export async function importBackup(file) {
     toast(`${err.message}. ${t('backup.unchanged')}`);
     return;
   }
-  const { snapshot, version, settings } = prepared;
+  const { snapshot, version, settings, repairs } = prepared;
   const counts = Object.entries(snapshot)
     .filter(([, v]) => (v || []).length > 0)
     .map(([k, v]) => {
@@ -173,9 +205,11 @@ export async function importBackup(file) {
       return t('backup.count', { n, store: t(`backup.${n === 1 ? 'one' : 'store'}.${k}`) });
     })
     .join(', ') || t('backup.nothing');
+  const summary = repairSummary(repairs);
   const ok = await confirmSheet({
     title: t('backup.restore_title', { version }),
     body: `<p>${esc(t('backup.restore_body', { counts }))}</p>
+      ${summary ? `<p class="tiny">${esc(t('backup.repaired', { list: summary }))}</p>` : ''}
       <p class="tiny muted">${esc(t('backup.restore_foot'))}</p>`,
     okLabel: t('backup.replace'),
     cancelLabel: t('common.cancel'),

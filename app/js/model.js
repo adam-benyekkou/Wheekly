@@ -1073,12 +1073,99 @@ export function isValidFrequencyInput(value) {
 const isStr = (v, max = 2000) => typeof v === 'string' && v.length <= max;
 const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
 const isBlob = (v) => typeof Blob !== 'undefined' && v instanceof Blob;
+/* ISO timestamp written by Wheekly (`new Date().toISOString()`). Import must
+   not trust an arbitrary truthy value: `createdAt: {}` breaks sorting, and a
+   string like "hier" ends up printed verbatim. */
+const isStamp = (v) => typeof v === 'string' && v.length <= 40 && !Number.isNaN(Date.parse(v));
+
+/** Stores a backup may carry, in export order. Shared with the import check. */
+export const BACKUP_STORES = ['pigs', 'weights', 'tasks', 'logs', 'symptoms', 'photos', 'treatments', 'visits', 'appointments'];
+
+/** Care icon names offered by the task form. */
+export const TASK_ICONS = ['heart', 'pill', 'scissors', 'basket', 'home', 'note', 'leaf', 'scale', 'camera', 'receipt'];
+
+/**
+ * Repair the cross-store references of an imported snapshot instead of
+ * refusing the whole file: a care task pointing at a Chon that no longer
+ * exists would be invisible everywhere, and a treatment or visit linked to an
+ * unknown concern would lose its link silently. Mirrors deletePig (prune
+ * pigIds, archive when the list empties) and deleteSymptom (detach
+ * symptomId/concernId). Pure; returns a new snapshot plus repair counts.
+ */
+export function repairSnapshotRefs(snapshot = {}, now = new Date().toISOString()) {
+  const out = { ...snapshot };
+  const repairs = { tasks: 0, archived: 0, concerns: 0, links: 0 };
+  const pigIds = new Set((Array.isArray(out.pigs) ? out.pigs : []).map((p) => p && p.id).filter(Boolean));
+  const concernIds = new Set((Array.isArray(out.symptoms) ? out.symptoms : []).map((s) => s && s.id).filter(Boolean));
+  const taskIds = new Set((Array.isArray(out.tasks) ? out.tasks : []).map((x) => x && x.id).filter(Boolean));
+  const visitIds = new Set((Array.isArray(out.visits) ? out.visits : []).map((v) => v && v.id).filter(Boolean));
+
+  out.tasks = (Array.isArray(out.tasks) ? out.tasks : []).map((task) => {
+    if (!task || typeof task !== 'object') return task;
+    const next = { ...task };
+    if (Array.isArray(next.pigIds)) {
+      const kept = next.pigIds.filter((id) => pigIds.has(id));
+      if (kept.length !== next.pigIds.length) {
+        repairs.tasks += 1;
+        next.pigIds = kept;
+        if (!kept.length && next.scope === 'pigs' && !next.archivedAt) {
+          next.archivedAt = now;
+          repairs.archived += 1;
+        }
+      }
+    }
+    if (next.concernId != null && !concernIds.has(next.concernId)) {
+      next.concernId = null;
+      repairs.concerns += 1;
+    }
+    return next;
+  });
+
+  out.treatments = (Array.isArray(out.treatments) ? out.treatments : []).map((x) => {
+    if (!x || typeof x !== 'object') return x;
+    let next = x;
+    if (next.symptomId != null && !concernIds.has(next.symptomId)) {
+      next = { ...next, symptomId: null }; repairs.concerns += 1;
+    }
+    if (next.taskId != null && !taskIds.has(next.taskId)) {
+      next = { ...next, taskId: null }; repairs.links += 1;
+    }
+    return next;
+  });
+
+  out.visits = (Array.isArray(out.visits) ? out.visits : []).map((v) => {
+    if (!v || typeof v !== 'object') return v;
+    if (v.symptomId != null && !concernIds.has(v.symptomId)) { repairs.concerns += 1; return { ...v, symptomId: null }; }
+    return v;
+  });
+
+  out.appointments = (Array.isArray(out.appointments) ? out.appointments : []).map((a) => {
+    if (!a || typeof a !== 'object') return a;
+    let next = a;
+    if (next.concernId != null && !concernIds.has(next.concernId)) {
+      next = { ...next, concernId: null }; repairs.concerns += 1;
+    }
+    if (next.visitId != null && !visitIds.has(next.visitId)) {
+      next = { ...next, visitId: null }; repairs.links += 1;
+    }
+    return next;
+  });
+
+  return { snapshot: out, repairs };
+}
+
+/** True when repairSnapshotRefs actually changed something. */
+export function hasRepairs(repairs = {}) {
+  return Object.values(repairs).some((n) => Number(n) > 0);
+}
 
 /**
  * Structural check of a v2 snapshot before it touches IndexedDB. Returns a
  * list of plain-English problems; an empty list means the backup is usable.
- * Deliberately does NOT check cross-store references: a log may legitimately
- * outlive its task (delete "keep history").
+ * Ids must be unique inside each store: the import writes rows with `put`, so
+ * a duplicate id would silently drop the first row. Cross-store references
+ * are repaired by repairSnapshotRefs *before* this check; a log still
+ * legitimately outlives its task.
  */
 export function validateSnapshot(snapshot = {}) {
   const errors = [];
@@ -1104,6 +1191,7 @@ export function validateSnapshot(snapshot = {}) {
     if (!isValidId(w.pigId)) add('weights', i, 'invalid_pig_id');
     if (!isNum(w.grams) || w.grams < 1 || w.grams > 10000) add('weights', i, 'weight_range');
     if (!isValidISODate(w.at)) add('weights', i, 'invalid_date');
+    if (w.createdAt != null && !isStamp(w.createdAt)) add('weights', i, 'invalid_created_at');
   });
 
   rows('tasks').forEach((t, i) => {
@@ -1116,6 +1204,10 @@ export function validateSnapshot(snapshot = {}) {
     if (t.firstDue != null && !isValidISODate(t.firstDue)) add('tasks', i, 'invalid_first_due');
     if (!t.every || !['day', 'week', 'month'].includes(t.every.unit) || !isNum(t.every.n)) add('tasks', i, 'invalid_frequency');
     if (t.concernId != null && !isValidId(t.concernId)) add('tasks', i, 'invalid_concern_id');
+    /* A truthy archivedAt hides the task from every screen for good. */
+    if (t.archivedAt != null && !isStamp(t.archivedAt)) add('tasks', i, 'invalid_archived_at');
+    if (t.paused != null && typeof t.paused !== 'boolean') add('tasks', i, 'invalid_paused');
+    if (t.icon != null && !TASK_ICONS.includes(t.icon)) add('tasks', i, 'invalid_icon');
   });
 
   rows('logs').forEach((l, i) => {
@@ -1124,6 +1216,7 @@ export function validateSnapshot(snapshot = {}) {
     if (!isValidId(l.taskId)) add('logs', i, 'invalid_task_id');
     if (l.pigId != null && !isValidId(l.pigId)) add('logs', i, 'invalid_pig_id');
     if (!isValidISODate(l.date)) add('logs', i, 'invalid_date');
+    if (l.createdAt != null && !isStamp(l.createdAt)) add('logs', i, 'invalid_created_at');
   });
 
   rows('symptoms').forEach((s, i) => {
@@ -1132,6 +1225,10 @@ export function validateSnapshot(snapshot = {}) {
     if (!isValidId(s.pigId)) add('symptoms', i, 'invalid_pig_id');
     if (!isStr(s.title, 120) || !s.title.trim()) add('symptoms', i, 'missing_title');
     if (!isValidISODate(s.startDate)) add('symptoms', i, 'invalid_start_date');
+    /* `date` is the pre-v3 name and still a fallback in views; it must not
+       print "Invalid Date" when it is present. */
+    if (s.date != null && !isValidISODate(s.date)) add('symptoms', i, 'invalid_date');
+    if (s.resolvedAt != null && !isValidISODate(String(s.resolvedAt).slice(0, 10))) add('symptoms', i, 'invalid_resolved_at');
     if (!['open', 'resolved'].includes(s.status)) add('symptoms', i, 'invalid_status');
     if (s.notes != null && !isStr(s.notes, 1200)) add('symptoms', i, 'invalid_notes');
   });
@@ -1139,7 +1236,7 @@ export function validateSnapshot(snapshot = {}) {
   rows('photos').forEach((p, i) => {
     if (!p || typeof p !== 'object') return add('photos', i, 'not_object');
     if (!isValidId(p.id)) add('photos', i, 'invalid_id');
-    if (!isValidId(p.symptomId)) add('photos', i, 'invalid symptomId');
+    if (!isValidId(p.symptomId)) add('photos', i, 'invalid_symptom_id');
     if (!isValidISODate(p.takenAt)) add('photos', i, 'invalid_date');
     if (!isBlob(p.blob)) add('photos', i, 'not_image');
     if (p.note != null && !isStr(p.note, 500)) add('photos', i, 'invalid_note');
@@ -1161,6 +1258,8 @@ export function validateSnapshot(snapshot = {}) {
     if (!TREATMENT_STATUSES.includes(x.status)) add('treatments', i, 'invalid_status');
     if (x.notes != null && !isStr(x.notes, TREATMENT_LIMITS.notes)) add('treatments', i, 'invalid_notes');
     if (x.taskId != null && !isValidId(x.taskId)) add('treatments', i, 'invalid_task_id');
+    if (x.remind != null && typeof x.remind !== 'boolean') add('treatments', i, 'invalid_remind');
+    if (x.createdAt != null && !isStamp(x.createdAt)) add('treatments', i, 'invalid_created_at');
     if (x.doses != null) {
       if (!Array.isArray(x.doses) || x.doses.length > MAX_DOSES) add('treatments', i, 'invalid_doses');
       else if (x.doses.some((d) => !d || !isValidISODate(d.date) || typeof d.at !== 'string')) add('treatments', i, 'invalid_doses');
@@ -1176,6 +1275,7 @@ export function validateSnapshot(snapshot = {}) {
     if (v.symptomId != null && !isValidId(v.symptomId)) add('visits', i, 'invalid_symptom_id');
     if (v.cost != null && !isNum(v.cost)) add('visits', i, 'invalid_cost');
     if (v.invoice != null && !isBlob(v.invoice)) add('visits', i, 'not_image');
+    if (v.createdAt != null && !isStamp(v.createdAt)) add('visits', i, 'invalid_created_at');
   });
 
   rows('appointments').forEach((a, i) => {
@@ -1190,7 +1290,19 @@ export function validateSnapshot(snapshot = {}) {
     if (a.notes != null && !isStr(a.notes, APPOINTMENT_LIMITS.notes)) add('appointments', i, 'invalid_notes');
     if (a.concernId != null && !isValidId(a.concernId)) add('appointments', i, 'invalid_concern_id');
     if (a.visitId != null && !isValidId(a.visitId)) add('appointments', i, 'invalid_visit_id');
+    if (a.createdAt != null && !isStamp(a.createdAt)) add('appointments', i, 'invalid_created_at');
+    if (a.doneAt != null && !isStamp(a.doneAt)) add('appointments', i, 'invalid_created_at');
   });
+
+  /* Last: ids must be unique per store, or `put` silently overwrites. */
+  for (const name of BACKUP_STORES) {
+    const seen = new Set();
+    rows(name).forEach((row, i) => {
+      if (!row || typeof row !== 'object') return;
+      if (seen.has(row.id)) add(name, i, 'duplicate_id');
+      else seen.add(row.id);
+    });
+  }
 
   return errors;
 }

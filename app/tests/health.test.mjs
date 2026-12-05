@@ -225,7 +225,8 @@ test('the app version ships the v3 schema and the treatments store', () => {
   assert.match(db, /treatments: \{ keyPath: 'id', indexes: \[\['pigId'\], \['symptomId'\]\] \}/);
   assert.match(db, /dropDoneTreatmentRows/);
   const backup = read('js', 'backup.js');
-  assert.match(backup, /app: 'wheekly', version: [3-9]+, exportedAt/);
+  /* The export now names the live schema instead of a hard-coded number. */
+  assert.match(backup, /version: DB_VERSION/);
   assert.match(backup, /migrateSnapshotToV4/);
 });
 
