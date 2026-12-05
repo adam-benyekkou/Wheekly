@@ -329,8 +329,12 @@ test('an appointment without a time is an all-day event, alarm at 9 am Paris in 
   assert.equal(event.time, null);
   const ics = buildICS([event], { now: new Date('2026-12-04T10:00:00Z') });
   assert.match(ics, /DTSTART;VALUE=DATE:20261220/);
-  /* RFC 5545 requires an absolute TRIGGER in UTC (08:00Z = 9 am CET). */
-  assert.match(ics, /TRIGGER;VALUE=DATE-TIME:20261220T080000Z/);
+  /* 9 am is the person's local morning, not a fixed instant: for a DATE
+     start the relative trigger counts from local midnight (RFC 5545 §3.8.6.3),
+     so it rings at 09:00 in every timezone and on both sides of a DST change.
+     The old 08:00Z drifted to 10 am in summer — this test used to pin it. */
+  assert.match(ics, /TRIGGER;RELATED=START:PT9H/);
+  assert.doesNotMatch(ics, /VALUE=DATE-TIME:/);
 });
 
 test('undated, past, done and cancelled appointments never leave the phone', () => {

@@ -310,11 +310,15 @@ function vevent(event, alarm) {
   if (event.description) lines.push(`DESCRIPTION:${escapeText(event.description)}`);
   if (event.rrule) lines.push(`RRULE:${event.rrule}`);
   if (event.alarm !== false && alarm !== false) {
-    /* All-day rows ring at 9 am; a timed appointment one hour before. */
+    /* All-day rows ring at 9 am; a timed appointment one hour before.
+       RFC 5545 §3.8.6.3: for a DATE start, a relative trigger counts from
+       midnight *in the reader's own timezone*. `PT9H` therefore means 9 am
+       local everywhere — same hour in Paris, London or New York, and on both
+       sides of a daylight-saving change. A fixed `...T080000Z` was 10 am in
+       Paris all summer; Google Calendar reads this relative form as 9 am on
+       the event's own day, which is exactly what the sheet promises. */
     lines.push('BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${escapeText(event.summary)}`,
-      /* RFC 5545 §3.8.6.3: an absolute trigger MUST be UTC. 9 am Paris is
-         08:00Z in winter; a floating value is rejected by strict clients. */
-      timed ? 'TRIGGER:-PT1H' : `TRIGGER;VALUE=DATE-TIME:${icsDate(event.start)}T080000Z`, 'END:VALARM');
+      timed ? 'TRIGGER:-PT1H' : 'TRIGGER;RELATED=START:PT9H', 'END:VALARM');
   }
   lines.push('END:VEVENT');
   return lines;
