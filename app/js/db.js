@@ -112,10 +112,14 @@ export async function recentWeightsByPig() {
   return recentWeights || new Map();
 }
 
+const writeHooks = [];
+/** Called after any write commits: the undo offer dies with the next write. */
+export function onDbWrite(fn) { writeHooks.push(fn); }
 function announce(name) {
   /* Any write invalidates the derived rows: never serve a stale badge. */
   careCache = null;
   if (name === 'weights') invalidateRecentWeights();
+  for (const hook of writeHooks) { try { hook(name); } catch { /* never break a write */ } }
   try { if (tabBus) tabBus.postMessage({ type: 'write', store: name }); } catch { /* channel closed */ }
 }
 /** Another tab wrote: drop the memoised care rows before redrawing. */

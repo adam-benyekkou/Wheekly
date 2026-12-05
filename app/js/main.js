@@ -107,6 +107,9 @@ function refreshVisitConcerns(form) {
 }
 
 export async function route() {
+  /* Changing screen drops an earlier "Annuler": it belonged to the screen
+     the deletion happened on. */
+  actions.undoOnNavigate();
   closeSheet();
   revokeUrls();
   const parts = parseRoute();

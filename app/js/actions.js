@@ -3,9 +3,9 @@
    Each public action is wrapped by `guarded`, so a failed IndexedDB write
    (quota, blocked transaction) always ends in one clear toast instead of a
    silent no-op. Labels are translated; the text a person typed is not. */
-import { db, getPigs, STORES, careRowFor, careRows, defaultTasks } from './db.js';
+import { db, getPigs, STORES, careRowFor, careRows, defaultTasks, onDbWrite } from './db.js';
 import { esc } from './text.js';
-import { toast, openSheet, closeSheet, compressImage, emit, uid, confirmSheet, guarded, sheetHead, pigAvatar } from './ui.js';
+import { toast, openSheet, closeSheet, compressImage, emit, uid, confirmSheet, guarded, sheetHead, pigAvatar, hideToast, reportError } from './ui.js';
 import { pigFormHTML, taskFormHTML, symptomFormHTML, checkinFormHTML, visitFormHTML, weightFormHTML, treatmentFormHTML, appointmentFormHTML, addVetoSheetHTML } from './forms.js';
 import { todayISO, normalizeEvery, isValidISODate, isValidTime, isValidId, isValidFrequencyInput, taskEvery, everyLabel, fmtDate, fmtGrams, weightGuard, taskTitle, treatmentStatus, treatmentEnd, tasksForConcern, APPOINTMENT_LIMITS, addDose, removeDose, doseProgress, latestLog, changedFields } from './model.js';
 import { renderWeighFeedback, renderWeighToday, refreshWeigh } from './views/weigh.js';
@@ -16,6 +16,69 @@ import { buildICS, calendarEvents, taskCalendarEvent, treatmentCalendarEvent, ap
 
 export const refresh = () => emit('wheekly:refresh');
 const badge = () => emit('wheekly:badge');
+
+/* ------------------------------------------------------------------ */
+/* undo a deletion                                                     */
+/* ------------------------------------------------------------------ */
+/* A snapshot is taken before the write, then restored in ONE transaction:
+   nothing comes back half-way. The offer lives ten seconds, and dies on the
+   next write or on the next screen change. */
+const UNDO_MS = 10000;
+let pendingUndo = null;
+
+export function cancelPendingUndo() {
+  if (!pendingUndo) return false;
+  clearTimeout(pendingUndo.timer);
+  pendingUndo = null;
+  return true;
+}
+
+/** A screen change after the deletion's own redraw drops the offer. */
+export function undoOnNavigate() {
+  if (pendingUndo && Date.now() - pendingUndo.at > 1000) {
+    cancelPendingUndo();
+    hideToast();
+  }
+}
+
+function armUndo(stores, message) {
+  cancelPendingUndo();
+  const entry = { stores, at: Date.now(), timer: null };
+  entry.timer = setTimeout(() => {
+    if (pendingUndo === entry) { pendingUndo = null; hideToast(); }
+  }, UNDO_MS);
+  pendingUndo = entry;
+  toast(message, { action: t('undo.label'), timeout: UNDO_MS, onAction: () => runPendingUndo() });
+}
+
+async function applyStores(stores) {
+  const names = Object.keys(stores).filter((name) => stores[name] && stores[name].length);
+  if (!names.length) return;
+  await db.transaction(names, 'readwrite', (s) => {
+    for (const name of names) for (const row of stores[name]) s[name].put(row);
+  });
+}
+
+/** Restore the last deletion. False when expired, cancelled or failed. */
+export async function runPendingUndo() {
+  const entry = pendingUndo;
+  if (!entry) return false;
+  pendingUndo = null;
+  clearTimeout(entry.timer);
+  try {
+    await applyStores(entry.stores);
+  } catch (err) {
+    reportError(err, t('error.generic'));
+    return false;
+  }
+  toast(t('toast.undo_restored'));
+  await refresh();
+  badge();
+  return true;
+}
+
+/* Any write after the deletion makes the offer stale. */
+onDbWrite(() => { if (pendingUndo) cancelPendingUndo(); });
 
 /* ------------------------------------------------------------------ */
 /* field-level writes (two tabs, one record)                           */
@@ -133,6 +196,13 @@ export async function removePig(pigId, basket = null) {
   const appointments = await db.all('appointments');
   const gone = appointments.filter((a) => a.pigId === pigId);
   const detached = appointments.filter((a) => a.pigId !== pigId && a.concernId && deadConcerns.has(a.concernId));
+  /* Everything this write removes or rewrites, as it stands now: the undo
+     puts these exact rows back, nothing else. */
+  const snapshot = {
+    pigs: [pig], weights, visits, symptoms, photos, logs, treatments,
+    tasks: [...tasks.values()],
+    appointments: [...gone, ...detached],
+  };
   await db.transaction(['pigs', 'weights', 'visits', 'symptoms', 'photos', 'logs', 'tasks', 'treatments', 'appointments'], 'readwrite', (s) => {
     s.pigs.delete(pigId);
     weights.forEach((w) => s.weights.delete(w.id));
@@ -151,6 +221,7 @@ export async function removePig(pigId, basket = null) {
       s.tasks.put(next);
     });
   });
+  armUndo(snapshot, t('toast.pig_removed'));
   return pig;
 }
 
@@ -177,7 +248,6 @@ export async function deletePig(pigId) {
     if (!ok) return;
     await removePig(pigId, basket);
     closeSheet(true);
-    toast(t('toast.pig_deleted', { name: pig.name }));
     location.hash = '#/pigs';
     await refresh();
   }, t('error.generic'));
@@ -619,6 +689,7 @@ export async function removeSymptom(symptomId) {
   const tasks = (await db.all('tasks')).filter((x) => x.concernId === symptomId);
   const visits = (await db.all('visits')).filter((v) => v.symptomId === symptomId);
   const appointments = (await db.all('appointments')).filter((a) => a.concernId === symptomId);
+  const snapshot = { symptoms: [symptom], photos, treatments, tasks, visits, appointments };
   await db.transaction(['symptoms', 'photos', 'treatments', 'tasks', 'visits', 'appointments'], 'readwrite', (s) => {
     s.symptoms.delete(symptomId);
     photos.forEach((p) => s.photos.delete(p.id));
@@ -629,6 +700,7 @@ export async function removeSymptom(symptomId) {
     visits.forEach((v) => s.visits.put({ ...v, symptomId: null }));
     appointments.forEach((a) => s.appointments.put({ ...a, concernId: null }));
   });
+  armUndo(snapshot, t('toast.dossier_deleted'));
   return symptom;
 }
 
@@ -646,7 +718,6 @@ export async function deleteSymptom(symptomId) {
     if (!ok) return;
     await removeSymptom(symptomId);
     closeSheet(true);
-    toast(t('toast.dossier_deleted'));
     location.hash = `#/pig/${symptom.pigId}/photos`;
     await refresh();
   }, t('error.generic'));
@@ -804,6 +875,20 @@ export async function toggleTreatmentDone(treatmentId) {
   }, t('error.generic'));
 }
 
+/** Remove one treatment (and archive its reminder), undoable. */
+export async function removeTreatment(treatmentId) {
+  const treatment = await db.get('treatments', treatmentId);
+  if (!treatment) return null;
+  const task = treatment.taskId ? await db.get('tasks', treatment.taskId) : null;
+  const snapshot = { treatments: [treatment], tasks: task ? [task] : [] };
+  await db.transaction(['treatments', 'tasks'], 'readwrite', (s) => {
+    s.treatments.delete(treatmentId);
+    if (task) s.tasks.put({ ...task, archivedAt: task.archivedAt || new Date().toISOString() });
+  });
+  armUndo(snapshot, t('toast.treatment_deleted'));
+  return treatment;
+}
+
 export async function deleteTreatment(treatmentId) {
   const treatment = await db.get('treatments', treatmentId);
   if (!treatment) return;
@@ -815,13 +900,8 @@ export async function deleteTreatment(treatmentId) {
   });
   if (!ok) return;
   await guarded(async () => {
-    const task = treatment.taskId ? await db.get('tasks', treatment.taskId) : null;
-    await db.transaction(['treatments', 'tasks'], 'readwrite', (s) => {
-      s.treatments.delete(treatmentId);
-      if (task) s.tasks.put({ ...task, archivedAt: task.archivedAt || new Date().toISOString() });
-    });
+    await removeTreatment(treatmentId);
     closeSheet(true);
-    toast(t('toast.treatment_deleted'));
     await refresh();
     badge();
   }, t('error.generic'));
@@ -946,6 +1026,15 @@ export async function saveVisit(form) {
   }, t('error.generic'));
 }
 
+/** Remove one visit, undoable. */
+export async function removeVisit(visitId) {
+  const visit = await db.get('visits', visitId);
+  if (!visit) return null;
+  await db.del('visits', visitId);
+  armUndo({ visits: [visit] }, t('toast.visit_deleted'));
+  return visit;
+}
+
 export async function deleteVisit(visitId, pigId) {
   const ok = await confirmSheet({
     title: t('confirm.delete_visit_title'),
@@ -955,9 +1044,8 @@ export async function deleteVisit(visitId, pigId) {
   });
   if (!ok) return;
   await guarded(async () => {
-    await db.del('visits', visitId);
+    await removeVisit(visitId);
     closeSheet(true);
-    toast(t('toast.visit_deleted'));
     await refresh();
   }, t('error.generic'));
 }
@@ -1082,6 +1170,15 @@ export async function cancelAppointment(appointmentId) {
   }, t('error.generic'));
 }
 
+/** Remove one appointment, undoable. */
+export async function removeAppointment(appointmentId) {
+  const appointment = await db.get('appointments', appointmentId);
+  if (!appointment) return null;
+  await db.del('appointments', appointmentId);
+  armUndo({ appointments: [appointment] }, t('appt.deleted'));
+  return appointment;
+}
+
 export async function deleteAppointment(appointmentId) {
   const ok = await confirmSheet({
     title: t('form.appointment.delete'),
@@ -1092,9 +1189,8 @@ export async function deleteAppointment(appointmentId) {
   });
   if (!ok) return;
   await guarded(async () => {
-    await db.del('appointments', appointmentId);
+    await removeAppointment(appointmentId);
     closeSheet(true);
-    toast(t('appt.deleted'));
     await refresh();
   }, t('error.generic'));
 }
