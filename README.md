@@ -1,23 +1,23 @@
 # Wheekly
 
-A gentle weekly weigh-in / health log PWA for guinea pigs — Android-first.
+A gentle weekly weigh-in / health log PWA for guinea pigs. Local-first: no account, no server, no tracking.
 
-**Landing page: [https://adam-benyekkou.github.io/Wheekly/](https://adam-benyekkou.github.io/Wheekly/)**
+**Landing page: [https://adam-benyekkou.github.io/Wheekly/](https://adam-benyekkou.github.io/Wheekly/)** (English, with a French version at [/fr/](https://adam-benyekkou.github.io/Wheekly/fr/))
 
 **App (PWA, installable): [https://adam-benyekkou.github.io/Wheekly/app/](https://adam-benyekkou.github.io/Wheekly/app/)**
 
-Works offline, your data stays on your device. On Android: open the link in Chrome → menu → Install app.
+Works offline, your data stays on your device. On Android: open the link in Chrome, then menu, Install app.
 
 ## Features
 
-- **Weight trends** — weekly weigh-ins charted per pig, so small drops get noticed early
-- **Multi-pig shared log** — one household log for all your guinea pigs
-- **Vet PDF export** — hand your vet a clean summary instead of scrolled screenshots
-- **Reminders** — a quiet nudge on weigh-in day, no streak-shaming
+- **Weight trends** — weigh-ins charted per pig, so small drops get noticed early
+- **Care** — routines with any frequency, for one pig or the whole household
+- **Health concerns** — free notes, photos side by side, and treatments with their doses
+- **Vet** — appointments, visits, bills, and a clean PDF for the consultation
+- **Calendar and backup** — an .ics export, and one backup file (ZIP, photos included)
+- **Several pigs, five palettes, dark mode** — the whole app in French and English
 
-## Roadmap
-
-PWA beta → Android app.
+Wheekly is free and stays free: it is a log, not a vet, and it never asks for an email.
 
 ## Contact
 
