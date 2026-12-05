@@ -2,7 +2,7 @@
    "What do I do right now?" answered by the screen itself: the headline is the
    next care task, the button under it is the gesture, and everything else —
    the other tasks, the herd, a weight note — sits behind it in hairlines. */
-import { db, getPigs, careRows, weightsFor } from '../db.js';
+import { db, getPigs, careRows, weightsByPig } from '../db.js';
 import { esc } from '../text.js';
 import { icon, pigAvatar, faceSvg } from '../ui.js';
 import {
@@ -207,7 +207,9 @@ export async function viewHome() {
   }
 
   const today = todayISO();
-  const [rows, appointments, treatments] = await Promise.all([careRows(), db.all('appointments'), db.all('treatments')]);
+  const [rows, appointments, treatments, byPig] = await Promise.all([
+    careRows(), db.all('appointments'), db.all('treatments'), weightsByPig(),
+  ]);
   const groups = groupCareRows(rows.filter((r) => !r.task.archivedAt));
   const attention = attentionGroups(groups);
   const heroCareGroup = nextCareGroup(groups);
@@ -215,7 +217,7 @@ export async function viewHome() {
   const alerts = [];
   const weighDue = [];
   for (const pig of pigs) {
-    const pts = await weightsFor(pig.id);
+    const pts = byPig.get(pig.id) || [];
     const alert = weightDropAlert(pts);
     if (alert) alerts.push({ pig, alert });
     const sum = weightSummary(pts);

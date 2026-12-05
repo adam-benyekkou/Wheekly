@@ -1,7 +1,7 @@
 /* Wheekly — views/weigh.js
    One hand, one number: pick the pig (a tap only selects), type the grams,
    then press the one button in the thumb zone. Nothing is saved by accident. */
-import { db, getPigs, weightsFor } from '../db.js';
+import { db, getPigs, weightsFor, weightsByPig } from '../db.js';
 import { esc } from '../text.js';
 import { icon, pigAvatar, $, deltaChip, weightChart, alertBlock } from '../ui.js';
 import { weightSummary, weightDropAlert, fmtGrams, fmtDate, fmtShort, todayISO } from '../model.js';
@@ -55,7 +55,8 @@ export async function viewWeigh() {
   const params = new URLSearchParams((location.hash.split('?')[1]) || '');
   const wanted = params.get('pig') || '';
   const sums = {};
-  for (const p of pigs) sums[p.id] = weightSummary(await weightsFor(p.id));
+  const byPig = await weightsByPig();
+  for (const p of pigs) sums[p.id] = weightSummary(byPig.get(p.id) || []);
   const selected = pigs.find((p) => p.id === wanted) || pigs[0];
   /* Came from a Chon's page (?pig=): the screen is already for that Chon,
      so the picker is not asked again. Without a pig, the usual row shows. */
@@ -141,7 +142,8 @@ export async function renderWeighFeedback(pigId) {
 export async function choosePig(pigId) {
   const pigs = await getPigs();
   const sums = {};
-  for (const p of pigs) sums[p.id] = weightSummary(await weightsFor(p.id));
+  const byPig = await weightsByPig();
+  for (const p of pigs) sums[p.id] = weightSummary(byPig.get(p.id) || []);
   selectWeighPig(pigId, pigs, sums);
 }
 
@@ -151,7 +153,8 @@ export async function refreshWeigh() {
   const params = new URLSearchParams((location.hash.split('?')[1]) || '');
   const wanted = params.get('pig') || '';
   const sums = {};
-  for (const p of pigs) sums[p.id] = weightSummary(await weightsFor(p.id));
+  const byPig = await weightsByPig();
+  for (const p of pigs) sums[p.id] = weightSummary(byPig.get(p.id) || []);
   const current = selectedWeighPig() || wanted || (pigs[0] && pigs[0].id);
   const box = $('.pig-choose');
   if (box) {

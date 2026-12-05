@@ -55,9 +55,14 @@ let dbPromise = null;
 const tabBus = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('wheekly') : null;
 /* Node's channel keeps the test process alive; no-op in a browser. */
 try { if (tabBus && tabBus.unref) tabBus.unref(); } catch { /* older engines */ }
+let careCache = null;
 function announce(name) {
+  /* Any write invalidates the derived rows: never serve a stale badge. */
+  careCache = null;
   try { if (tabBus) tabBus.postMessage({ type: 'write', store: name }); } catch { /* channel closed */ }
 }
+/** Another tab wrote: drop the memoised care rows before redrawing. */
+export function invalidateCareCache() { careCache = null; }
 
 function createSchema(idb) {
   for (const [name, def] of Object.entries(STORES)) {
@@ -242,12 +247,37 @@ export async function getPigs() {
   return pigs.sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)));
 }
 
+/**
+ * Every Chon's weigh-ins in one read, sorted oldest → newest per Chon.
+ * One `getAll` instead of one index query per Chon: at 50 Chons the Home
+ * screen used to run 50 serial IndexedDB requests.
+ */
+export async function weightsByPig() {
+  const all = await db.all('weights');
+  const map = new Map();
+  for (const w of all) {
+    if (!w || !w.pigId) continue;
+    if (!map.has(w.pigId)) map.set(w.pigId, []);
+    map.get(w.pigId).push(w);
+  }
+  for (const list of map.values()) {
+    list.sort((a, b) => (a.at === b.at ? String(a.createdAt).localeCompare(String(b.createdAt)) : String(a.at).localeCompare(String(b.at))));
+  }
+  return map;
+}
+
 export async function weightsFor(pigId) {
   const list = await db.byIndex('weights', 'pigId', pigId);
   return list.sort((a, b) => (a.at === b.at ? String(a.createdAt).localeCompare(String(b.createdAt)) : a.at.localeCompare(b.at)));
 }
 
 export async function careRows(includeArchived = false) {
+  /* One navigation asks for the same rows from the badge, the tabs and the
+     view. A 250 ms memo (invalidated by every write) turns ~15 full scans per
+     screen into 5. Reads are pure, so sharing them is safe. */
+  if (careCache && careCache.include === includeArchived && Date.now() - careCache.at < 250) {
+    return careCache.rows;
+  }
   const [pigs, tasks, logs, treatments, symptoms] = await Promise.all([
     db.all('pigs'), db.all('tasks'), db.all('logs'), db.all('treatments'), db.all('symptoms'),
   ]);
@@ -262,7 +292,9 @@ export async function careRows(includeArchived = false) {
   }
   /* A reminder created for a treatment disappears with it: the linked task
      is filtered at read time, so no other care row is touched. */
-  return dropDoneTreatmentRows(rows, treatments, todayISO());
+  const out = dropDoneTreatmentRows(rows, treatments, todayISO());
+  careCache = { at: Date.now(), include: includeArchived, rows: out };
+  return out;
 }
 
 /** Recompute a single row after a check-in, for an in-place DOM update. */

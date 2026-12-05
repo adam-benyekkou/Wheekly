@@ -1,5 +1,5 @@
 /* Wheekly — views/pigs.js */
-import { getPigs, weightsFor } from '../db.js';
+import { getPigs, weightsByPig } from '../db.js';
 import { esc } from '../text.js';
 import { icon, pigAvatar, pageHead } from '../ui.js';
 import { weightSummary, fmtGrams, fmtShort } from '../model.js';
@@ -9,9 +9,10 @@ import { t } from '../i18n/index.js';
    and nothing at all about weight until a first weigh-in exists. */
 export async function viewPigs() {
   const pigs = await getPigs();
+  const byPig = await weightsByPig();
   const rows = [];
   for (const pig of pigs) {
-    const pts = await weightsFor(pig.id);
+    const pts = byPig.get(pig.id) || [];
     const sum = weightSummary(pts);
     const meta = sum.latest ? `${fmtGrams(sum.latest.grams)} g` : '';
     const last = sum.latest

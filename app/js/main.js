@@ -1,6 +1,6 @@
 /* Wheekly — main.js
    Boot, router and event wiring. */
-import { dbOpen, seedDefaults, careRows, getPigs } from './db.js';
+import { dbOpen, seedDefaults, careRows, getPigs, invalidateCareCache } from './db.js';
 import { everyTitle, isValidFrequencyInput, groupCareRows, attentionGroups, treatmentRecap, visitConcerns } from './model.js';
 import { $, $$, icon, toast, closeSheet, trapSheetTab, revokeUrls, compressImage, blobURL, emit, on } from './ui.js';
 import { viewHome } from './views/home.js';
@@ -8,7 +8,7 @@ import { viewPigs } from './views/pigs.js';
 import { viewPig } from './views/pig.js';
 import { viewPigPhotos, viewSymptom } from './views/photos.js';
 import { viewWeigh, renderWeighToday, refreshWeigh, choosePig, selectedWeighPig } from './views/weigh.js';
-import { viewCare } from './views/care.js';
+import { viewCare, toggleCareGroup } from './views/care.js';
 import { viewVet, applyVetFilter } from './views/vet.js';
 import { viewSettings } from './views/settings.js';
 import * as actions from './actions.js';
@@ -236,12 +236,7 @@ document.addEventListener('click', async (e) => {
       case 'complete-care-group': await actions.completeCareGroup(id.task); return;
       case 'toggle-care-group': {
         const block = target.closest('[data-group-block]');
-        const kids = block && block.querySelector('.care-children');
-        if (!kids) return;
-        const open = kids.hidden;
-        kids.hidden = !open;
-        block.classList.toggle('open', open);
-        target.setAttribute('aria-expanded', String(open));
+        await toggleCareGroup(block, target);
         return;
       }
       case 'open-symptom-form': await actions.openSymptomForm(id.pig || ''); return;
@@ -459,6 +454,7 @@ on('wheekly:badge', () => refreshBadge());
 let staleFromOtherTab = false;
 let otherTabTimer = null;
 function otherTabWrote() {
+  invalidateCareCache();
   const root = document.getElementById('modal-root');
   if (root && root.classList.contains('open')) { staleFromOtherTab = true; return; }
   clearTimeout(otherTabTimer);

@@ -86,7 +86,7 @@ export function careGroupHTML(group, opts = {}) {
   const faces = pending.slice(0, 3).map((r) => pigAvatar({ name: r.pigName, photo: r.pigPhoto }, 'xs')).join('');
   const extra = pending.length > 3 ? `<span class="avatar xs more" aria-hidden="true">+${pending.length - 3}</span>` : '';
   const id = `care-kids-${esc(task.id)}`;
-  return `<div class="care-block" data-group-block="${esc(task.id)}">
+  return `<div class="care-block" data-group-block="${esc(task.id)}" data-compact="${opts.compact ? '1' : '0'}">
     <div class="care-row care-group-row ${group.state === 'overdue' ? 'overdue' : ''}">
       <div class="care-body">
         <button type="button" class="care-main" data-action="toggle-care-group" data-task="${esc(task.id)}"
@@ -102,11 +102,40 @@ export function careGroupHTML(group, opts = {}) {
         ${due.length ? `<button class="btn soft sm group-done" type="button" data-action="complete-care-group" data-task="${esc(task.id)}" aria-label="${esc(t('care.done_for_all_aria', { name: title, names }))}">${esc(t('care.done_for_all'))}</button>` : ''}
       </div>
     </div>
-    <div class="care-children" id="${id}" hidden>
-      ${pending.map((row) => careRowHTML(row, opts)).join('')}
-      ${doneToday.length ? `<p class="care-done-note tiny muted">${esc(t('care.done_today_names', { names: doneToday.map((r) => r.pigName).sort((a, b) => a.localeCompare(b)).join(', ') }))}</p>` : ''}
-    </div>
+    <div class="care-children" id="${id}" hidden data-lazy="1"></div>
   </div>`;
+}
+
+/**
+ * The rows hidden under a folded group. They are built only when the group is
+ * opened: rendering 10 tasks × 50 Chons up front meant 500 lines in the DOM of
+ * a screen that shows 10. Same markup, same order as before.
+ */
+export function careGroupChildrenHTML(group, opts = {}) {
+  if (!group) return '';
+  const due = group.due || [];
+  const pending = due.length ? due : group.rows;
+  const doneToday = group.doneToday || [];
+  return `${pending.map((row) => careRowHTML(row, opts)).join('')}
+    ${doneToday.length ? `<p class="care-done-note tiny muted">${esc(t('care.done_today_names', { names: doneToday.map((r) => r.pigName).sort((a, b) => a.localeCompare(b)).join(', ') }))}</p>` : ''}`;
+}
+
+/** Open/close one folded group, rendering its children the first time only. */
+export async function toggleCareGroup(block, button) {
+  const kids = block && block.querySelector('.care-children');
+  if (!kids) return;
+  if (!kids.dataset.rendered) {
+    const taskId = block.dataset.groupBlock;
+    const groups = await currentGroups();
+    const group = groups.find((g) => g.task.id === taskId);
+    /* Keep the parent's variant: Home folds compact rows, Care full ones. */
+    kids.innerHTML = careGroupChildrenHTML(group, { compact: block.dataset.compact === '1' });
+    kids.dataset.rendered = '1';
+  }
+  const open = kids.hidden;
+  kids.hidden = !open;
+  block.classList.toggle('open', open);
+  if (button) button.setAttribute('aria-expanded', String(open));
 }
 
 /** Replace one care row in place after a check-in — no scroll, no re-route. */
