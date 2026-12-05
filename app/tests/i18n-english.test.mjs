@@ -98,7 +98,7 @@ test('the static shell ships English first', () => {
 test('the manifest, the offline page and the service worker are English', () => {
   const manifest = JSON.parse(read('manifest.webmanifest'));
   assert.equal(manifest.lang, 'en');
-  assert.match(manifest.name, /guinea pigs/);
+  assert.equal(manifest.name, 'Wheekly', 'the native splash shows the brand alone');
   assert.match(manifest.description, /weigh-ins/);
   assert.deepEqual(manifest.shortcuts.map((s) => s.name), ['Weigh', 'Care']);
   assert.doesNotMatch(JSON.stringify(manifest), /Peser|Soins|carnet|pesées/);
