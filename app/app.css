@@ -873,13 +873,18 @@ hr.sep{border:0;border-top:1px solid var(--rule);margin:var(--s4) 0}
 .dossier-foot .tiny{font-size:var(--fs-label);color:var(--text-soft)}
 
 /* ---------- today ---------- */
-.start-card{text-align:center;padding:var(--s7) var(--s5)}
-.start-card h2{margin-top:var(--s3)}
-.start-card p{font-size:var(--fs-meta)}
 .empty-art.big{width:76px;height:76px;background:var(--accent-soft);color:var(--accent-soft-ink)}
 .empty-art.big svg{width:36px;height:36px}
-/* the first-launch face: the brand itself, at a size where the eyes read */
-.start-face{width:76px;height:76px;margin:0 auto var(--s2);display:block}
+/* First launch: one face, one sentence, one 60 px gesture. Operate, not a
+   card grid — nothing to scroll for, nothing to compare. */
+.onboarding{max-width:34ch;margin:var(--s6) auto 0;display:flex;flex-direction:column;align-items:stretch;gap:var(--s3);min-width:0}
+.onboarding .onb-mark{width:76px;height:76px;flex:0 0 auto;align-self:flex-start}
+.onboarding .onb-face{width:100%;height:100%;display:block}
+.onb-title{margin:0;font-size:var(--fs-h1);letter-spacing:-.02em;text-wrap:pretty;min-width:0;max-width:100%;overflow-wrap:break-word}
+.onb-lede{margin:0;font-size:var(--fs-body);color:var(--text-soft);min-width:0;max-width:100%;overflow-wrap:break-word}
+.onb-cta{width:100%}
+.onb-keeps{margin:var(--s1) 0 0;font-size:var(--fs-meta);color:var(--text-soft)}
+.onb-restore{margin:0}
 .about-mark{width:24px;height:24px;display:inline-block;vertical-align:-6px;margin-right:var(--s1)}
 .calm-card{display:flex;align-items:center;gap:var(--s4);padding:var(--s4) var(--s5);background:var(--surface-alt);border:0;flex-wrap:wrap}
 .calm-card .empty-art{margin:0;flex:0 0 auto}

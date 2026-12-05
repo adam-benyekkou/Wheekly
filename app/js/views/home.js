@@ -4,7 +4,7 @@
    the other tasks, the herd, a weight note — sits behind it in hairlines. */
 import { db, getPigs, careRows, recentWeightsByPig } from '../db.js';
 import { esc } from '../text.js';
-import { icon, pigAvatar, faceSvg } from '../ui.js';
+import { icon, pigAvatar } from '../ui.js';
 import {
   weightSummary, weightDropAlert, fmtGrams, fmtDate, fmtShort, daysBetween, todayISO,
   groupCareRows, nextCareGroup, attentionGroups, careLabel, taskTitle,
@@ -13,6 +13,7 @@ import {
 import { t } from '../i18n/index.js';
 import { everyText, careGroupHTML } from './care.js';
 import { calmTodayCard } from '../empty-state.js';
+import { onboardingHTML } from './onboarding.js';
 
 const WEIGH_AFTER_DAYS = 7;
 /* A backup is suggested every 30 days — a rhythm, not a reproach. Snoozing
@@ -195,16 +196,7 @@ function pigCard(pig) {
 export async function viewHome() {
   const pigs = await getPigs();
 
-  if (!pigs.length) {
-    return `<h1>${esc(t('home.start_title'))}</h1>
-    <div class="card start-card mt-16">
-      ${faceSvg('start-face')}
-      <p class="muted">${esc(t('home.start_body'))}</p>
-      <button class="btn block" data-action="open-pig-form">${icon('plus')} ${esc(t('home.add_first_pig'))}</button>
-      <p class="tiny muted center mt-10"><button class="link-plain" type="button" data-action="pick-import">${esc(t('home.restore'))}</button></p>
-      <p class="tiny muted center mt-14">${esc(t('home.start_foot'))}</p>
-    </div>`;
-  }
+  if (!pigs.length) return onboardingHTML();
 
   const today = todayISO();
   const [rows, appointments, treatments, byPig] = await Promise.all([
