@@ -1,6 +1,6 @@
 /* Wheekly — main.js
    Boot, router and event wiring. */
-import { dbOpen, seedDefaults, careRows, getPigs, invalidateCareCache } from './db.js';
+import { dbOpen, seedDefaults, careRows, getPigs, invalidateCareCache, recentWeightsByPig } from './db.js';
 import { stampDay, everyTitle, isValidFrequencyInput, groupCareRows, attentionGroups, treatmentRecap, visitConcerns } from './model.js';
 import { $, $$, icon, toast, closeSheet, trapSheetTab, revokeUrls, compressImage, blobURL, emit, on, leaveSheetForReload } from './ui.js';
 import { viewHome } from './views/home.js';
@@ -520,6 +520,9 @@ async function startApp() {
   }
   await route();
   renderWeighToday();
+  /* Warm the Home weight summary once the first screen is painted: the next
+     navigation then never scans every weigh-in. */
+  setTimeout(() => { recentWeightsByPig().catch(() => {}); }, 0);
 }
 
 async function boot() {

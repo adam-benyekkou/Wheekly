@@ -58,9 +58,64 @@ const tabBus = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('w
 /* Node's channel keeps the test process alive; no-op in a browser. */
 try { if (tabBus && tabBus.unref) tabBus.unref(); } catch { /* older engines */ }
 let careCache = null;
+/* Home only needs the last weigh-in and the 7–14-day alert window. Keeping a
+   small derived map means its navigation never scans 3 000 weigh-ins; a
+   weight write rebuilds it in the background, off the critical path. */
+let recentWeights = null;
+let recentWeightsLoad = null;
+let recentSeq = 0;
+const RECENT_WEIGHT_DAYS = 30;
+
+function buildRecentWeights(gen) {
+  return db.all('weights').then((all) => {
+    const map = new Map();
+    for (const row of all) {
+      if (!row || !row.pigId || !row.at) continue;
+      if (!map.has(row.pigId)) map.set(row.pigId, []);
+      map.get(row.pigId).push(row);
+    }
+    for (const [pigId, list] of map) {
+      list.sort((a, b) => (a.at === b.at
+        ? String(a.createdAt).localeCompare(String(b.createdAt))
+        : String(a.at).localeCompare(String(b.at))));
+      const last = list[list.length - 1];
+      const since = new Date(`${String(last.at).slice(0, 10)}T00:00:00Z`).getTime() - RECENT_WEIGHT_DAYS * 86400000;
+      map.set(pigId, list.filter((p) => new Date(`${String(p.at).slice(0, 10)}T00:00:00Z`).getTime() >= since));
+    }
+    /* A build that started before a newer write must never win. */
+    if (gen === recentSeq) recentWeights = map;
+    return map;
+  });
+}
+
+function startRecentBuild() {
+  const gen = recentSeq;
+  const task = buildRecentWeights(gen)
+    .catch(() => {})
+    .finally(() => { if (recentWeightsLoad === task) recentWeightsLoad = null; });
+  recentWeightsLoad = task;
+  return task;
+}
+
+function invalidateRecentWeights() {
+  recentWeights = null;
+  recentSeq += 1;
+  recentWeightsLoad = null;
+  startRecentBuild();
+}
+
+/** Last weigh-in + the 30-day window, per Chon. Home only. */
+export async function recentWeightsByPig() {
+  if (recentWeights) return recentWeights;
+  const task = recentWeightsLoad || startRecentBuild();
+  await task;
+  return recentWeights || new Map();
+}
+
 function announce(name) {
   /* Any write invalidates the derived rows: never serve a stale badge. */
   careCache = null;
+  if (name === 'weights') invalidateRecentWeights();
   try { if (tabBus) tabBus.postMessage({ type: 'write', store: name }); } catch { /* channel closed */ }
 }
 /** Another tab wrote: drop the memoised care rows before redrawing. */
