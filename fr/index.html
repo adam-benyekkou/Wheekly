@@ -6,7 +6,7 @@
 <title>Wheekly, un carnet de santé tranquille pour les cochons d’Inde</title>
 <meta name="description" content="Wheekly garde les pesées de tes cochons d’Inde, leurs soins, leurs traitements, leurs photos et leurs visites véto dans un seul carnet, avec un PDF pour le vétérinaire et une sauvegarde à toi. Gratuit, sans compte, sans traqueur : tout reste sur ton téléphone.">
 <meta name="theme-color" content="#FDF7F0">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self'; style-src 'self'; script-src 'self'; font-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self'; style-src 'self'; script-src 'self'; font-src 'self'; connect-src 'self'; form-action 'none'; base-uri 'none'">
 <link rel="canonical" href="https://adam-benyekkou.github.io/Wheekly/fr/">
 <link rel="alternate" hreflang="en" href="https://adam-benyekkou.github.io/Wheekly/">
 <link rel="alternate" hreflang="fr" href="https://adam-benyekkou.github.io/Wheekly/fr/">
@@ -16,9 +16,11 @@
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://adam-benyekkou.github.io/Wheekly/fr/">
 <meta property="og:locale" content="fr_FR">
-<meta property="og:locale:alternate" content="en_GB">
-<meta property="og:image" content="https://adam-benyekkou.github.io/Wheekly/app/icons/icon-512.png">
-<meta name="twitter:card" content="summary">
+<meta property="og:locale:alternate" content="en_US">
+<meta property="og:image" content="https://adam-benyekkou.github.io/Wheekly/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="../app/icons/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="../app/icons/favicon-32.png" sizes="32x32" type="image/png">
 <link rel="apple-touch-icon" href="../app/icons/apple-touch-icon.png">
@@ -27,140 +29,155 @@
 </head>
 <body data-base="../">
 
-<header>
-  <div class="wrap nav">
-    <a class="brand" href="#top"><span class="brand-mark" aria-hidden="true"></span>Wheekly</a>
-    <nav class="nav-links" aria-label="Principale">
-      <a class="nav-link" href="#why">Pourquoi Wheekly</a>
-      <a class="nav-link" href="#what">Ce qu’il fait</a>
-      <span class="lang"><a href="../" hreflang="en" lang="en" data-lang="en">EN</a><span aria-hidden="true">/</span><a href="./" hreflang="fr" lang="fr" aria-current="page" data-lang="fr">FR</a></span>
-    </nav>
+<a class="skip" href="#main">Aller au contenu</a>
+
+<header class="site-head">
+  <div class="wrap">
+    <a class="brand" href="#top" aria-label="Wheekly">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="13.6" fill="var(--pig-soft)" stroke="var(--pig-ink)" stroke-width="2.2"/><g fill="var(--pig-accent)" opacity=".55"><ellipse cx="8.4" cy="18.6" rx="2.2" ry="1.5"/><ellipse cx="23.6" cy="18.6" rx="2.2" ry="1.5"/></g><circle cx="11.7" cy="14" r="2.35" fill="var(--pig-ink)"/><circle cx="20.3" cy="14" r="2.35" fill="var(--pig-ink)"/><path fill="var(--pig-ink)" d="M16 20.4c-1.5 0-2.5.4-2.5 1 0 .5 1.1 1.2 2.5 1.2s2.5-.7 2.5-1.2c0-.6-1-1-2.5-1Z"/><path d="M16 22.8v1.4M16 24.2c-.7.9-1.6.9-2 .2M16 24.2c.7.9 1.6.9 2 .2" fill="none" stroke="var(--pig-ink)" stroke-width="1.3" stroke-linecap="round"/></svg>
+      <span>Wheekly</span>
+    </a>
+    <div class="head-end">
+      <a class="head-link" href="#what">Ce qu’il fait</a>
+      <a class="head-link" href="#why">Pourquoi Wheekly</a>
+      <span class="lang"><a href="../" hreflang="en" lang="en" data-lang="en">EN</a><a href="./" hreflang="fr" lang="fr" aria-current="page" data-lang="fr">FR</a></span>
+    </div>
   </div>
 </header>
 
-<main id="top">
+<main id="main">
 
-  <!-- HERO -->
-  <section class="hero">
-    <div class="wrap hero-grid">
-      <div>
-        <p class="eyebrow">Pour les gens qui vivent avec des cochons d’Inde</p>
-        <h1>Un carnet tranquille qui suit tes Chons au fil des semaines.</h1>
-        <p class="lede">Une pesée prend dix secondes. Les soins, les traitements, les photos et les visites véto restent au même endroit, semaine après semaine. Rien à installer depuis un magasin, rien à créer.</p>
-        <div class="cta-row">
-          <a class="btn" href="../app/">Ouvrir l’app</a>
-          <a class="btn btn-ghost" href="#what">Voir ce qu’il fait</a>
-        </div>
-        <p class="micro">Gratuit, sans compte, sans publicité et sans traqueur. Fonctionne hors ligne et s’installe depuis le navigateur.</p>
+<section class="hero" id="top">
+  <div class="wrap">
+    <div class="hero-head">
+      <p class="kicker">Pour les gens qui vivent avec des cochons d’Inde</p>
+      <h1>Un carnet tranquille qui suit tes Chons au fil des semaines.</h1>
+      <p class="lede">Une pesée prend dix secondes. Les soins, les traitements, les photos et les visites véto restent au même endroit, semaine après semaine. Rien à installer depuis un magasin, rien à créer.</p>
+      <div class="cta">
+        <a class="btn" href="../app/">Ouvrir l’app</a>
+        <a class="link-quiet" href="#what">Voir ce qu’il fait</a>
       </div>
+      <p class="micro">Gratuit, sans compte, sans publicité et sans traqueur. Fonctionne hors ligne et s’installe depuis le navigateur.</p>
+    </div>
+    <figure class="shot">
+      <img src="../shots/home-fr.webp" alt="L’écran Aujourd’hui de Wheekly : le prochain soin à faire, puis les trois Chons et leur dernier poids." width="720" height="1600" fetchpriority="high" decoding="async">
+    </figure>
+  </div>
+</section>
 
-      <div class="phone-stage">
-        <div class="phone">
-          <img src="../shots/weight-fr.webp" alt="Wheekly sur un téléphone : la page d’un Chon, sa dernière pesée à 1 068 g et la courbe de ses neuf dernières pesées." width="720" height="1600" fetchpriority="high" decoding="async">
-        </div>
+<section class="proof" id="what">
+  <div class="wrap">
+    <h2 class="proof-title">Ce qu’il fait, concrètement.</h2>
+    <div class="proof-row">
+      <div class="prose">
+        <h3>Les pesées et leur courbe</h3>
+        <p>Chaque Chon a sa page : une pesée après l’autre, dessinées en courbe, avec le dernier poids et le dernier écart. Aucun poids cible à atteindre, parce que ce qui compte c’est la direction sur les semaines.</p>
+        <p>Si un Chon perd beaucoup en une ou deux semaines, l’app le signale simplement. Elle n’appelle jamais ça un diagnostic.</p>
       </div>
+      <figure class="shot">
+        <img src="../shots/weight-fr.webp" alt="La page d’un Chon dans Wheekly : sa dernière pesée à 1 068 g et la courbe de ses neuf dernières pesées." width="720" height="1600" loading="lazy" decoding="async">
+      </figure>
     </div>
-  </section>
-
-  <!-- POURQUOI -->
-  <section class="why band" id="why">
-    <div class="wrap narrow">
-      <h2>Pourquoi Wheekly</h2>
-      <p>Wheekly est gratuit, et le restera. Il est simplement là pour t’aider à ne rien laisser passer, une pesée, un soin, un traitement, un rendez-vous. <strong>Ton carnet reste sur ton téléphone</strong>, et il est à toi.</p>
+    <div class="proof-row flip">
+      <div class="prose">
+        <h3>Les soins, à ton rythme</h3>
+        <p>Griffes, vitamine C, nettoyage de la cage : quelques bases sont déjà là. Ajoute les tiennes avec la fréquence que tu veux, d’un jour à plusieurs mois, pour un Chon ou pour toute la maison.</p>
+      </div>
+      <figure class="shot">
+        <img src="../shots/care-fr.webp" alt="L’écran Soins de Wheekly : les griffes ont neuf jours de retard, le nettoyage de la cage arrive, chacun avec un geste pour le marquer fait." width="720" height="1600" loading="lazy" decoding="async">
+      </figure>
     </div>
-  </section>
+  </div>
 
-  <!-- CE QU'IL FAIT -->
-  <section id="what">
-    <div class="wrap">
-      <h2>Ce qu’il fait, concrètement.</h2>
-      <div class="cards">
+  <div class="wrap">
+    <div class="features">
 
-        <div class="card">
-          <div class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 17 9 11 13 15 21 7"/><polyline points="15 7 21 7 21 13"/></svg></div>
-          <h3>Les pesées et leur courbe</h3>
-          <p>Chaque Chon a sa page : une pesée après l’autre, dessinées en courbe, avec le dernier poids et le dernier écart. Aucun poids cible à atteindre, parce que ce qui compte c’est la direction sur les semaines.</p>
-          <p class="extra">Si un Chon perd beaucoup en une ou deux semaines, l’app le signale simplement. Elle n’appelle jamais ça un diagnostic.</p>
-        </div>
-
-        <div class="card">
-          <div class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg></div>
-          <h3>Les soins, à ton rythme</h3>
-          <p>Griffes, vitamine C, nettoyage de la cage : quelques bases sont déjà là. Ajoute les tiennes avec la fréquence que tu veux, d’un jour à plusieurs mois, pour un Chon ou pour toute la maison.</p>
-        </div>
-
-        <div class="card">
-          <div class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5A2.5 2.5 0 0 1 5.5 6h1.2l1.1-1.7A1.5 1.5 0 0 1 9.1 3.6h5.8a1.5 1.5 0 0 1 1.3.7L17.3 6h1.2A2.5 2.5 0 0 1 21 8.5v9A2.5 2.5 0 0 1 18.5 20h-13A2.5 2.5 0 0 1 3 17.5z"/><circle cx="12" cy="13" r="3.6"/></svg></div>
+      <div class="feature">
+        <svg class="ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5A2.5 2.5 0 0 1 5.5 6h1.2l1.1-1.7A1.5 1.5 0 0 1 9.1 3.6h5.8a1.5 1.5 0 0 1 1.3.7L17.3 6h1.2A2.5 2.5 0 0 1 21 8.5v9A2.5 2.5 0 0 1 18.5 20h-13A2.5 2.5 0 0 1 3 17.5z"/><circle cx="12" cy="13" r="3.6"/></svg>
+        <div>
           <h3>Les soucis, les photos et les traitements</h3>
           <p>Note une boule, une tache ou une griffure, ajoute une photo, et compare les images côte à côte au fil des jours. Un traitement garde ses dates, ses prises et un rappel discret.</p>
-          <p class="extra">Les prises, c’est toi qui les écris : l’app ne suggère jamais un médicament ni une dose.</p>
+          <p>Les prises, c’est toi qui les écris : l’app ne suggère jamais un médicament ni une dose.</p>
         </div>
+      </div>
 
-        <div class="card">
-          <div class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><polyline points="14 3 14 8 19 8"/><line x1="9" y1="13" x2="15" y2="13"/><line x1="9" y1="17" x2="13" y2="17"/></svg></div>
+      <div class="feature">
+        <svg class="ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><polyline points="14 3 14 8 19 8"/><line x1="9" y1="13" x2="15" y2="13"/><line x1="9" y1="17" x2="13" y2="17"/></svg>
+        <div>
           <h3>Les rendez-vous, les visites et les factures</h3>
           <p>Garde le prochain rendez-vous, avec ou sans date. Après la visite, note ce qui a été dit et la facture. Quand tu en as besoin, un PDF donne au vétérinaire la vue d’ensemble.</p>
         </div>
+      </div>
 
-        <div class="card">
-          <div class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1z"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M12 12v5m-2.5-2.5h5"/></svg></div>
+      <div class="feature">
+        <svg class="ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1z"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M12 12v5m-2.5-2.5h5"/></svg>
+        <div>
           <h3>Calendrier et sauvegarde</h3>
           <p>Envoie les soins, les traitements et les rendez-vous dans ton propre calendrier, en un fichier .ics. Et garde tout dans une seule sauvegarde, photos comprises, là où tu ranges ce qui compte.</p>
         </div>
+      </div>
 
-        <div class="card">
-          <div class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="6" r="2.2"/><circle cx="16" cy="6" r="2.2"/><path d="M12 8.4c-3.1 0-5.6 2.9-5.6 6.4 0 2.9 2.1 4.9 5.6 4.9s5.6-2 5.6-4.9c0-3.5-2.5-6.4-5.6-6.4Z"/></svg></div>
+      <div class="feature">
+        <svg class="ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="6" r="2.2"/><circle cx="16" cy="6" r="2.2"/><path d="M12 8.4c-3.1 0-5.6 2.9-5.6 6.4 0 2.9 2.1 4.9 5.6 4.9s5.6-2 5.6-4.9c0-3.5-2.5-6.4-5.6-6.4Z"/></svg>
+        <div>
           <h3>Plusieurs Chons, en français ou en anglais</h3>
           <p>Un carnet pour toute la famille et une page par Chon. Cinq palettes de couleurs, dont une sombre, et toute l’app en français ou en anglais.</p>
         </div>
-
       </div>
 
-      <div class="trust">
-        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10.5" width="16" height="10" rx="2.4"/><path d="M8 10.5V7.8a4 4 0 0 1 8 0v2.7"/></svg>
-        <span>Ni compte, ni serveur à nous, ni traqueur : ce que tu écris ne quitte pas ton appareil, sauf si tu l’exportes toi-même.</span>
-      </div>
     </div>
-  </section>
 
-  <!-- SUR TON TÉLÉPHONE -->
-  <section class="band">
-    <div class="wrap">
-      <div class="pair">
-        <div class="phone-stage">
-          <div class="phone">
-            <img src="../shots/vet-fr.webp" alt="L’onglet Véto de Wheekly : un rendez-vous dans trois jours à 14 h 30, avec l’option de l’ajouter au calendrier, et un second encore sans date." width="720" height="1600" loading="lazy" decoding="async">
-          </div>
-        </div>
-        <div>
-          <h2>Tout reste sur ton téléphone.</h2>
-          <p>Wheekly tourne dans ton navigateur et garde son carnet dans le stockage du navigateur, sur cet appareil. Aucune inscription, rien n’est envoyé.</p>
-          <div class="facts">
-            <div class="fact"><b>·</b><span>Fonctionne hors ligne une fois la page ouverte : l’app est gardée et s’ouvre en mode avion.</span></div>
-            <div class="fact"><b>·</b><span>S’installe depuis le navigateur, sur Android, iPhone ou ordinateur, et s’ouvre comme n’importe quelle app.</span></div>
-            <div class="fact"><b>·</b><span>Pas d’e-mail, pas de liste de diffusion, pas de cookie pour quelqu’un d’autre.</span></div>
-            <div class="fact"><b>·</b><span>Ta sauvegarde est un seul fichier, que tu ranges où tu veux.</span></div>
-          </div>
-        </div>
-      </div>
-    </div>
-  </section>
+    <p class="trust">
+      <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10.5" width="16" height="10" rx="2.4"/><path d="M8 10.5V7.8a4 4 0 0 1 8 0v2.7"/></svg>
+      <span>Ni compte, ni serveur à nous, ni traqueur : ce que tu écris ne quitte pas ton appareil, sauf si tu l’exportes toi-même.</span>
+    </p>
+  </div>
+</section>
 
-  <!-- JOIN -->
-  <section class="join" id="join">
-    <div class="wrap narrow">
-      <h2>Une question, une idée, une photo de Chon ?</h2>
-      <p class="sub">Pas de formulaire, pas de liste de diffusion. Passe dire bonjour, on lit tout.</p>
-      <a class="btn btn-ghost" href="https://www.reddit.com/r/guineapigs/" rel="noopener">Join us on r/guineapigs</a>
+<section class="why" id="why">
+  <div class="wrap">
+    <h2>Pourquoi Wheekly</h2>
+    <p>Wheekly est gratuit, et le restera. Il est simplement là pour t’aider à ne rien laisser passer, une pesée, un soin, un traitement, un rendez-vous. <strong>Ton carnet reste sur ton téléphone</strong>, et il est à toi.</p>
+  </div>
+</section>
+
+<section class="keep">
+  <div class="wrap">
+    <div>
+      <h2>Tout reste sur ton téléphone.</h2>
+      <p>Wheekly tourne dans ton navigateur et garde son carnet dans le stockage du navigateur, sur cet appareil. Aucune inscription, rien n’est envoyé.</p>
+      <ul class="facts">
+        <li>Fonctionne hors ligne une fois la page ouverte : l’app est gardée et s’ouvre en mode avion.</li>
+        <li>S’installe depuis le navigateur, sur Android, iPhone ou ordinateur, et s’ouvre comme n’importe quelle app.</li>
+        <li>Pas d’e-mail, pas de liste de diffusion, pas de cookie pour quelqu’un d’autre.</li>
+        <li>Ta sauvegarde est un seul fichier, que tu ranges où tu veux.</li>
+      </ul>
     </div>
-  </section>
+    <figure class="shot">
+      <img src="../shots/vet-fr.webp" alt="L’onglet Véto de Wheekly : un rendez-vous dans trois jours à 14 h 30, avec l’option de l’ajouter au calendrier." width="720" height="1600" loading="lazy" decoding="async">
+    </figure>
+  </div>
+</section>
+
+<section class="join" id="join">
+  <div class="wrap">
+    <h2>Une question, une idée, une photo de Chon ?</h2>
+    <p>Pas de formulaire, pas de liste de diffusion. Passe dire bonjour, on lit tout.</p>
+    <a class="link-quiet" href="https://www.reddit.com/r/guineapigs/" rel="noopener">Rejoins-nous sur r/guineapigs</a>
+  </div>
+</section>
 
 </main>
 
-<footer>
-  <div class="wrap foot">
-    <span class="vet-note">Wheekly est un carnet, pas un vétérinaire : il ne pose aucun diagnostic et ne remplace pas ton vétérinaire.</span>
-    <span>© 2026 Wheekly · fait par des gens qui vivent avec des cochons d’Inde</span>
+<footer class="site-foot">
+  <div class="wrap">
+    <p>Wheekly est un carnet, pas un vétérinaire : il ne pose aucun diagnostic et ne remplace pas ton vétérinaire.</p>
+    <nav aria-label="Wheekly">
+      <a href="../app/">Ouvrir l’app</a>
+      <span class="foot-sep" aria-hidden="true">·</span>
+      <span class="foot-langs"><a href="../" hreflang="en" lang="en" data-lang="en">English</a><span aria-hidden="true">/</span><a href="./" hreflang="fr" lang="fr" aria-current="page" data-lang="fr">Français</a></span>
+    </nav>
+    <p class="foot-credit">© 2026 Wheekly · fait par des gens qui vivent avec des cochons d’Inde</p>
   </div>
 </footer>
 

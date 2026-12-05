@@ -6,7 +6,7 @@
 <title>Wheekly, a calm health log for guinea pigs</title>
 <meta name="description" content="Wheekly keeps your guinea pigs' weigh-ins, care, treatments, photos and vet visits in one quiet log, with a PDF for the vet and a backup you keep. Free, no account, no tracking: everything stays on your phone.">
 <meta name="theme-color" content="#FDF7F0">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self'; style-src 'self'; script-src 'self'; font-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self'; style-src 'self'; script-src 'self'; font-src 'self'; connect-src 'self'; form-action 'none'; base-uri 'none'">
 <link rel="canonical" href="https://adam-benyekkou.github.io/Wheekly/">
 <link rel="alternate" hreflang="en" href="https://adam-benyekkou.github.io/Wheekly/">
 <link rel="alternate" hreflang="fr" href="https://adam-benyekkou.github.io/Wheekly/fr/">
@@ -15,10 +15,12 @@
 <meta property="og:description" content="Weigh-ins and their curve, care, treatments, photos and vet visits, all in one quiet log on your phone. Free, no account, no tracking.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://adam-benyekkou.github.io/Wheekly/">
-<meta property="og:locale" content="en_GB">
+<meta property="og:locale" content="en_US">
 <meta property="og:locale:alternate" content="fr_FR">
-<meta property="og:image" content="https://adam-benyekkou.github.io/Wheekly/app/icons/icon-512.png">
-<meta name="twitter:card" content="summary">
+<meta property="og:image" content="https://adam-benyekkou.github.io/Wheekly/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="./app/icons/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="./app/icons/favicon-32.png" sizes="32x32" type="image/png">
 <link rel="apple-touch-icon" href="./app/icons/apple-touch-icon.png">
@@ -27,140 +29,155 @@
 </head>
 <body>
 
-<header>
-  <div class="wrap nav">
-    <a class="brand" href="#top"><span class="brand-mark" aria-hidden="true"></span>Wheekly</a>
-    <nav class="nav-links" aria-label="Main">
-      <a class="nav-link" href="#why">Why Wheekly</a>
-      <a class="nav-link" href="#what">What it does</a>
-      <span class="lang"><a href="./" hreflang="en" lang="en" aria-current="page" data-lang="en">EN</a><span aria-hidden="true">/</span><a href="./fr/" hreflang="fr" lang="fr" data-lang="fr">FR</a></span>
-    </nav>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="site-head">
+  <div class="wrap">
+    <a class="brand" href="#top" aria-label="Wheekly">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="13.6" fill="var(--pig-soft)" stroke="var(--pig-ink)" stroke-width="2.2"/><g fill="var(--pig-accent)" opacity=".55"><ellipse cx="8.4" cy="18.6" rx="2.2" ry="1.5"/><ellipse cx="23.6" cy="18.6" rx="2.2" ry="1.5"/></g><circle cx="11.7" cy="14" r="2.35" fill="var(--pig-ink)"/><circle cx="20.3" cy="14" r="2.35" fill="var(--pig-ink)"/><path fill="var(--pig-ink)" d="M16 20.4c-1.5 0-2.5.4-2.5 1 0 .5 1.1 1.2 2.5 1.2s2.5-.7 2.5-1.2c0-.6-1-1-2.5-1Z"/><path d="M16 22.8v1.4M16 24.2c-.7.9-1.6.9-2 .2M16 24.2c.7.9 1.6.9 2 .2" fill="none" stroke="var(--pig-ink)" stroke-width="1.3" stroke-linecap="round"/></svg>
+      <span>Wheekly</span>
+    </a>
+    <div class="head-end">
+      <a class="head-link" href="#what">What it does</a>
+      <a class="head-link" href="#why">Why Wheekly</a>
+      <span class="lang"><a href="./" hreflang="en" lang="en" aria-current="page" data-lang="en">EN</a><a href="./fr/" hreflang="fr" lang="fr" data-lang="fr">FR</a></span>
+    </div>
   </div>
 </header>
 
-<main id="top">
+<main id="main">
 
-  <!-- HERO -->
-  <section class="hero">
-    <div class="wrap hero-grid">
-      <div>
-        <p class="eyebrow">For people who live with guinea pigs</p>
-        <h1>A calm health log that keeps up with your guinea pigs.</h1>
-        <p class="lede">A weigh-in takes ten seconds. Care, treatments, photos and vet visits stay in one place, week after week. Nothing to install from a store, nothing to create.</p>
-        <div class="cta-row">
-          <a class="btn" href="./app/">Open the app</a>
-          <a class="btn btn-ghost" href="#what">See what it does</a>
-        </div>
-        <p class="micro">Free, with no account, no ads and no tracking. Works offline and installs from the browser.</p>
+<section class="hero" id="top">
+  <div class="wrap">
+    <div class="hero-head">
+      <p class="kicker">For people who live with guinea pigs</p>
+      <h1>A calm health log that keeps up with your guinea pigs.</h1>
+      <p class="lede">A weigh-in takes ten seconds. Care, treatments, photos and vet visits stay in one place, week after week. Nothing to install from a store, nothing to create.</p>
+      <div class="cta">
+        <a class="btn" href="./app/">Open the app</a>
+        <a class="link-quiet" href="#what">See what it does</a>
       </div>
+      <p class="micro">Free, with no account, no ads and no tracking. Works offline and installs from the browser.</p>
+    </div>
+    <figure class="shot">
+      <img src="./shots/home-en.webp" alt="Wheekly's Today screen: the next care task, then the three pigs and their latest weights." width="720" height="1600" fetchpriority="high" decoding="async">
+    </figure>
+  </div>
+</section>
 
-      <div class="phone-stage">
-        <div class="phone">
-          <img src="./shots/weight-en.webp" alt="Wheekly on a phone: one pig's page, her latest weigh-in at 1,068 grams and the curve of her last nine weigh-ins." width="720" height="1600" fetchpriority="high" decoding="async">
-        </div>
+<section class="proof" id="what">
+  <div class="wrap">
+    <h2 class="proof-title">What it does, concretely.</h2>
+    <div class="proof-row">
+      <div class="prose">
+        <h3>Weigh-ins and their curve</h3>
+        <p>Each pig has a page of their own: one weight after another, drawn as a curve, with the latest figure and the last change. No target weight to chase, because what matters is the direction over the weeks.</p>
+        <p>If a pig loses a lot in a week or two, the app points it out plainly. It never calls it a diagnosis.</p>
       </div>
+      <figure class="shot">
+        <img src="./shots/weight-en.webp" alt="One pig's page in Wheekly: her latest weigh-in at 1,068 grams and the curve of her last nine weigh-ins." width="720" height="1600" loading="lazy" decoding="async">
+      </figure>
     </div>
-  </section>
-
-  <!-- WHY -->
-  <section class="why band" id="why">
-    <div class="wrap narrow">
-      <h2>Why Wheekly</h2>
-      <p>Wheekly is free, and it will stay free. It is simply there to help you miss nothing: a weigh-in, a care, a treatment, an appointment. <strong>Your log stays on your phone</strong>, and it is yours to keep.</p>
+    <div class="proof-row flip">
+      <div class="prose">
+        <h3>Care, at your own rhythm</h3>
+        <p>Nail trims, vitamin C, cage cleaning: a few basics are already there. Add your own with any frequency, from every day to every few months, for one pig or for the whole household.</p>
+      </div>
+      <figure class="shot">
+        <img src="./shots/care-en.webp" alt="Wheekly's Care screen: nail trim is nine days late, cage clean is coming up, each with one tap to mark it done." width="720" height="1600" loading="lazy" decoding="async">
+      </figure>
     </div>
-  </section>
+  </div>
 
-  <!-- WHAT IT DOES -->
-  <section id="what">
-    <div class="wrap">
-      <h2>What it does, concretely.</h2>
-      <div class="cards">
+  <div class="wrap">
+    <div class="features">
 
-        <div class="card">
-          <div class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 17 9 11 13 15 21 7"/><polyline points="15 7 21 7 21 13"/></svg></div>
-          <h3>Weigh-ins and their curve</h3>
-          <p>Each pig has a page of their own: one weight after another, drawn as a curve, with the latest figure and the last change. No target weight to chase, because what matters is the direction over the weeks.</p>
-          <p class="extra">If a pig loses a lot in a week or two, the app points it out plainly. It never calls it a diagnosis.</p>
-        </div>
-
-        <div class="card">
-          <div class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg></div>
-          <h3>Care, at your own rhythm</h3>
-          <p>Nail trims, vitamin C, cage cleaning: a few basics are already there. Add your own with any frequency, from every day to every few months, for one pig or for the whole household.</p>
-        </div>
-
-        <div class="card">
-          <div class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5A2.5 2.5 0 0 1 5.5 6h1.2l1.1-1.7A1.5 1.5 0 0 1 9.1 3.6h5.8a1.5 1.5 0 0 1 1.3.7L17.3 6h1.2A2.5 2.5 0 0 1 21 8.5v9A2.5 2.5 0 0 1 18.5 20h-13A2.5 2.5 0 0 1 3 17.5z"/><circle cx="12" cy="13" r="3.6"/></svg></div>
+      <div class="feature">
+        <svg class="ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5A2.5 2.5 0 0 1 5.5 6h1.2l1.1-1.7A1.5 1.5 0 0 1 9.1 3.6h5.8a1.5 1.5 0 0 1 1.3.7L17.3 6h1.2A2.5 2.5 0 0 1 21 8.5v9A2.5 2.5 0 0 1 18.5 20h-13A2.5 2.5 0 0 1 3 17.5z"/><circle cx="12" cy="13" r="3.6"/></svg>
+        <div>
           <h3>Concerns, photos and treatments</h3>
           <p>Note a lump, a spot or a scratch, add a photo, and compare the pictures side by side over days and weeks. A treatment keeps its dates, its doses and a quiet reminder.</p>
-          <p class="extra">Doses are yours to write: the app never suggests a medicine or a dose.</p>
+          <p>Doses are yours to write: the app never suggests a medicine or a dose.</p>
         </div>
+      </div>
 
-        <div class="card">
-          <div class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><polyline points="14 3 14 8 19 8"/><line x1="9" y1="13" x2="15" y2="13"/><line x1="9" y1="17" x2="13" y2="17"/></svg></div>
+      <div class="feature">
+        <svg class="ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><polyline points="14 3 14 8 19 8"/><line x1="9" y1="13" x2="15" y2="13"/><line x1="9" y1="17" x2="13" y2="17"/></svg>
+        <div>
           <h3>Vet appointments, visits and bills</h3>
           <p>Keep the next appointment, with or without a date. After the visit, write down what was said and the bill. When you need it, one PDF gives the vet the whole picture.</p>
         </div>
+      </div>
 
-        <div class="card">
-          <div class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1z"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M12 12v5m-2.5-2.5h5"/></svg></div>
+      <div class="feature">
+        <svg class="ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1z"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M12 12v5m-2.5-2.5h5"/></svg>
+        <div>
           <h3>Calendar and backup</h3>
           <p>Send care, treatments and appointments to your own calendar as an .ics file. And keep everything in one backup file, photos included, wherever you store what matters.</p>
         </div>
+      </div>
 
-        <div class="card">
-          <div class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="6" r="2.2"/><circle cx="16" cy="6" r="2.2"/><path d="M12 8.4c-3.1 0-5.6 2.9-5.6 6.4 0 2.9 2.1 4.9 5.6 4.9s5.6-2 5.6-4.9c0-3.5-2.5-6.4-5.6-6.4Z"/></svg></div>
+      <div class="feature">
+        <svg class="ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="6" r="2.2"/><circle cx="16" cy="6" r="2.2"/><path d="M12 8.4c-3.1 0-5.6 2.9-5.6 6.4 0 2.9 2.1 4.9 5.6 4.9s5.6-2 5.6-4.9c0-3.5-2.5-6.4-5.6-6.4Z"/></svg>
+        <div>
           <h3>Several pigs, in French or English</h3>
           <p>One log for the whole herd and a page per pig. Five colour palettes, one of them dark, and the whole app in French or in English.</p>
         </div>
-
       </div>
 
-      <div class="trust">
-        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10.5" width="16" height="10" rx="2.4"/><path d="M8 10.5V7.8a4 4 0 0 1 8 0v2.7"/></svg>
-        <span>No account, no server of ours, no tracker: what you write never leaves your device unless you export it yourself.</span>
-      </div>
     </div>
-  </section>
 
-  <!-- ON YOUR PHONE -->
-  <section class="band">
-    <div class="wrap">
-      <div class="pair">
-        <div class="phone-stage">
-          <div class="phone">
-            <img src="./shots/vet-en.webp" alt="The Vet tab in Wheekly: an appointment in three days at 14:30, with the option to add it to the calendar, and a second one still waiting for a date." width="720" height="1600" loading="lazy" decoding="async">
-          </div>
-        </div>
-        <div>
-          <h2>Everything stays on your phone.</h2>
-          <p>Wheekly runs in your browser and keeps its log in the browser's own storage, on this device. There is no sign-up and nothing is uploaded.</p>
-          <div class="facts">
-            <div class="fact"><b>·</b><span>Works offline once the page has loaded: the app is cached and opens in a plane.</span></div>
-            <div class="fact"><b>·</b><span>Installs from the browser, on Android, iPhone or computer, and opens like any other app.</span></div>
-            <div class="fact"><b>·</b><span>No email, no mailing list, no cookie for anyone else.</span></div>
-            <div class="fact"><b>·</b><span>Your backup is a single file you choose where to keep.</span></div>
-          </div>
-        </div>
-      </div>
-    </div>
-  </section>
+    <p class="trust">
+      <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10.5" width="16" height="10" rx="2.4"/><path d="M8 10.5V7.8a4 4 0 0 1 8 0v2.7"/></svg>
+      <span>No account, no server of ours, no tracker: what you write never leaves your device unless you export it yourself.</span>
+    </p>
+  </div>
+</section>
 
-  <!-- JOIN -->
-  <section class="join" id="join">
-    <div class="wrap narrow">
-      <h2>Questions, ideas, guinea pig photos?</h2>
-      <p class="sub">No form, no mailing list. Come and say hello, we read everything.</p>
-      <a class="btn btn-ghost" href="https://www.reddit.com/r/guineapigs/" rel="noopener">Join us on r/guineapigs</a>
+<section class="why" id="why">
+  <div class="wrap">
+    <h2>Why Wheekly</h2>
+    <p>Wheekly is free, and it will stay free. It is simply there to help you miss nothing: a weigh-in, a care, a treatment, an appointment. <strong>Your log stays on your phone</strong>, and it is yours to keep.</p>
+  </div>
+</section>
+
+<section class="keep">
+  <div class="wrap">
+    <div>
+      <h2>Everything stays on your phone.</h2>
+      <p>Wheekly runs in your browser and keeps its log in the browser's own storage, on this device. There is no sign-up and nothing is uploaded.</p>
+      <ul class="facts">
+        <li>Works offline once the page has loaded: the app is cached and opens in a plane.</li>
+        <li>Installs from the browser, on Android, iPhone or computer, and opens like any other app.</li>
+        <li>No email, no mailing list, no cookie for anyone else.</li>
+        <li>Your backup is a single file you choose where to keep.</li>
+      </ul>
     </div>
-  </section>
+    <figure class="shot">
+      <img src="./shots/vet-en.webp" alt="The Vet tab in Wheekly: an appointment in three days at 14:30, with the option to add it to the calendar." width="720" height="1600" loading="lazy" decoding="async">
+    </figure>
+  </div>
+</section>
+
+<section class="join" id="join">
+  <div class="wrap">
+    <h2>Questions, ideas, guinea pig photos?</h2>
+    <p>No form, no mailing list. Come and say hello, we read everything.</p>
+    <a class="link-quiet" href="https://www.reddit.com/r/guineapigs/" rel="noopener">Join us on r/guineapigs</a>
+  </div>
+</section>
 
 </main>
 
-<footer>
-  <div class="wrap foot">
-    <span class="vet-note">Wheekly is a notebook, not a vet: it does not diagnose anything and does not replace your veterinarian.</span>
-    <span>© 2026 Wheekly · made by guinea pig people</span>
+<footer class="site-foot">
+  <div class="wrap">
+    <p>Wheekly is a notebook, not a vet: it does not diagnose anything and does not replace your veterinarian.</p>
+    <nav aria-label="Wheekly">
+      <a href="./app/">Open the app</a>
+      <span class="foot-sep" aria-hidden="true">·</span>
+      <span class="foot-langs"><a href="./" hreflang="en" lang="en" aria-current="page" data-lang="en">English</a><span aria-hidden="true">/</span><a href="./fr/" hreflang="fr" lang="fr" data-lang="fr">Français</a></span>
+    </nav>
+    <p class="foot-credit">© 2026 Wheekly · made by guinea pig people</p>
   </div>
 </footer>
 
