@@ -1,7 +1,7 @@
 /* Wheekly — ui.js
    DOM helpers, icons, sheets, toast, image compression. No data access. */
 import { esc } from './text.js';
-import { fmtGrams, fmtShort, fmtDate, uid } from './model.js';
+import { fmtGrams, fmtShort, fmtDate, uid, formSnapshot } from './model.js';
 import { t, num } from './i18n/index.js';
 
 export { esc };
@@ -242,6 +242,11 @@ export function openSheet(html, label = t('sheet.dialog')) {
       <div class="sheet-grip"></div>${html}</div>`;
   root.classList.add('open');
   document.body.style.overflow = 'hidden';
+  /* Remember, per form, the values it opened with: a save can then write only
+     the fields the person actually changed (two tabs, one record). */
+  for (const form of root.querySelectorAll('form')) {
+    form.__initial = formSnapshot([...new FormData(form).entries()]);
+  }
   root.addEventListener('input', () => { sheetDirty = true; });
   root.addEventListener('change', () => { sheetDirty = true; });
   enableSheetDrag(root.querySelector('.sheet'));

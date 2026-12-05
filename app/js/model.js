@@ -242,6 +242,40 @@ export function latestLog(logs = []) {
   return best;
 }
 
+/* ------------------------------------------------------------------ */
+/* form snapshots — write only what the person changed                 */
+/* ------------------------------------------------------------------ */
+/**
+ * Plain image of a form's named values: Map(name -> array of values, in
+ * order). Values are kept as they are (strings, or the File object of a file
+ * input), so a comparison is a comparison of identity.
+ */
+export function formSnapshot(entries = []) {
+  const map = new Map();
+  for (const [name, value] of entries) {
+    if (!map.has(name)) map.set(name, []);
+    map.get(name).push(value === undefined ? null : value);
+  }
+  return map;
+}
+
+/**
+ * Names of the inputs whose value differs from the snapshot taken when the
+ * sheet opened. A save writes only those fields; a field the person never
+ * touched is left to whatever another tab wrote.
+ */
+export function changedFields(before, entries = []) {
+  const now = formSnapshot(entries);
+  const names = new Set([...before.keys(), ...now.keys()]);
+  const out = new Set();
+  for (const name of names) {
+    const was = before.get(name) || [];
+    const is = now.get(name) || [];
+    if (was.length !== is.length || was.some((v, i) => v !== is[i])) out.add(name);
+  }
+  return out;
+}
+
 /** Human label for a care row ("3 jours de retard", "À faire aujourd'hui", …). */
 export function careLabel(row, lang = getLocale()) {
   if (row.state === 'paused') return t('care.paused_label', {}, lang);

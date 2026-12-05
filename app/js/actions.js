@@ -7,7 +7,7 @@ import { db, getPigs, STORES, careRowFor, careRows, defaultTasks } from './db.js
 import { esc } from './text.js';
 import { toast, openSheet, closeSheet, compressImage, emit, uid, confirmSheet, guarded, sheetHead, pigAvatar } from './ui.js';
 import { pigFormHTML, taskFormHTML, symptomFormHTML, checkinFormHTML, visitFormHTML, weightFormHTML, treatmentFormHTML, appointmentFormHTML, addVetoSheetHTML } from './forms.js';
-import { todayISO, normalizeEvery, isValidISODate, isValidTime, isValidId, isValidFrequencyInput, taskEvery, everyLabel, fmtDate, fmtGrams, weightGuard, taskTitle, treatmentStatus, treatmentEnd, tasksForConcern, APPOINTMENT_LIMITS, addDose, removeDose, doseProgress, latestLog } from './model.js';
+import { todayISO, normalizeEvery, isValidISODate, isValidTime, isValidId, isValidFrequencyInput, taskEvery, everyLabel, fmtDate, fmtGrams, weightGuard, taskTitle, treatmentStatus, treatmentEnd, tasksForConcern, APPOINTMENT_LIMITS, addDose, removeDose, doseProgress, latestLog, changedFields } from './model.js';
 import { renderWeighFeedback, renderWeighToday, refreshWeigh } from './views/weigh.js';
 import { updateCareRowEl, refreshCare } from './views/care.js';
 import { t } from './i18n/index.js';
@@ -16,6 +16,28 @@ import { buildICS, calendarEvents, taskCalendarEvent, treatmentCalendarEvent, ap
 
 export const refresh = () => emit('wheekly:refresh');
 const badge = () => emit('wheekly:badge');
+
+/* ------------------------------------------------------------------ */
+/* field-level writes (two tabs, one record)                           */
+/* ------------------------------------------------------------------ */
+/**
+ * Keep only the record fields whose form inputs this sheet actually changed.
+ * `sources` maps a record key to the input names that feed it (`date` may come
+ * from the `date` input *and* from the `noDate` tick). The snapshot is taken
+ * in `openSheet`, so a field nobody touched is never written — the value
+ * another tab stored for it survives. With no snapshot (old markup, a form
+ * built outside a sheet) every field is written, as before.
+ */
+function onlyChanged(form, fd, fields, sources = {}) {
+  if (!form.__initial) return fields;
+  const moved = changedFields(form.__initial, [...fd.entries()]);
+  const out = {};
+  for (const key of Object.keys(fields)) {
+    const deps = sources[key] || [key];
+    if (deps.some((name) => moved.has(name))) out[key] = fields[key];
+  }
+  return out;
+}
 
 /* ------------------------------------------------------------------ */
 /* pigs                                                                */
@@ -36,21 +58,22 @@ export async function savePig(form) {
     const existing = id ? await db.get('pigs', id) : null;
     const file = form.querySelector('input[name=photo]').files[0];
     const photo = file ? await compressImage(file, 900, 0.84) : (existing ? existing.photo : null);
-    const pig = {
-      id: existing ? existing.id : uid(),
+    const fields = {
       name,
       photo: photo || null,
       /* "Date inconnue" stores no date at all — never a made-up birthday. */
       birthdate: fd.get('birthUnknown') ? null : (isValidISODate(String(fd.get('birthdate') || '')) ? String(fd.get('birthdate')) : null),
       notes: String(fd.get('notes') || '').trim(),
-      createdAt: existing ? existing.createdAt : new Date().toISOString(),
     };
     if (existing) {
-      /* Merge only what this form owns: the other tab's fields survive. */
-      await db.patch('pigs', pig.id, {
-        name: pig.name, photo: pig.photo, birthdate: pig.birthdate, notes: pig.notes,
+      /* Only the fields this sheet actually changed: another tab's rename
+         (or note) made meanwhile is not overwritten by a stale form. */
+      await db.patch('pigs', existing.id, {
+        ...onlyChanged(form, fd, fields, { birthdate: ['birthdate', 'birthUnknown'] }),
+        ...(file ? { photo: photo || null } : {}),
       });
     } else {
+      const pig = { id: uid(), ...fields, createdAt: new Date().toISOString() };
       /* Pig + the three default tasks in one commit: never a Chon without
          its care rows. */
       const defaults = await defaultsToExtend(pig.id);
@@ -210,7 +233,17 @@ export async function saveTask(form) {
     if (existing && existing.nameKey) {
       if (name === taskTitle(existing)) task.nameKey = existing.nameKey;
     }
-    await db.put('tasks', task);
+    if (existing) {
+      const { id: _id, createdAt: _created, isDefault: _def, startDate, ...rest } = task;
+      const moved = onlyChanged(form, fd, { ...rest, startDate }, {
+        every: ['n', 'unit'], pigIds: ['scope', 'pigIds'], scope: ['scope'], startDate: ['firstDue'],
+      });
+      /* Removing the concern link must clear it, not leave the old one. */
+      if (concernField && !concernId && existing.concernId) moved.concernId = null;
+      await db.patch('tasks', existing.id, moved);
+    } else {
+      await db.put('tasks', task);
+    }
     closeSheet(true);
     toast(existing ? t('toast.task_updated', { name }) : t('toast.task_saved', { name }));
     await refresh();
@@ -451,8 +484,10 @@ export async function saveSymptom(form) {
       await refresh();
       return;
     }
-    /* Only the fields this sheet owns: a note typed in another tab stays. */
-    await db.patch('symptoms', existing.id, { title, notes, startDate: date, date });
+    /* Only the fields this sheet changed: a title typed in another tab stays. */
+    await db.patch('symptoms', existing.id, onlyChanged(form, fd,
+      { title, notes, startDate: date, date },
+      { startDate: ['date'], date: ['date'] }));
     closeSheet(true);
     toast(t('toast.dossier_updated'));
     await refresh();
@@ -657,8 +692,9 @@ export async function saveTreatment(form) {
       record.taskId = null;
     }
     if (existing) {
-      const { id: _id, createdAt: _created, status: _status, ...fields } = record;
-      await db.patch('treatments', existing.id, fields);
+      const { id: _id, createdAt: _created, status: _status, startDate: _s, ...fields } = record;
+      await db.patch('treatments', existing.id, onlyChanged(form, fd, { ...fields, startDate },
+        { endDate: ['endDate', 'durationDays'], durationDays: ['endDate', 'durationDays'] }));
     } else {
       await db.put('treatments', record);
     }
@@ -791,8 +827,7 @@ export async function saveVisit(form) {
     const file = form.querySelector('input[name=invoice]').files[0];
     const invoice = file ? await compressImage(file, 1200, 0.8) : (existing ? existing.invoice : null);
     const visitId = existing ? existing.id : uid();
-    await db.put('visits', {
-      id: visitId,
+    const fields = {
       pigId,
       date: visitDate,
       reason,
@@ -800,9 +835,16 @@ export async function saveVisit(form) {
       /* Optional link to a health concern; the visit record keeps its shape. */
       symptomId: isValidId(String(fd.get('symptomId') || '')) ? String(fd.get('symptomId')) : null,
       cost: Math.max(0, Number(fd.get('cost') || 0) || 0),
-      invoice: invoice || null,
-      createdAt: existing ? existing.createdAt : new Date().toISOString(),
-    });
+      ...(file ? { invoice: invoice || null } : {}),
+    };
+    if (existing) {
+      /* Only what this sheet changed: a note typed in another tab stays. */
+      await db.patch('visits', existing.id, onlyChanged(form, fd, fields));
+    } else {
+      await db.put('visits', {
+        id: visitId, ...fields, invoice: invoice || null, createdAt: new Date().toISOString(),
+      });
+    }
     /* A visit logged from a past appointment closes it and keeps the link, so
        the row leaves "À venir" without deleting anything. */
     const linkedId = String(fd.get('appointmentId') || '');
@@ -913,7 +955,8 @@ export async function saveAppointment(form) {
       concernId: isValidId(String(fd.get('concernId') || '')) ? String(fd.get('concernId')) : null,
     };
     if (existing) {
-      await db.patch('appointments', existing.id, fields);
+      const moved = onlyChanged(form, fd, fields, { date: ['date', 'noDate'], time: ['time', 'noDate'] });
+      await db.patch('appointments', existing.id, moved);
     } else {
       await db.put('appointments', {
         id: uid(), ...fields, status: 'open', visitId: null,
