@@ -784,6 +784,9 @@ export async function saveVisit(form) {
     const reason = String(fd.get('reason') || '').trim();
     if (!pigId) { toast(t('toast.pick_pig')); return; }
     if (!reason) { toast(t('toast.reason_needed')); return; }
+    /* A forged/typed value must not become "3 mars" from a 31 February. */
+    const visitDate = String(fd.get('date') || todayISO());
+    if (!isValidISODate(visitDate)) { toast(t('toast.valid_start')); return; }
     if (btn) { btn.disabled = true; btn.textContent = t('common.saving'); }
     const file = form.querySelector('input[name=invoice]').files[0];
     const invoice = file ? await compressImage(file, 1200, 0.8) : (existing ? existing.invoice : null);
@@ -791,12 +794,12 @@ export async function saveVisit(form) {
     await db.put('visits', {
       id: visitId,
       pigId,
-      date: String(fd.get('date') || todayISO()),
+      date: visitDate,
       reason,
       treatment: String(fd.get('treatment') || '').trim(),
       /* Optional link to a health concern; the visit record keeps its shape. */
       symptomId: isValidId(String(fd.get('symptomId') || '')) ? String(fd.get('symptomId')) : null,
-      cost: Number(fd.get('cost') || 0) || 0,
+      cost: Math.max(0, Number(fd.get('cost') || 0) || 0),
       invoice: invoice || null,
       createdAt: existing ? existing.createdAt : new Date().toISOString(),
     });
@@ -963,8 +966,8 @@ export async function cancelAppointment(appointmentId) {
   });
   if (!ok) return;
   await guarded(async () => {
-    await db.put('appointments', {
-      ...appointment, status: 'cancelled', doneAt: new Date().toISOString(),
+    await db.patch('appointments', appointment.id, {
+      status: 'cancelled', doneAt: new Date().toISOString(),
     });
     closeSheet(true);
     toast(t('appt.cancelled'));
@@ -1033,6 +1036,7 @@ export async function saveWeight(pigId) {
   }
   const dateInput = document.getElementById('weigh-date');
   const at = (dateInput && dateInput.value) || todayISO();
+  if (!isValidISODate(at)) { toast(t('toast.valid_date')); return; }
   const pig = await db.get('pigs', pigId);
   if (!pig) return;
 

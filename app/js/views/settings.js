@@ -130,9 +130,9 @@ function calendarCard(prefs, ready) {
 }
 
 export async function viewSettings() {
-  const [pigs, weights, symptoms, visits, tasks, logs, treatments] = await Promise.all([
+  const [pigs, weights, symptoms, visits, tasks, logs, treatments, appointments] = await Promise.all([
     db.all('pigs'), db.all('weights'), db.all('symptoms'), db.all('visits'),
-    db.all('tasks'), db.all('logs'), db.all('treatments'),
+    db.all('tasks'), db.all('logs'), db.all('treatments'), db.all('appointments'),
   ]);
   let storage = '';
   let persisted = null;
@@ -172,7 +172,7 @@ export async function viewSettings() {
   ${languageCard()}
 
   ${calendarCard(getCalendarPrefs(), countEvents(calendarEvents({
-    tasks, logs, pigs, treatments, symptoms, today: todayISO(), include: getCalendarPrefs(),
+    tasks, logs, pigs, treatments, symptoms, appointments, today: todayISO(), include: getCalendarPrefs(),
   })) > 0)}
 
   <div class="card">

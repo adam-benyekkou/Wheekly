@@ -324,12 +324,13 @@ test('an appointment with a time becomes a one-hour timed event', () => {
   assert.doesNotMatch(ics, /DTSTART;VALUE=DATE:20261220/);
 });
 
-test('an appointment without a time is an all-day event, alarm at 9 am', () => {
+test('an appointment without a time is an all-day event, alarm at 9 am Paris in UTC', () => {
   const [event] = appointmentEvents({ appointments: [appt({ date: '2026-12-20' })], pigs: PIGS, today: TODAY });
   assert.equal(event.time, null);
   const ics = buildICS([event], { now: new Date('2026-12-04T10:00:00Z') });
   assert.match(ics, /DTSTART;VALUE=DATE:20261220/);
-  assert.match(ics, /TRIGGER;VALUE=DATE-TIME:20261220T090000/);
+  /* RFC 5545 requires an absolute TRIGGER in UTC (08:00Z = 9 am CET). */
+  assert.match(ics, /TRIGGER;VALUE=DATE-TIME:20261220T080000Z/);
 });
 
 test('undated, past, done and cancelled appointments never leave the phone', () => {

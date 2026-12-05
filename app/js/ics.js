@@ -312,7 +312,9 @@ function vevent(event, alarm) {
   if (event.alarm !== false && alarm !== false) {
     /* All-day rows ring at 9 am; a timed appointment one hour before. */
     lines.push('BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${escapeText(event.summary)}`,
-      timed ? 'TRIGGER:-PT1H' : `TRIGGER;VALUE=DATE-TIME:${icsDate(event.start)}T090000`, 'END:VALARM');
+      /* RFC 5545 §3.8.6.3: an absolute trigger MUST be UTC. 9 am Paris is
+         08:00Z in winter; a floating value is rejected by strict clients. */
+      timed ? 'TRIGGER:-PT1H' : `TRIGGER;VALUE=DATE-TIME:${icsDate(event.start)}T080000Z`, 'END:VALARM');
   }
   lines.push('END:VEVENT');
   return lines;

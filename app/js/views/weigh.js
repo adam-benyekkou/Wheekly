@@ -104,7 +104,13 @@ export async function renderWeighToday() {
   if (!todays.length) { box.innerHTML = `<span class="tiny muted">${esc(t('weigh.nothing_today'))}</span>`; return; }
   box.innerHTML = `<ul class="log-list">${todays.map((w) => {
     const p = byId.get(w.pigId);
-    return `<li class="log-item">${pigAvatar(p || { name: '?' }, 'sm')}<span class="when"><b>${esc(p ? p.name : t('weigh.unknown_pig'))}</b><span>${esc(new Date(w.createdAt).toLocaleTimeString(localeTag(), { hour: '2-digit', minute: '2-digit' }))}</span></span><span class="val">${fmtGrams(w.grams)} g</span></li>`;
+    /* A record imported without a readable createdAt must not print
+       "Invalid Date"; the time line is simply left out. */
+    const stamp = new Date(w.createdAt);
+    const clock = w.createdAt && !Number.isNaN(stamp.getTime())
+      ? stamp.toLocaleTimeString(localeTag(), { hour: '2-digit', minute: '2-digit' })
+      : '';
+    return `<li class="log-item">${pigAvatar(p || { name: '?' }, 'sm')}<span class="when"><b>${esc(p ? p.name : t('weigh.unknown_pig'))}</b>${clock ? `<span>${esc(clock)}</span>` : ''}</span><span class="val">${fmtGrams(w.grams)} g</span></li>`;
   }).join('')}</ul>`;
 }
 
