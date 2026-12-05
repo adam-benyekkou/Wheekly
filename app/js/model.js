@@ -21,6 +21,12 @@ export function isoDate(d) {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
+/** The phone's local calendar day. Never `toISOString().slice(0,10)` — that
+ *  is the UTC day, one day back between midnight and 1 am in Paris. */
+export function stampDay(now = new Date()) {
+  return todayISO(now);
+}
+
 export function todayISO(now = new Date()) {
   return isoDate(now);
 }

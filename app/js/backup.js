@@ -10,7 +10,7 @@
    Any failure before step 5 leaves the existing log untouched; any failure
    inside step 5 aborts the transaction, which rolls every store back. */
 import { db, STORES, DB_VERSION } from './db.js';
-import { todayISO, migrateV1Snapshot, migrateSnapshotToV4, validateSnapshot, migrateTaskNames, normalizeBackupSettings, repairSnapshotRefs } from './model.js';
+import { todayISO, migrateV1Snapshot, migrateSnapshotToV4, validateSnapshot, migrateTaskNames, normalizeBackupSettings, repairSnapshotRefs, stampDay } from './model.js';
 import { toast, confirmSheet, guarded } from './ui.js';
 import { esc } from './text.js';
 import { getTheme, setTheme } from './theme.js';
@@ -41,7 +41,7 @@ export async function exportBackup() {
   /* Stamp the export date first: it belongs to the file we are writing, and
      the reminder must not nag again because the payload was built before it. */
   const exportedAt = new Date().toISOString();
-  try { localStorage.setItem('wheekly.lastExport', exportedAt); } catch { /* storage blocked */ }
+  try { localStorage.setItem('wheekly.lastExport', stampDay()); } catch { /* storage blocked */ }
   const payload = backupPayload({}, readSettings(), exportedAt);
   for (const name of Object.keys(STORES)) {
     const rows = await db.all(name);

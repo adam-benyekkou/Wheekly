@@ -1,7 +1,7 @@
 /* Wheekly — main.js
    Boot, router and event wiring. */
 import { dbOpen, seedDefaults, careRows, getPigs, invalidateCareCache } from './db.js';
-import { everyTitle, isValidFrequencyInput, groupCareRows, attentionGroups, treatmentRecap, visitConcerns } from './model.js';
+import { stampDay, everyTitle, isValidFrequencyInput, groupCareRows, attentionGroups, treatmentRecap, visitConcerns } from './model.js';
 import { $, $$, icon, toast, closeSheet, trapSheetTab, revokeUrls, compressImage, blobURL, emit, on } from './ui.js';
 import { viewHome } from './views/home.js';
 import { viewPigs } from './views/pigs.js';
@@ -273,7 +273,7 @@ document.addEventListener('click', async (e) => {
       case 'calendar-task': closeSheet(); await actions.exportTaskCalendar(id.task); return;
       case 'calendar-treatment': await actions.exportTreatmentCalendar(id.treatment); return;
       case 'snooze-backup': {
-        try { localStorage.setItem('wheekly.backupSnooze', new Date().toISOString().slice(0, 10)); } catch { /* storage blocked */ }
+        try { localStorage.setItem('wheekly.backupSnooze', stampDay()); } catch { /* storage blocked */ }
         toast(t('home.backup_ok'));
         await route();
         return;

@@ -3,6 +3,7 @@ import { db } from '../db.js';
 import { esc } from '../text.js';
 import { icon, faceSvg } from '../ui.js';
 import { CURRENCIES, daysBetween, todayISO } from '../model.js';
+import { backupDue as backupDueFor, daysSinceBackup, lastExportISO } from './home.js';
 import { getCurrency, getDensity, getCalendarPrefs } from '../prefs.js';
 import { t, num, getLangPref, localeTag } from '../i18n/index.js';
 import { getTheme } from '../theme.js';
@@ -150,16 +151,11 @@ export async function viewSettings() {
   } catch {}
   const currency = getCurrency();
   const controlled = !!(navigator.serviceWorker && navigator.serviceWorker.controller);
-  let lastExport = '';
-  let snoozed = false;
-  try {
-    lastExport = localStorage.getItem('wheekly.lastExport') || '';
-    snoozed = !!localStorage.getItem('wheekly.backupSnooze');
-  } catch { /* storage blocked */ }
-  const backupDays = lastExport
-    ? daysBetween(String(lastExport).slice(0, 10), todayISO())
-    : (pigs.length ? daysBetween(String(pigs[0].createdAt).slice(0, 10), todayISO()) : 0);
-  const backupDue = !!pigs.length && backupDays >= 30 && !snoozed;
+  /* One reminder rule for Home and Settings: same helper, same intake, so a
+     snooze or a fresh export can never mean two different things. */
+  const lastExport = lastExportISO();
+  const backupDue = backupDueFor(pigs);
+  const backupDays = daysSinceBackup(pigs);
   return `<div class="settings-back-row">
     <button class="btn ghost sm" type="button" data-action="settings-back">${icon('back')} ${esc(t('settings.back'))}</button>
   </div>

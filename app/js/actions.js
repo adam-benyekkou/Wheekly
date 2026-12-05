@@ -97,19 +97,68 @@ async function defaultsToExtend(pigId) {
     .map((task) => ({ ...task, pigIds: [...(task.pigIds || []), pigId] }));
 }
 
+/** Everything read before deleting a Chon: counts first, one commit after. */
+async function pigBasket(pigId) {
+  const pig = await db.get('pigs', pigId);
+  if (!pig) return null;
+  const [weights, visits, symptoms, logs, treatments] = await Promise.all([
+    db.byIndex('weights', 'pigId', pigId),
+    db.byIndex('visits', 'pigId', pigId),
+    db.byIndex('symptoms', 'pigId', pigId),
+    db.byIndex('logs', 'pigId', pigId),
+    db.byIndex('treatments', 'pigId', pigId),
+  ]);
+  const photos = [];
+  for (const s of symptoms) photos.push(...await db.byIndex('photos', 'symptomId', s.id));
+  return { pig, weights, visits, symptoms, photos, logs, treatments };
+}
+
+/**
+ * Delete a Chon and everything that hangs off it in ONE transaction: its rows,
+ * its appointments, and every link other records keep to it or to its
+ * concerns (tasks, appointments). Nothing is left pointing at a gone row.
+ */
+export async function removePig(pigId, basket = null) {
+  const data = basket || await pigBasket(pigId);
+  if (!data) return null;
+  const { pig, weights, visits, symptoms, photos, logs, treatments } = data;
+  const now = new Date().toISOString();
+  const deadConcerns = new Set(symptoms.map((s) => s.id));
+  const allTasks = await db.all('tasks');
+  const tasks = new Map();
+  for (const task of allTasks) {
+    if ((task.pigIds || []).includes(pigId)) tasks.set(task.id, task);
+    else if (task.concernId && deadConcerns.has(task.concernId)) tasks.set(task.id, task);
+  }
+  const appointments = await db.all('appointments');
+  const gone = appointments.filter((a) => a.pigId === pigId);
+  const detached = appointments.filter((a) => a.pigId !== pigId && a.concernId && deadConcerns.has(a.concernId));
+  await db.transaction(['pigs', 'weights', 'visits', 'symptoms', 'photos', 'logs', 'tasks', 'treatments', 'appointments'], 'readwrite', (s) => {
+    s.pigs.delete(pigId);
+    weights.forEach((w) => s.weights.delete(w.id));
+    visits.forEach((v) => s.visits.delete(v.id));
+    symptoms.forEach((x) => s.symptoms.delete(x.id));
+    photos.forEach((p) => s.photos.delete(p.id));
+    logs.forEach((l) => s.logs.delete(l.id));
+    treatments.forEach((x) => s.treatments.delete(x.id));
+    gone.forEach((a) => s.appointments.delete(a.id));
+    detached.forEach((a) => s.appointments.put({ ...a, concernId: null }));
+    tasks.forEach((task) => {
+      const next = { ...task, pigIds: (task.pigIds || []).filter((id) => id !== pigId) };
+      /* A task that outlives the Chon keeps its history but not a dead link. */
+      if (task.concernId && deadConcerns.has(task.concernId)) next.concernId = null;
+      if ((task.pigIds || []).length && !next.pigIds.length) next.archivedAt = next.archivedAt || now;
+      s.tasks.put(next);
+    });
+  });
+  return pig;
+}
+
 export async function deletePig(pigId) {
   await guarded(async () => {
-    const pig = await db.get('pigs', pigId);
-    if (!pig) return;
-    const [weights, visits, symptoms, logs, treatments] = await Promise.all([
-      db.byIndex('weights', 'pigId', pigId),
-      db.byIndex('visits', 'pigId', pigId),
-      db.byIndex('symptoms', 'pigId', pigId),
-      db.byIndex('logs', 'pigId', pigId),
-      db.byIndex('treatments', 'pigId', pigId),
-    ]);
-    const photos = [];
-    for (const s of symptoms) photos.push(...await db.byIndex('photos', 'symptomId', s.id));
+    const basket = await pigBasket(pigId);
+    if (!basket) return;
+    const { pig, weights, visits, symptoms, photos, logs } = basket;
     const ok = await confirmSheet({
       title: t('confirm.delete_pig_title', { name: pig.name }),
       body: `<div class="confirm-who">${pigAvatar(pig, 'sm')}<b>${esc(pig.name)}</b></div>
@@ -126,22 +175,7 @@ export async function deletePig(pigId) {
       danger: true,
     });
     if (!ok) return;
-    const tasks = (await db.all('tasks')).filter((t) => (t.pigIds || []).includes(pigId));
-    const now = new Date().toISOString();
-    await db.transaction(['pigs', 'weights', 'visits', 'symptoms', 'photos', 'logs', 'tasks', 'treatments'], 'readwrite', (s) => {
-      s.pigs.delete(pigId);
-      weights.forEach((w) => s.weights.delete(w.id));
-      visits.forEach((v) => s.visits.delete(v.id));
-      symptoms.forEach((x) => s.symptoms.delete(x.id));
-      photos.forEach((p) => s.photos.delete(p.id));
-      logs.forEach((l) => s.logs.delete(l.id));
-      treatments.forEach((x) => s.treatments.delete(x.id));
-      tasks.forEach((tt) => {
-        tt.pigIds = (tt.pigIds || []).filter((id) => id !== pigId);
-        if (!tt.pigIds.length) tt.archivedAt = tt.archivedAt || now;
-        s.tasks.put(tt);
-      });
-    });
+    await removePig(pigId, basket);
     closeSheet(true);
     toast(t('toast.pig_deleted', { name: pig.name }));
     location.hash = '#/pigs';
@@ -572,14 +606,37 @@ export async function toggleSymptomStatus(symptomId) {
   }, t('error.generic'));
 }
 
+/**
+ * Delete a concern with its photos, in one commit, detaching every link that
+ * pointed at it (tasks, treatments, visits, appointments): a shared row stays,
+ * never with a `concernId`/`symptomId` that no longer exists.
+ */
+export async function removeSymptom(symptomId) {
+  const symptom = await db.get('symptoms', symptomId);
+  if (!symptom) return null;
+  const photos = await db.byIndex('photos', 'symptomId', symptomId);
+  const treatments = await db.byIndex('treatments', 'symptomId', symptomId);
+  const tasks = (await db.all('tasks')).filter((x) => x.concernId === symptomId);
+  const visits = (await db.all('visits')).filter((v) => v.symptomId === symptomId);
+  const appointments = (await db.all('appointments')).filter((a) => a.concernId === symptomId);
+  await db.transaction(['symptoms', 'photos', 'treatments', 'tasks', 'visits', 'appointments'], 'readwrite', (s) => {
+    s.symptoms.delete(symptomId);
+    photos.forEach((p) => s.photos.delete(p.id));
+    /* Treatments, care tasks, visits and appointments stay in the log, now
+       on their own. */
+    treatments.forEach((x) => s.treatments.put({ ...x, symptomId: null }));
+    tasks.forEach((x) => s.tasks.put({ ...x, concernId: null }));
+    visits.forEach((v) => s.visits.put({ ...v, symptomId: null }));
+    appointments.forEach((a) => s.appointments.put({ ...a, concernId: null }));
+  });
+  return symptom;
+}
+
 export async function deleteSymptom(symptomId) {
   await guarded(async () => {
     const symptom = await db.get('symptoms', symptomId);
     if (!symptom) return;
     const photos = await db.byIndex('photos', 'symptomId', symptomId);
-    const treatments = await db.byIndex('treatments', 'symptomId', symptomId);
-    const tasks = (await db.all('tasks')).filter((x) => x.concernId === symptomId);
-    const visits = (await db.all('visits')).filter((v) => v.symptomId === symptomId);
     const ok = await confirmSheet({
       title: t('confirm.delete_dossier_title', { title: symptom.title }),
       body: `<p>${esc(t('confirm.delete_dossier_body', { n: photos.length }))}</p>`,
@@ -587,14 +644,7 @@ export async function deleteSymptom(symptomId) {
       danger: true,
     });
     if (!ok) return;
-    await db.transaction(['symptoms', 'photos', 'treatments', 'tasks', 'visits'], 'readwrite', (s) => {
-      s.symptoms.delete(symptomId);
-      photos.forEach((p) => s.photos.delete(p.id));
-      /* Treatments, care tasks and visits stay in the log, now on their own. */
-      treatments.forEach((x) => s.treatments.put({ ...x, symptomId: null }));
-      tasks.forEach((x) => s.tasks.put({ ...x, concernId: null }));
-      visits.forEach((v) => s.visits.put({ ...v, symptomId: null }));
-    });
+    await removeSymptom(symptomId);
     closeSheet(true);
     toast(t('toast.dossier_deleted'));
     location.hash = `#/pig/${symptom.pigId}/photos`;
