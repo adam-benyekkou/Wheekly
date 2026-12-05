@@ -1,0 +1,23 @@
+# Wheekly CI — no npm install: the repo has zero dependency.
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        # Node 26, not 22: tests/check.test.mjs expects `node --check` to reject
+        # a broken ES module, which Node <= 24 silently accepts (verified on
+        # v22.23.5, test "a syntax error fails").
+        with:
+          node-version: '26'
+      - name: Guard (syntax, precache, i18n, colours)
+        working-directory: app
+        run: node scripts/check.mjs
+      - name: Tests
+        working-directory: app
+        run: node --test tests/*.test.mjs
