@@ -119,6 +119,13 @@ export function ageLabel(birthdate, now = new Date(), lang = getLocale()) {
   if (now.getDate() < b.getDate()) months -= 1;
   if (months < 0) return null;
   const y = Math.floor(months / 12), m = months % 12;
+  /* A ten-day-old Chon is "10 jours", never "0 mois". */
+  if (months === 0) {
+    /* Calendar days, not elapsed milliseconds: both sides are local dates. */
+    const days = Math.max(0, Math.round((Date.UTC(now.getFullYear(), now.getMonth(), now.getDate())
+      - Date.UTC(b.getFullYear(), b.getMonth(), b.getDate())) / 86400000));
+    return t('age.days', { n: days }, lang);
+  }
   if (y === 0) return t('age.months', { n: m }, lang);
   const years = t('age.years', { n: y }, lang);
   if (!m) return years;

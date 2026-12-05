@@ -704,7 +704,13 @@ export async function saveTreatment(form) {
     const perDayRaw = Number(fd.get('perDay') || 0);
     const perDay = Number.isInteger(perDayRaw) && perDayRaw >= 1 && perDayRaw <= 24 ? perDayRaw : null;
     const symptomRaw = String(fd.get('symptomId') || '');
-    const symptomId = isValidId(symptomRaw) ? symptomRaw : null;
+    /* A concern belongs to one Chon: a forged value from another dossier is
+       dropped instead of linking a treatment to a stranger's concern. */
+    let symptomId = isValidId(symptomRaw) ? symptomRaw : null;
+    if (symptomId) {
+      const concern = await db.get('symptoms', symptomId);
+      if (!concern || concern.pigId !== pigId) symptomId = null;
+    }
     if (btn) { btn.disabled = true; btn.textContent = t('common.saving'); }
     const record = {
       id: existing ? existing.id : uid(),
@@ -877,14 +883,22 @@ export async function saveVisit(form) {
     const file = form.querySelector('input[name=invoice]').files[0];
     const invoice = file ? await compressImage(file, 1200, 0.8) : (existing ? existing.invoice : null);
     const visitId = existing ? existing.id : uid();
+    /* Optional link to a health concern: only one of this Chon's, never a
+       forged id pointing at another dossier. */
+    const symptomRaw = String(fd.get('symptomId') || '');
+    let symptomId = isValidId(symptomRaw) ? symptomRaw : null;
+    if (symptomId) {
+      const concern = await db.get('symptoms', symptomId);
+      if (!concern || concern.pigId !== pigId) symptomId = null;
+    }
+    const costRaw = Number(fd.get('cost') || 0);
     const fields = {
       pigId,
       date: visitDate,
       reason,
       treatment: String(fd.get('treatment') || '').trim(),
-      /* Optional link to a health concern; the visit record keeps its shape. */
-      symptomId: isValidId(String(fd.get('symptomId') || '')) ? String(fd.get('symptomId')) : null,
-      cost: Math.max(0, Number(fd.get('cost') || 0) || 0),
+      symptomId,
+      cost: Number.isFinite(costRaw) && costRaw > 0 ? Math.min(costRaw, 10000000) : 0,
       ...(file ? { invoice: invoice || null } : {}),
     };
     if (existing) {

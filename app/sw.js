@@ -1,6 +1,6 @@
 /* Wheekly service worker — app shell offline after the first visit.
    Bump CACHE_VERSION when shipping changes to any cached file. */
-const CACHE_VERSION = 'wheekly-v1.6.79';
+const CACHE_VERSION = 'wheekly-v1.6.80';
 const RUNTIME_CACHE = 'wheekly-runtime-v1';
 const APP_SHELL = [
   './',
@@ -94,7 +94,7 @@ self.addEventListener('fetch', (event) => {
         const cached = await caches.match('./index.html', { ignoreSearch: true })
           || await caches.match('./', { ignoreSearch: true })
           || await caches.match('./offline.html', { ignoreSearch: true });
-        return cached || new Response('Wheekly est hors ligne et n’a pas encore enregistré l’application. Ouvre-la une première fois avec une connexion.', {
+        return cached || new Response('Wheekly est hors ligne et n’a pas encore enregistré l’application. Ouvre-la une première fois avec une connexion.\nWheekly is offline and has not saved the app yet. Open it once with a connection.', {
           status: 503, headers: { 'Content-Type': 'text/plain; charset=utf-8' },
         });
       }

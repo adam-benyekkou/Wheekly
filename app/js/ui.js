@@ -231,6 +231,36 @@ document.addEventListener('pointerdown', (e) => {
 
 const FOCUSABLE = 'a[href], button:not([disabled]), input:not([type=hidden]):not([disabled]), select:not([disabled]), textarea:not([disabled]), summary, [tabindex]:not([tabindex="-1"])';
 
+/* One set of delegated listeners for the life of the page: adding them on
+   every openSheet leaked a pair per opening (and an old confirmSheet could
+   still answer the next sheet's click). */
+let sheetListenersBound = false;
+let activeConfirm = null;
+function bindSheetListeners(root) {
+  if (!root || sheetListenersBound) return;
+  sheetListenersBound = true;
+  root.addEventListener('input', () => { if (root.classList.contains('open')) sheetDirty = true; });
+  root.addEventListener('change', () => { if (root.classList.contains('open')) sheetDirty = true; });
+  root.addEventListener('click', (ev) => {
+    if (!activeConfirm) return;
+    const btn = ev.target.closest('[data-confirm]');
+    if (btn) {
+      const v = btn.dataset.confirm;
+      activeConfirm(v === 'yes' ? true : v === 'extra' ? activeConfirm.extra : false);
+      return;
+    }
+    if (ev.target.closest('[data-action="close-sheet"]')) activeConfirm(null);
+  });
+}
+/** The open confirmSheet, if any, forgets its promise (closed from outside). */
+function settleConfirm(value) {
+  if (!activeConfirm) return;
+  const fn = activeConfirm;
+  activeConfirm = null;
+  fn(value);
+}
+document.addEventListener('wheekly:sheet-closed', () => settleConfirm(null));
+
 export function openSheet(html, label = t('sheet.dialog')) {
   const root = modalRoot();
   if (!root) return;
@@ -248,8 +278,7 @@ export function openSheet(html, label = t('sheet.dialog')) {
   for (const form of root.querySelectorAll('form')) {
     form.__initial = formSnapshot([...new FormData(form).entries()]);
   }
-  root.addEventListener('input', () => { sheetDirty = true; });
-  root.addEventListener('change', () => { sheetDirty = true; });
+  bindSheetListeners(root);
   enableSheetDrag(root.querySelector('.sheet'));
   setTimeout(() => {
     const first = root.querySelector('input:not([type=file]):not([type=hidden]):not([type=color]), select, textarea, textarea');
@@ -422,9 +451,12 @@ export function confirmSheet({ title, body = '', okLabel = t('common.confirm'), 
     const done = (value) => {
       if (settled) return;
       settled = true;
+      if (activeConfirm === done) activeConfirm = null;
       closeSheet();
       resolve(value);
     };
+    done.extra = extra && extra.value;
+    activeConfirm = done;
     openSheet(`${sheetHead(title)}
       <div class="confirm-body">${body}</div>
       <div class="btn-row btn-col">
@@ -432,18 +464,6 @@ export function confirmSheet({ title, body = '', okLabel = t('common.confirm'), 
         ${extra ? `<button class="btn block ghost" type="button" data-confirm="extra">${esc(extra.label)}</button>` : ''}
         <button class="btn block ghost" type="button" data-confirm="no">${esc(cancelLabel)}</button>
       </div>`, title);
-    const root = modalRoot();
-    root.addEventListener('click', (ev) => {
-      const btn = ev.target.closest('[data-confirm]');
-      if (btn) {
-        const v = btn.dataset.confirm;
-        done(v === 'yes' ? true : v === 'extra' ? (extra && extra.value) : false);
-      } else if (ev.target.closest('[data-action="close-sheet"]')) {
-        done(null);
-      } else if (!root.contains(ev.target)) {
-        done(null);
-      }
-    });
   });
 }
 

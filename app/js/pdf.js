@@ -28,12 +28,17 @@ export function loadJsPDF() {
   if (jspdfPromise) return jspdfPromise;
   jspdfPromise = new Promise((resolve, reject) => {
     const script = document.createElement('script');
+    let timer = null;
+    const finish = (fn, value) => { clearTimeout(timer); timer = null; fn(value); };
     script.src = JSPDF_URL;
     script.async = true;
-    script.onload = () => (window.jspdf && window.jspdf.jsPDF) ? resolve(window.jspdf.jsPDF) : reject(new Error('jsPDF missing'));
-    script.onerror = () => reject(new Error('jsPDF unavailable'));
+    script.onload = () => (window.jspdf && window.jspdf.jsPDF)
+      ? finish(resolve, window.jspdf.jsPDF) : finish(reject, new Error('jsPDF missing'));
+    script.onerror = () => finish(reject, new Error('jsPDF unavailable'));
     document.head.appendChild(script);
-    setTimeout(() => reject(new Error('jsPDF timeout')), 9000);
+    /* Cleared as soon as the script answers: no stray reject nine seconds
+       after a successful export. */
+    timer = setTimeout(() => finish(reject, new Error('jsPDF timeout')), 9000);
   }).catch((err) => { jspdfPromise = null; throw err; });
   return jspdfPromise;
 }

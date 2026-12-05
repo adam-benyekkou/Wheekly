@@ -153,7 +153,7 @@ export async function viewPig(id) {
             <span class="val">${money(v.cost)}</span>
             <span class="care-chevron" aria-hidden="true">${icon('chevron')}</span>
           </button>
-          ${v.invoice ? `<a class="invoice-thumb" href="${blobURL(v.invoice)}" target="_blank" rel="noopener"><img src="${blobURL(v.invoice)}" alt="${esc(t('pig.invoice'))}"><span>${esc(t('pig.invoice'))}</span></a>` : ''}
+          ${v.invoice ? (() => { const url = blobURL(v.invoice); return `<a class="invoice-thumb" href="${url}" target="_blank" rel="noopener"><img src="${url}" alt="${esc(t('pig.invoice'))}"><span>${esc(t('pig.invoice'))}</span></a>`; })() : ''}
         </li>`).join('')}</ul>
         <div class="total-box"><span>${esc(t('pig.total_costs'))}</span><b>${money(total)}</b></div>
       </div>` : `<div class="empty"><span class="empty-art">${icon('receipt')}</span>${esc(t('pig.no_visits'))}</div>`}

@@ -180,8 +180,7 @@ export async function refreshCare(taskId) {
      `data-route` is set by the router, so a folded group on the home screen
      never blocks the refresh of the hero above it. */
   const view = document.getElementById('view');
-  if ((view && view.dataset.route === 'home') || (!document.getElementById('care-todo')
-    && !document.querySelector('[data-group-block]') && document.querySelector('#view .next-title'))) {
+  if (view && view.dataset.route === 'home') {
     emit('wheekly:refresh');
     return;
   }
