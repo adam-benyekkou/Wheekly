@@ -214,6 +214,7 @@ document.addEventListener('click', async (e) => {
         return;
       }
       case 'reload-app': location.reload(); return;
+      case 'retry-db': closeSheet(true); await boot(); return;
       case 'open-pig-form': e.preventDefault(); await actions.openPigForm(); return;
       case 'edit-pig': await actions.openPigForm(id.pig); return;
       case 'delete-pig': await actions.deletePig(id.pig); return;
@@ -490,26 +491,43 @@ async function requestPersistentStorage() {
   } catch { return false; }
 }
 
-async function boot() {
-  applyStaticI18n();
+/* One screen, one button: Retry calls this again and dbOpen() really reopens
+   (db.js never keeps a rejected promise). No page reload needed. */
+async function openDatabase() {
   try {
     await dbOpen();
     await seedDefaults();
+    return true;
   } catch (err) {
     console.error('IndexedDB unavailable', err);
     viewEl().innerHTML = `<div class="empty mt-20"><span class="empty-art">${icon('alert')}</span>
       <p>${t('app.db_unavailable')}</p>
       <p class="tiny muted">${t('app.db_hint')}</p>
-      <button class="btn mt-12" type="button" data-action="reload-app">${t('app.retry')}</button></div>`;
-    return;
+      <button class="btn mt-12" type="button" data-action="retry-db">${t('app.retry')}</button></div>`;
+    return false;
   }
-  if (navigator.storage && navigator.storage.persist) {
-    requestPersistentStorage().catch(() => {});
+}
+
+let appStarted = false;
+let swRegistered = false;
+async function startApp() {
+  if (!appStarted) {
+    appStarted = true;
+    window.addEventListener('hashchange', route);
+    if (navigator.storage && navigator.storage.persist) {
+      requestPersistentStorage().catch(() => {});
+    }
   }
-  window.addEventListener('hashchange', route);
   await route();
   renderWeighToday();
-  if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+}
+
+async function boot() {
+  applyStaticI18n();
+  if (!(await openDatabase())) return;
+  await startApp();
+  if (!swRegistered && 'serviceWorker' in navigator && location.protocol.startsWith('http')) {
+    swRegistered = true;
     navigator.serviceWorker.register('./sw.js').then((reg) => {
       /* A first visit has no controller: nothing to announce. A later visit
          with a new worker installed shows one discreet line; the reload only

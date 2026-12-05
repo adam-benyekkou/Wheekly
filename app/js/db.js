@@ -49,6 +49,8 @@ export const STORES = {
 };
 
 let dbPromise = null;
+/** Forget the cached connection: the next dbOpen() starts a real new attempt. */
+export function dbReset() { dbPromise = null; }
 
 /* One BroadcastChannel per tab: after a write, other tabs re-render. A
    message is never sent back to the tab that wrote it. */
@@ -104,23 +106,57 @@ async function migrateV1(idb, tx) {
   }
 }
 
+/**
+ * Everything a version change must do. Exported so a failed migration can be
+ * tested: any throw aborts the upgrade transaction, and the database stays at
+ * its previous version with every row intact.
+ */
+export async function applyUpgrade(idb, tx, oldVersion, migrate = migrateV1) {
+  if (typeof idb.createObjectStore === 'function') createSchema(idb);
+  if (oldVersion >= 1 && oldVersion < 2) {
+    try {
+      await migrate(idb, tx);
+    } catch (err) {
+      try { tx.abort(); } catch { /* already aborted */ }
+      throw err;
+    }
+  }
+}
+
 export function dbOpen() {
   if (dbPromise) return dbPromise;
-  dbPromise = new Promise((resolve, reject) => {
-    const req = indexedDB.open(DB_NAME, DB_VERSION);
+  let promise;
+  promise = new Promise((resolve, reject) => {
+    let settled = false;
+    let abandoned = false;
+    let req;
+    const fail = (err) => {
+      if (settled) return;
+      settled = true;
+      /* Never keep a rejected promise: Retry must genuinely reopen, even in
+         the same session, even if the other tab was closed since. */
+      if (dbPromise === promise) dbPromise = null;
+      reject(err);
+    };
+    try {
+      req = indexedDB.open(DB_NAME, DB_VERSION);
+    } catch (err) {
+      queueMicrotask(() => fail(err));
+      return;
+    }
     req.onupgradeneeded = (event) => {
-      const idb = req.result;
-      const tx = req.transaction;
       const oldVersion = event.oldVersion || 0;
-      createSchema(idb);
-      if (oldVersion >= 1 && oldVersion < 2) {
-        migrateV1(idb, tx).catch((err) => {
-          console.error('Wheekly: migration v1 → v2 failed', err);
-          try { tx.abort(); } catch {}
-        });
-      }
+      /* A failed migration aborts the transaction: the old version and all of
+         its data survive, and the open request fails below. */
+      applyUpgrade(req.result, req.transaction, oldVersion).catch((err) => {
+        console.error('Wheekly: migration failed', err);
+        try { req.transaction.abort(); } catch { /* already aborted */ }
+      });
     };
     req.onsuccess = () => {
+      if (abandoned) { try { req.result.close(); } catch { /* gone */ } return; }
+      if (settled) return;
+      settled = true;
       const idb = req.result;
       idb.onversionchange = () => {
         idb.close();
@@ -137,12 +173,18 @@ export function dbOpen() {
     };
     /* A rejected promise must never be cached for the life of the tab: after
        a transient failure (another tab blocking the upgrade), Retry works. */
-    req.onerror = () => { dbPromise = null; reject(req.error); };
+    req.onerror = () => fail(req.error || new Error('IndexedDB open failed'));
     req.onblocked = () => {
+      /* Another tab holds the previous version open. Release the screen now;
+         the next attempt succeeds once that tab is gone. The abandoned
+         connection is closed if it ever opens. */
+      abandoned = true;
       toast(t('toast.close_other_tabs'), { timeout: 6000 });
+      fail(Object.assign(new Error('IndexedDB upgrade blocked'), { name: 'BlockedError' }));
     };
   });
-  return dbPromise;
+  dbPromise = promise;
+  return promise;
 }
 
 /** Run `fn(store)` inside one transaction; optional multi-store support. */
