@@ -110,6 +110,14 @@ function languageCard() {
   </div>`;
 }
 
+/** "Dernier paquet : hier" — in words, never a raw ISO date. */
+function lastExportText(iso) {
+  if (!iso) return t('settings.last_export_none');
+  const days = Math.max(0, daysBetween(String(iso).slice(0, 10), todayISO()));
+  const when = days === 0 ? t('settings.last_export_today') : t('settings.last_export_days', { n: days });
+  return t('settings.last_export', { when });
+}
+
 function calendarCard(prefs, ready) {
   const row = (key, label) => `<label class="row-check">
       <input type="checkbox" data-calendar="${key}" ${prefs[key] ? 'checked' : ''}>
@@ -176,10 +184,14 @@ export async function viewSettings() {
     <p class="tiny muted">${esc(t('settings.weigh_count', { n: weights.length }))} · ${esc(t('settings.symptom_count', { n: symptoms.length }))} · ${esc(t('settings.visit_count', { n: visits.length }))}</p>
     ${backupDue ? `<p class="notice mt-12"><b>${esc(lastExport ? t('home.backup_last', { n: backupDays }) : t('home.backup_never'))}</b><br>${esc(t('settings.backup_nudge'))}</p>` : ''}
     <div class="btn-row">
-      <button class="btn" data-action="export-backup">${icon('download')} ${esc(t('settings.export'))}</button>
+      <button class="btn" data-action="export-package">${icon('download')} ${esc(t('settings.export_package'))}</button>
       <button class="btn ghost" data-action="pick-import">${icon('upload')} ${esc(t('settings.import'))}</button>
     </div>
-    <p class="tiny muted mt-12">${esc(t('settings.backup_body'))}</p>
+    <p class="tiny muted mt-12">${esc(lastExportText(lastExport))}</p>
+    <p class="tiny muted">${esc(t('settings.backup_body'))}</p>
+    <div class="mt-6">
+      <button class="btn ghost sm" data-action="export-backup">${esc(t('settings.export_json'))}</button>
+    </div>
   </div>
 
   <div class="card">

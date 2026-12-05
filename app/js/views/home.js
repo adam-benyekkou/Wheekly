@@ -56,7 +56,7 @@ function backupNudge(pigs) {
       </div>
     </div>
     <div class="btn-row">
-      <button class="btn ghost sm" data-action="export-backup">${icon('download')} ${esc(t('home.export_backup'))}</button>
+      <button class="btn ghost sm" data-action="export-package">${icon('download')} ${esc(t('home.export_backup'))}</button>
       <button class="btn ghost sm" data-action="snooze-backup">${esc(t('home.backup_later'))}</button>
     </div>
   </div>`;
