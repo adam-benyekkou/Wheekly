@@ -1,0 +1,24 @@
+# Wheekly CI — ready to paste in GitHub (Actions → New workflow).
+#
+# It is NOT under .github/workflows/ on purpose: the token used to push this
+# repository has no `workflow` scope, so GitHub rejects any file there. Copy
+# the YAML below into the web editor once; later edits can be made there.
+#
+# No `npm install`: Wheekly has no runtime or test dependency.
+name: CI
+on:
+  push: { branches: [main] }
+  pull_request:
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }
+      - name: Guard (syntax, precache, i18n, colours)
+        working-directory: app
+        run: node scripts/check.mjs
+      - name: Tests
+        working-directory: app
+        run: node --test tests/*.test.mjs
