@@ -206,3 +206,17 @@ test('zip errors exist in French and English', () => {
   setLocale('fr');
   assert.match(t('zip.unsafe_path', { name: 'x' }), /dangereux/);
 });
+
+test('a damaged deflate stream is refused in French, never with the engine wording', async () => {
+  const big = new Uint8Array(20000).fill(66);
+  const { bytes, method } = await writeZip([{ name: 'photos/abime.jpg', data: big }]);
+  assert.equal(method, 'deflate');
+  const copy = new Uint8Array(bytes);
+  const nameAt = new TextDecoder('latin1').decode(copy).indexOf('photos/abime.jpg');
+  copy[nameAt + 'photos/abime.jpg'.length + 20] ^= 0xff;
+  await assert.rejects(readZip(copy), (err) => {
+    assert.doesNotMatch(err.message, /compressed data|invalid code/i);
+    assert.match(err.message, /abîmé|incohérent|CRC|illisible/);
+    return true;
+  });
+});

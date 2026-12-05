@@ -70,7 +70,11 @@ async function deflateRaw(bytes) {
 }
 
 async function inflateRaw(bytes, limit) {
-  if (typeof DecompressionStream === 'undefined') throw new Error(t('zip.no_inflate'));
+  if (typeof DecompressionStream === 'undefined') {
+    const err = new Error(t('zip.no_inflate'));
+    err.code = 'zip.no_inflate';
+    throw err;
+  }
   const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
   const reader = stream.getReader();
   const chunks = [];
@@ -82,7 +86,9 @@ async function inflateRaw(bytes, limit) {
     /* A bomb is stopped while it inflates, not after it filled memory. */
     if (total > limit) {
       try { await reader.cancel(); } catch { /* already closed */ }
-      throw new Error(t('zip.bomb'));
+      const err = new Error(t('zip.bomb'));
+      err.code = 'zip.bomb';
+      throw err;
     }
     chunks.push(value);
   }
@@ -291,7 +297,15 @@ export async function readZip(input, { maxEntries = 2000, maxTotalBytes = 512 * 
       if (compSize !== rawSize) throw new Error(t('zip.bad_entry', { name }));
       data = body;
     } else if (method === 8) {
-      data = await inflateRaw(body, Math.min(maxEntryBytes, maxTotalBytes));
+      try {
+        data = await inflateRaw(body, Math.min(maxEntryBytes, maxTotalBytes));
+      } catch (err) {
+        /* A browser-level deflate error is English and technical: never show
+           it. Our own guards keep their message. */
+        if (err && err.code === 'zip.bomb') throw err;
+        if (err && err.code === 'zip.no_inflate') throw err;
+        throw new Error(t('zip.bad_compress', { name }));
+      }
     } else {
       throw new Error(t('zip.bad_method', { name, method }));
     }
