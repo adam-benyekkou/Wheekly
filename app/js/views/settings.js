@@ -110,6 +110,12 @@ function languageCard() {
   </div>`;
 }
 
+/** After an export the line updates in place: no scroll jump, no re-render. */
+export function refreshLastExport() {
+  const el = document.getElementById('backup-last-export');
+  if (el) el.textContent = lastExportText(lastExportISO());
+}
+
 /** "Dernier paquet : hier" — in words, never a raw ISO date. */
 function lastExportText(iso) {
   if (!iso) return t('settings.last_export_none');
@@ -187,7 +193,7 @@ export async function viewSettings() {
       <button class="btn" data-action="export-package">${icon('download')} ${esc(t('settings.export_package'))}</button>
       <button class="btn ghost" data-action="pick-import">${icon('upload')} ${esc(t('settings.import'))}</button>
     </div>
-    <p class="tiny muted mt-12">${esc(lastExportText(lastExport))}</p>
+    <p class="tiny muted mt-12" id="backup-last-export">${esc(lastExportText(lastExport))}</p>
     <p class="tiny muted">${esc(t('settings.backup_body'))}</p>
     <div class="mt-6">
       <button class="btn ghost sm" data-action="export-backup">${esc(t('settings.export_json'))}</button>

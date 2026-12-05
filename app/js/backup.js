@@ -82,7 +82,7 @@ function stampExport() {
 
 /** The one backup gesture: a ZIP package with the log, real photos and a note. */
 export async function exportPackage() {
-  await guarded(async () => {
+  return guarded(async () => {
     const exportedAt = new Date().toISOString();
     const data = {};
     for (const name of Object.keys(STORES)) data[name] = await db.all(name);
@@ -97,6 +97,7 @@ export async function exportPackage() {
     } else if (outcome === 'failed') {
       toast(t('toast.package_failed'));
     }
+    return outcome;
   }, t('backup.import_failed'));
 }
 

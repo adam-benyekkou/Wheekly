@@ -39,11 +39,12 @@ function setShare(impl) {
   });
 }
 
-test('a shared package stamps the export day', async () => {
+test('a shared package stamps the export day and reports the outcome', async () => {
   setShare(async () => {});
   localStorage.removeItem('wheekly.lastExport');
-  await exportPackage();
+  assert.equal(await exportPackage(), 'shared');
   assert.equal(localStorage.getItem('wheekly.lastExport'), stampDay());
+  assert.equal(await exportPackage(), 'shared');
 });
 
 test('a cancelled share is not an error and does not stamp the day', async () => {
@@ -66,6 +67,8 @@ test('the Settings card has one package button and a discreet JSON action', asyn
   assert.ok(primary);
   assert.ok(!/\bsm\b/.test(primary[1]), primary[1]);
   assert.match(html, /Dernier paquet/);
+  /* The line updates in place after an export: no scroll jump. */
+  assert.match(html, /id="backup-last-export"/);
 });
 
 test('the import field accepts a zip as well as a json file', () => {
