@@ -158,11 +158,12 @@ test('today knows about today and tomorrow only', () => {
 /* ---------------------------------------------------------------- */
 /* words                                                            */
 /* ---------------------------------------------------------------- */
-test('the time reads "14 h", "14 h 30" in French and "2 PM" in English', () => {
+test('the clock reads 24-hour time in both languages', () => {
+  /* en-GB, like the dates it sits next to: "14:00", never "2:00 PM". */
   assert.equal(clockLabel('14:00', 'fr'), '14 h');
   assert.equal(clockLabel('14:30', 'fr'), '14 h 30');
-  assert.equal(clockLabel('14:00', 'en'), '2:00 PM');
-  assert.equal(clockLabel('09:05', 'en'), '9:05 AM');
+  assert.equal(clockLabel('14:00', 'en'), '14:00');
+  assert.equal(clockLabel('09:05', 'en'), '09:05');
   assert.equal(clockLabel('', 'fr'), '');
   assert.equal(clockLabel('nonsense', 'fr'), '');
 });

@@ -153,3 +153,22 @@ test('export file names are English by default, the old French names still exist
   assert.match(backup, /\\\.zip\$/);
   assert.match(backup, /JSON\.parse/);
 });
+
+test('no payment, price or future-feature promise in either language', () => {
+  /* The app is free and stays free; nothing is sold, and nothing promises a
+     sync or a feature that does not exist yet. "Google Drive" is allowed only
+     as a share target for the backup file, never as a sync. */
+  const banned = /synchro|Google Drive sync|sync your|viendra plus tard|will come later|coming soon|bientôt disponible|premium|abonnement|subscription|free plan|prix|price|€|\$\d/i;
+  const problems = [];
+  for (const lang of ['fr', 'en']) {
+    for (const [key, value] of Object.entries(DICT[lang])) {
+      const texts = typeof value === 'string' ? [value] : Object.values(value);
+      for (const text of texts) {
+        if (banned.test(text)) problems.push(`${lang}:${key}: ${text}`);
+      }
+    }
+  }
+  assert.deepEqual(problems, []);
+  assert.doesNotMatch(DICT.fr['settings.about_body'], /Drive|plus tard/);
+  assert.doesNotMatch(DICT.en['settings.about_body'], /Drive|later/);
+});

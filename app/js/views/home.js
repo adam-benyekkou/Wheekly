@@ -105,7 +105,7 @@ function heroCare(group) {
   const last = lastDoneOf(group);
   const late = group.state === 'overdue';
   const why = late
-    ? `<p class="next-why">${esc(t('home.next_last', { date: fmtShort(last).replace(/\.$/, '') }))} <span class="late">${esc(careLabel({ state: group.state, delta: group.delta }))}.</span></p>`
+    ? `<p class="next-why">${esc(last ? t('home.next_last', { date: fmtShort(last).replace(/\.$/, '') }) : t('home.next_never'))} <span class="late">${esc(careLabel({ state: group.state, delta: group.delta }))}.</span></p>`
     : `<p class="next-why">${esc(last ? t('home.next_last', { date: fmtShort(last).replace(/\.$/, '') }) : t('home.next_never'))} ${esc(t('home.next_today'))}</p>`;
   const due = group.due || [];
   let action;

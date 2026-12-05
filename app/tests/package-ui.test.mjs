@@ -39,6 +39,9 @@ function setShare(impl) {
   });
 }
 
+
+/* The app now defaults to English; these assertions are about the French UI. */
+setLocale('fr');
 test('a shared package stamps the export day and reports the outcome', async () => {
   setShare(async () => {});
   localStorage.removeItem('wheekly.lastExport');
@@ -90,8 +93,8 @@ test('the ready toast counts photos in both languages', () => {
   assert.equal(t('toast.package_ready', { n: 12 }), 'Paquet prêt\u202f· 12 photos');
   assert.equal(t('toast.package_ready', { n: 1 }), 'Paquet prêt\u202f· 1 photo');
   setLocale('en');
-  assert.equal(t('toast.package_ready', { n: 12 }), 'Package ready\u202f· 12 photos');
-  assert.equal(t('toast.package_ready', { n: 1 }), 'Package ready\u202f· 1 photo');
+  assert.equal(t('toast.package_ready', { n: 12 }), 'Package ready · 12 photos');
+  assert.equal(t('toast.package_ready', { n: 1 }), 'Package ready · 1 photo');
   setLocale('fr');
 });
 

@@ -49,7 +49,6 @@ export async function viewWeigh() {
   const pigs = await getPigs();
   if (!pigs.length) {
     return `<h1>${esc(t('weigh.title'))}</h1>
-      <p class="next-meta">${esc(t('weigh.sub_empty'))}</p>
       <div class="empty mt-16"><span class="empty-art">${icon('scale')}</span>${esc(t('weigh.sub_empty'))}<br><br><button class="btn sm" data-action="open-pig-form">${icon('plus')} ${esc(t('weigh.add_pig'))}</button></div>`;
   }
   const params = new URLSearchParams((location.hash.split('?')[1]) || '');

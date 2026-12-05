@@ -321,7 +321,7 @@ export async function exportVetPdf() {
     doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(150, 128, 113);
     doc.text(pdfSafe(t('pdf.footer')), M, 288);
 
-    doc.save(`wheekly-veto-${todayISO()}.pdf`);
+    doc.save(`wheekly-vet-${todayISO()}.pdf`);
     toast(t('toast.pdf_saved'));
   } catch (err) {
     console.warn('jsPDF unavailable, falling back to print view', err);
@@ -348,7 +348,7 @@ export function printableVetHistoryHTML(data) {
     <table><tr><th>${esc(t('pdf.date_col'))}</th><th>${esc(t('vet.chon_col'))}</th><th>${esc(t('pdf.reason_col'))}</th><th>${esc(t('pdf.treatment_col'))}</th><th>${esc(t('pdf.cost_col'))}</th></tr>${rows}</table>`;
   }).join('');
   const plannedRows = (data.appointments || []).map((a) => `<tr><td>${esc(fmtDate(a.date))}</td><td>${esc(a.pigName)}</td><td>${esc(a.title)}</td><td>${esc(a.place || '')}</td></tr>`).join('');
-  const html = `<!DOCTYPE html><html lang="${esc(document.documentElement.lang || 'fr')}"><head><meta charset="utf-8"><title>Wheekly — ${esc(t('vet.title'))}</title>
+  const html = `<!DOCTYPE html><html lang="${esc(document.documentElement.lang || 'en-GB')}"><head><meta charset="utf-8"><title>Wheekly — ${esc(t('vet.title'))}</title>
   <style>body{font-family:system-ui,sans-serif;color:#3E2C24;margin:28px;line-height:1.45}h1{font-size:22px;margin:0}h2{font-size:14px;text-transform:uppercase;letter-spacing:.06em;color:#8A6F60;border-bottom:1px solid #EADCCF;padding-bottom:4px;margin:22px 0 8px;display:flex;justify-content:space-between;gap:12px}table{width:100%;border-collapse:collapse;font-size:12px}td,th{text-align:left;padding:4px 6px;border-bottom:1px solid #F1E6DA;vertical-align:top}.muted{color:#8A6F60;font-size:12px}.total{font-weight:700;margin-top:10px;text-transform:none;letter-spacing:0}@media print{body{margin:14mm}}</style></head>
   <body><h1>${esc(t('vet.title'))}</h1><p class="muted">${esc(t('vet.count', { n: data.visits.length }))} · ${esc(t('pdf.exported', { date: fmtDate(todayISO()) }))}</p>
   <h2>${esc(t('pdf.appointments'))}</h2>${plannedRows ? `<table><tr><th>${esc(t('pdf.date_col'))}</th><th>${esc(t('vet.chon_col'))}</th><th>${esc(t('pdf.reason_col'))}</th><th>${esc(t('form.appointment.place'))}</th></tr>${plannedRows}</table>` : `<p class="muted">${esc(t('pdf.no_appointments'))}</p>`}
@@ -384,7 +384,7 @@ export function printableHistoryHTML(data) {
   const syms = data.symptoms.map((s) => `<tr><td>${esc(fmtDate(s.date))}</td><td>${esc(s.title)}</td><td>${s.photoCount}</td></tr>`).join('');
   const visits = data.visits.map((v) => `<tr><td>${esc(fmtDate(v.date))}</td><td>${esc(v.reason || '')}</td><td>${esc(v.treatment || '')}</td><td>${money(v.cost)}</td></tr>`).join('');
   const planned = (data.appointments || []).map((a) => `<tr><td>${esc(fmtDate(a.date))}</td><td>${esc(a.title)}</td><td>${esc(a.place || '')}</td></tr>`).join('');
-  const html = `<!DOCTYPE html><html lang="${esc(document.documentElement.lang || 'fr')}"><head><meta charset="utf-8"><title>Wheekly — ${esc(data.pig.name)}</title>
+  const html = `<!DOCTYPE html><html lang="${esc(document.documentElement.lang || 'en-GB')}"><head><meta charset="utf-8"><title>Wheekly — ${esc(data.pig.name)}</title>
   <style>body{font-family:system-ui,sans-serif;color:#3E2C24;margin:28px;line-height:1.45}h1{font-size:22px;margin:0}h2{font-size:14px;text-transform:uppercase;letter-spacing:.06em;color:#8A6F60;border-bottom:1px solid #EADCCF;padding-bottom:4px;margin:22px 0 8px}table{width:100%;border-collapse:collapse;font-size:12px}td,th{text-align:left;padding:4px 6px;border-bottom:1px solid #F1E6DA;vertical-align:top}.muted{color:#8A6F60;font-size:12px}.total{font-weight:700;margin-top:10px}@media print{body{margin:14mm}}</style></head>
   <body><h1>${esc(data.pig.name)}</h1><p class="muted">${data.pig.birthdate ? esc(t('pdf.born', { date: fmtDate(data.pig.birthdate) })) : ''} ${esc(ageLabel(data.pig.birthdate) || '')} · ${esc(t('pdf.exported', { date: fmtDate(todayISO()) }))}</p>
   <h2>${esc(t('pdf.weight_history'))}</h2>${rows ? `<table>${rows}</table>` : `<p class="muted">${esc(t('pdf.no_weights_short'))}</p>`}

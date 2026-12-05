@@ -15,7 +15,7 @@ import { toast, confirmSheet, guarded } from './ui.js';
 import { esc } from './text.js';
 import { getTheme, setTheme } from './theme.js';
 import { getDensity, setDensity, getCurrency, getCalendarPrefs, setCalendarPrefs } from './prefs.js';
-import { t, setLang, getLangPref } from './i18n/index.js';
+import { t, setLang, getLangPref, getLocale } from './i18n/index.js';
 import { buildPackage, readPackage } from './package.js';
 import { APP_VERSION } from './version.js';
 
@@ -108,7 +108,8 @@ export async function exportBackup() {
     const rows = await db.all(name);
     payload.data[name] = await Promise.all(rows.map((row) => encodeRecord(row)));
   }
-  const filename = `wheekly-sauvegarde-${todayISO()}.json`;
+  const prefix = getLocale() === 'fr' ? 'wheekly-sauvegarde' : 'wheekly-backup';
+  const filename = `${prefix}-${todayISO()}.json`;
   const blob = new Blob([JSON.stringify(payload)], { type: 'application/json' });
   const outcome = await deliverFile(blob, filename, 'application/json');
   if (outcome === 'shared' || outcome === 'downloaded') {

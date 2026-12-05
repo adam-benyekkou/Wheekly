@@ -47,6 +47,9 @@ const VISITS = [
   { id: 'v4', pigId: 'pig-b', date: '2026-11-25', reason: 'Contrôle', cost: 20.5, invoice: {} },
 ];
 
+
+/* The app now defaults to English; these assertions are about the French UI. */
+setLocale('fr');
 test('the tab bar has five tabs and no settings tab', () => {
   const html = read('index.html');
   const tabs = [...html.matchAll(/data-tab="([\w-]+)"/g)].map((m) => m[1]);
@@ -168,7 +171,7 @@ test('the family PDF export is offered and the per-Chon one stays', () => {
   assert.match(main, /case 'export-pdf': await exportPigPdf\(id\.pig\);/, 'the Chon page keeps its own export');
   const pdf = read('js', 'pdf.js');
   assert.match(pdf, /export async function exportVetPdf\(\)/);
-  assert.match(pdf, /doc\.save\(`wheekly-veto-/);
+  assert.match(pdf, /doc\.save\(`wheekly-vet-/);
 });
 
 test('Settings keep their content and grow a clear way back', () => {

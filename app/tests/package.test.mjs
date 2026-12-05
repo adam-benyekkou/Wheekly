@@ -32,7 +32,7 @@ globalThis.indexedDB = fake;
 
 const { db, DB_VERSION, STORES } = await import('../js/db.js');
 const { prepareImport, writeSnapshot, encodeRecord, importBackup } = await import('../js/backup.js');
-const { buildPackage, readPackage, packageFileName, readmeText, PACKAGE_NAME, MANIFEST_NAME, README_NAME } = await import('../js/package.js');
+const { buildPackage, readPackage, packageFileName, readmeText, readmeName, PACKAGE_NAME, MANIFEST_NAME } = await import('../js/package.js');
 const { readZip, writeZip } = await import('../js/zip.js');
 const { APP_VERSION } = await import('../js/version.js');
 const { setLocale } = await import('../js/i18n/index.js');
@@ -196,7 +196,7 @@ test('the manifest lists every file with its size and SHA-256', async () => {
   const { manifest } = await readPackage(pkg.bytes, { dbVersion: DB_VERSION });
   const names = manifest.files.map((f) => f.name);
   assert.ok(names.includes(PACKAGE_NAME));
-  assert.ok(names.includes(README_NAME));
+  assert.ok(names.includes(readmeName()));
   assert.equal(manifest.files.filter((f) => f.name.startsWith('photos/')).length, 4);
   for (const file of manifest.files) {
     assert.match(file.sha256, /^[0-9a-f]{64}$/);
@@ -298,4 +298,34 @@ test('README and file names stay honest and safe', () => {
   assert.match(note, /données de santé/);
   assert.doesNotMatch(note, /médical/i);
   assert.equal(packageFileName('2026-12-05T10:00:00.000Z'), 'wheekly-sauvegarde-2026-12-05.zip');
+});
+
+test('the package note follows the app language: README.txt in English', async () => {
+  setLocale('en');
+  const pkg = await pkgBytes();
+  assert.equal(pkg.fileName, 'wheekly-backup-2026-12-05.zip');
+  const names = (await readZip(pkg.bytes)).map((r) => r.name);
+  assert.ok(names.includes('README.txt'), names.join(', '));
+  assert.ok(!names.includes('LISEZMOI.txt'));
+  const note = readmeText({ date: '2026-12-05', counts: '4 pigs', lang: 'en' });
+  assert.match(note, /not encrypted/);
+  assert.match(note, /Settings/);
+  assert.match(note, /your pigs’ photos/);
+  assert.doesNotMatch(note, /n’est pas chiffré|Réglages/);
+  const { manifest } = await readPackage(pkg.bytes, { dbVersion: DB_VERSION });
+  assert.ok(manifest.files.some((f) => f.name === 'README.txt'), 'the manifest lists the note it wrote');
+  setLocale('fr');
+});
+
+test('an old package with LISEZMOI.txt still imports in an English app', async () => {
+  setLocale('fr');
+  const pkg = await pkgBytes();
+  const names = (await readZip(pkg.bytes)).map((r) => r.name);
+  assert.ok(names.includes('LISEZMOI.txt'));
+  assert.equal(pkg.fileName, 'wheekly-sauvegarde-2026-12-05.zip');
+  setLocale('en');
+  const prepared = await prepareImport((await readPackage(pkg.bytes, { dbVersion: DB_VERSION })).payload);
+  assert.equal(prepared.snapshot.pigs.length, 4, 'the French package reads in English: no name is trusted');
+  assert.equal(prepared.snapshot.tasks.length, 1);
+  setLocale('fr');
 });

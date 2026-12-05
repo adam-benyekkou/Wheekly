@@ -14,6 +14,9 @@ const here = dirname(fileURLToPath(import.meta.url));
 const appDir = join(here, '..');
 const read = (...parts) => readFileSync(join(appDir, ...parts), 'utf8');
 
+
+/* The app now defaults to English; these assertions are about the French UI. */
+setLocale('fr');
 test('a calm Today shows the title and a quiet "Peser", nothing more', () => {
   setLocale('fr');
   const card = calmTodayCard('<svg></svg>');

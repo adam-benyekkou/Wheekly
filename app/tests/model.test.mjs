@@ -10,6 +10,10 @@ import {
 /* ------------------------------------------------------------------ */
 /* dates                                                               */
 /* ------------------------------------------------------------------ */
+
+/* English is the app default now; these assertions read the French labels. */
+import { setLocale } from '../js/i18n/index.js';
+setLocale('fr');
 test('addDays crosses months and years', () => {
   assert.equal(addDays('2026-01-31', 1), '2026-02-01');
   assert.equal(addDays('2026-12-31', 1), '2027-01-01');
@@ -103,7 +107,7 @@ test('paused tasks are parked, archived tasks disappear', () => {
   assert.equal(paused.length, 1);
   assert.equal(paused[0].state, 'paused');
   assert.equal(careLabel(paused[0], 'en'), 'Paused');
-  assert.equal(careLabel(paused[0]), 'En pause', 'French is the default language');
+  assert.equal(careLabel(paused[0]), 'En pause', 'the active language here is French');
 
   const archived = computeCareRows({ ...base, tasks: [task({ archivedAt: '2026-11-20T10:00:00Z' })] });
   assert.equal(archived.length, 0);

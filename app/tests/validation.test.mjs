@@ -8,6 +8,10 @@ import {
 
 const ID = '3b36583a-78ef-49ee-bb22-d6a94482ca3d';
 
+
+/* The app now defaults to English; these assertions are about the French UI. */
+import { setLocale } from '../js/i18n/index.js';
+setLocale('fr');
 test('isValidId accepts uuids and legacy fallbacks, rejects hostile strings', () => {
   assert.equal(isValidId(ID), true);
   assert.equal(isValidId('id-m3k2-abcdefg'), true);

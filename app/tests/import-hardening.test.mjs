@@ -35,6 +35,10 @@ const snap = () => ({
 
 const file = (data, extra = {}) => ({ app: 'wheekly', version: 4, exportedAt: '2026-12-01T10:00:00.000Z', data, ...extra });
 
+
+/* The app now defaults to English; these assertions are about the French UI. */
+import { setLocale } from '../js/i18n/index.js';
+setLocale('fr');
 test('C1: a duplicated id is refused, with a French message naming the store', async () => {
   const data = snap();
   data.pigs.push({ id: ID, name: 'Second', photo: null });

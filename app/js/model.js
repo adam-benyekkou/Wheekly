@@ -97,10 +97,26 @@ export function fmtGrams(g, lang = getLocale()) {
 
 export const CURRENCIES = ['EUR', 'USD', 'GBP', 'CHF', 'CAD'];
 
-/** EUR for French, USD otherwise — follows the active language by default. */
+/** The phone's own locale, used only as a currency hint. */
+function deviceLocale() {
+  try {
+    const list = Array.isArray(navigator.languages) && navigator.languages.length
+      ? navigator.languages
+      : [navigator.language || ''];
+    return String(list[0] || '');
+  } catch { return ''; }
+}
+
+/**
+ * EUR for a French device, GBP for en-GB, USD otherwise. Deliberately based on
+ * the device locale, not on the UI language: a French person who switches the
+ * app to English keeps their vet costs in euros.
+ */
 export function defaultCurrency(locale = '') {
-  const tag = locale || localeTag();
-  return /^fr\b/i.test(String(tag)) ? 'EUR' : 'USD';
+  const tag = String(locale || deviceLocale() || localeTag());
+  if (/^fr\b/i.test(tag)) return 'EUR';
+  if (/^en-GB/i.test(tag)) return 'GBP';
+  return 'USD';
 }
 
 export function fmtMoney(n, currency = defaultCurrency(), lang = getLocale()) {
@@ -1065,8 +1081,9 @@ export function clockLabel(time, lang = getLocale()) {
   const [hRaw, minute] = String(time).split(':');
   const h = Number(hRaw);
   if (lang === 'en') {
-    const twelve = h % 12 === 0 ? 12 : h % 12;
-    return t('when.clock_en', { h: twelve, m: minute, ampm: t(h < 12 ? 'when.am' : 'when.pm', {}, lang) }, lang);
+    /* en-GB reads the clock in 24 hours: "14:00", "09:05". */
+    const hh = String(h).padStart(2, '0');
+    return minute === '00' ? t('when.clock', { h: hh }, lang) : t('when.clock_min', { h: hh, m: minute }, lang);
   }
   return minute === '00' ? t('when.clock', { h }, lang) : t('when.clock_min', { h, m: minute }, lang);
 }

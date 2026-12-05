@@ -21,9 +21,9 @@ import {
   addDays, addMonths, computeCareRows, isValidISODate, isValidTime, taskEvery, taskTitle,
   todayISO, treatmentEnd, treatmentStatus, treatmentFrequency, everyLabel,
 } from './model.js';
-import { t } from './i18n/index.js';
+import { t, getLocale } from './i18n/index.js';
 
-export const PRODID = '-//Wheekly//Wheekly calendar//FR';
+export const PRODID = '-//Wheekly//Wheekly calendar//EN';
 export const CALENDAR_MIME = 'text/calendar;charset=utf-8';
 
 const encoder = new TextEncoder();
@@ -77,8 +77,9 @@ export function icsStamp(date = new Date()) {
     + `T${pad(date.getUTCHours())}${pad(date.getUTCMinutes())}${pad(date.getUTCSeconds())}Z`;
 }
 
-export function calendarFileName(today = '') {
-  return `wheekly-calendrier-${today || 'export'}.ics`;
+export function calendarFileName(today = '', lang = getLocale()) {
+  const prefix = lang === 'fr' ? 'wheekly-calendrier' : 'wheekly-calendar';
+  return `${prefix}-${today || 'export'}.ics`;
 }
 
 const FREQ = { day: 'DAILY', week: 'WEEKLY', month: 'MONTHLY' };

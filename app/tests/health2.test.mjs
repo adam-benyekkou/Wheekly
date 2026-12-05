@@ -57,6 +57,9 @@ const task = (over = {}) => ({
   archivedAt: null, isDefault: false, createdAt: '2026-11-01T09:00:00.000Z', ...over,
 });
 
+
+/* The app now defaults to English; these assertions are about the French UI. */
+setLocale('fr');
 test('a concern is created from a Chon page with no picker and no mandatory photo', () => {
   setLocale('fr');
   const html = symptomFormHTML(PIG.id, [PIG, OTHER], null, true);
@@ -79,7 +82,7 @@ test('the empty Soucis tab is one sentence and one full-width add button', () =>
   assert.equal(buttons, 1, 'exactly one add button');
   assert.match(pig, /class="btn block" data-action="open-symptom-form"/, 'full-width and primary');
   assert.equal(DICT.fr['pig.no_dossiers'], 'Aucun souci noté pour ce Chon.');
-  assert.equal(DICT.en['pig.no_dossiers'], 'No concern logged for this Chon yet.');
+  assert.equal(DICT.en['pig.no_dossiers'], 'No health concerns for this pig yet.');
   assert.equal(DICT.fr['pig.new_dossier'], 'Ajouter un souci');
   assert.match(DICT.fr['pig.no_dossiers'], /Chon/, '« Chon » stays capitalised');
 });

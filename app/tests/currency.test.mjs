@@ -3,14 +3,16 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { CURRENCIES, defaultCurrency, fmtMoney } from '../js/model.js';
 
-test('the default currency follows the active language, EUR for French', () => {
+test('the default currency follows the device locale, not the UI language', () => {
   assert.equal(defaultCurrency('fr-FR'), 'EUR');
   assert.equal(defaultCurrency('fr'), 'EUR');
+  assert.equal(defaultCurrency('en-GB'), 'GBP');
   assert.equal(defaultCurrency('en-US'), 'USD');
   assert.equal(defaultCurrency('de-DE'), 'USD');
-  /* No tag: the active language decides. French is the app default. */
-  assert.equal(defaultCurrency(''), 'EUR');
-  assert.equal(defaultCurrency(undefined), 'EUR');
+  /* No tag: Node reports en-US, so USD, even though the UI now defaults to
+     English for everybody. A French phone keeps the euro in English. */
+  assert.equal(defaultCurrency(''), 'USD');
+  assert.equal(defaultCurrency(undefined), 'USD');
 });
 
 test('fmtMoney uses the chosen currency and refuses unknown codes', () => {

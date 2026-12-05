@@ -22,6 +22,9 @@ const task = (over = {}) => ({
 /* ------------------------------------------------------------------ */
 /* next due date                                                       */
 /* ------------------------------------------------------------------ */
+
+/* The app now defaults to English; these assertions are about the French UI. */
+setLocale('fr');
 test('fréquence en jours, semaines et mois (fins de mois, année bissextile)', () => {
   assert.equal(addFrequency('2026-11-30', { n: 10, unit: 'day' }), '2026-12-10');
   assert.equal(addFrequency('2026-11-30', { n: 3, unit: 'week' }), '2026-12-21');

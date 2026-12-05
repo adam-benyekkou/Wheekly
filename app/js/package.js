@@ -8,14 +8,19 @@
    `{__wheeklyPhoto: 'photos/<id>.jpg', type}` instead of an embedded base64
    blob. Importing an older JSON file (photos in base64) keeps working — the
    reader below is not involved in that path at all. */
-import { t } from './i18n/index.js';
+import { t, getLocale } from './i18n/index.js';
 import { readZip, writeZip, sha256Hex } from './zip.js';
 
 export const PACKAGE_FORMAT = 'wheekly-package';
 export const PACKAGE_VERSION = 1;
 export const PACKAGE_NAME = 'wheekly.json';
 export const MANIFEST_NAME = 'manifest.json';
-export const README_NAME = 'LISEZMOI.txt';
+/* The note follows the app language; the importer never looks at its name,
+   only at the manifest, so an old package with LISEZMOI.txt still reads. */
+export const README_NAMES = { en: 'README.txt', fr: 'LISEZMOI.txt' };
+export function readmeName(lang = getLocale()) {
+  return README_NAMES[lang] || README_NAMES.en;
+}
 
 const IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 const EXT_BY_TYPE = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'application/pdf': 'pdf' };
@@ -29,27 +34,48 @@ function safeId(id) {
   return String(id == null ? '' : id).replace(/[^A-Za-z0-9_-]/g, '-').slice(0, 80) || 'item';
 }
 
-/** `wheekly-sauvegarde-2026-12-05.zip` */
-export function packageFileName(day) {
-  return `wheekly-sauvegarde-${String(day).slice(0, 10)}.zip`;
+/** `wheekly-backup-2026-12-05.zip`, or the French name in French. */
+export function packageFileName(day, lang = getLocale()) {
+  const prefix = lang === 'fr' ? 'wheekly-sauvegarde' : 'wheekly-backup';
+  return `${prefix}-${String(day).slice(0, 10)}.zip`;
 }
 
-/** The short, honest note at the root of every package. */
-export function readmeText({ date, counts } = {}) {
+/** The short, honest note at the root of every package, in the app language. */
+export function readmeText({ date, counts, lang = getLocale() } = {}) {
+  const when = date || '';
+  if (lang === 'fr') {
+    const lines = [
+      'Wheekly — sauvegarde',
+      '',
+      `Créée le ${when}.`.replace(' .', '.'),
+      '',
+      'Ce fichier contient :',
+      '- wheekly.json : tout ton carnet (Chons, pesées, soins, soucis, visites, rendez-vous, traitements) et tes réglages ;',
+      '- photos/ : les photos de tes Chons, en fichiers séparés ;',
+      '- manifest.json : la liste des fichiers, avec leur taille et leur empreinte, pour vérifier que rien n’a bougé.',
+      counts ? `Comptes : ${counts}.` : '',
+      '',
+      'Pour le réimporter : ouvre Wheekly, Réglages, « Restaurer une sauvegarde », puis choisis ce fichier. Tout sera remplacé par ce qu’il contient.',
+      '',
+      'Ce paquet n’est pas chiffré. Il contient des données de santé de tes Chons et des photos : range-le dans un endroit sûr, et ne le partage pas au hasard.',
+      '',
+    ];
+    return lines.join('\n').replace(/\n{3,}/g, '\n\n');
+  }
   const lines = [
-    'Wheekly — sauvegarde',
+    'Wheekly — backup',
     '',
-    `Créée le ${date || ''}.`.replace(' .', '.'),
+    `Created on ${when}.`.replace(' .', '.'),
     '',
-    'Ce fichier contient :',
-    '- wheekly.json : tout ton carnet (Chons, pesées, soins, soucis, visites, rendez-vous, traitements) et tes réglages ;',
-    '- photos/ : les photos de tes Chons, en fichiers séparés ;',
-    '- manifest.json : la liste des fichiers, avec leur taille et leur empreinte, pour vérifier que rien n’a bougé.',
-    counts ? `Comptes : ${counts}.` : '',
+    'This file contains:',
+    '- wheekly.json: your whole log (pigs, weigh-ins, care, health concerns, visits, appointments, treatments) and your settings;',
+    '- photos/: your pigs’ photos, as separate files;',
+    '- manifest.json: the list of files with their size and fingerprint, so you can check that nothing moved.',
+    counts ? `Counts: ${counts}.` : '',
     '',
-    'Pour le réimporter : ouvre Wheekly, Réglages, « Restaurer une sauvegarde », puis choisis ce fichier. Tout sera remplacé par ce qu’il contient.',
+    'To restore it: open Wheekly, Settings, “Restore a backup”, then choose this file. Everything will be replaced by what it contains.',
     '',
-    'Ce paquet n’est pas chiffré. Il contient des données de santé de tes Chons et des photos : range-le dans un endroit sûr, et ne le partage pas au hasard.',
+    'This package is not encrypted. It holds your pigs’ health data and photos: keep it somewhere safe, and do not share it casually.',
     '',
   ];
   return lines.join('\n').replace(/\n{3,}/g, '\n\n');
@@ -121,7 +147,7 @@ export async function buildPackage({ data, settings, exportedAt = new Date().toI
   }
   const countText = Object.entries(counts)
     .filter(([, n]) => n > 0)
-    .map(([store, n]) => `${n} ${t('backup.' + (n === 1 ? 'one' : 'store') + '.' + store, {}, 'fr')}`)
+    .map(([store, n]) => `${n} ${t('backup.' + (n === 1 ? 'one' : 'store') + '.' + store)}`)
     .join(', ');
   const manifest = {
     format: PACKAGE_FORMAT,
@@ -133,7 +159,7 @@ export async function buildPackage({ data, settings, exportedAt = new Date().toI
     files: [
       { name: PACKAGE_NAME, size: json.length, sha256: await sha256Hex(json), type: 'application/json' },
       ...files,
-      { name: README_NAME, size: 0, sha256: '', type: 'text/plain' },
+      { name: readmeName(), size: 0, sha256: '', type: 'text/plain' },
     ],
   };
   const readme = new TextEncoder().encode(readmeText({ date: String(exportedAt).slice(0, 10), counts: countText }));
@@ -144,7 +170,7 @@ export async function buildPackage({ data, settings, exportedAt = new Date().toI
     { name: PACKAGE_NAME, data: json },
     ...detached.files.map((file) => ({ name: file.name, data: file.bytes })),
     { name: MANIFEST_NAME, data: new TextEncoder().encode(JSON.stringify(manifest, null, 2)) },
-    { name: README_NAME, data: readme },
+    { name: readmeName(), data: readme },
   ];
   const zip = await writeZip(entries, { date });
   return { bytes: zip.bytes, method: zip.method, manifest, payload, fileName: packageFileName(exportedAt), photoCount: detached.files.length };
