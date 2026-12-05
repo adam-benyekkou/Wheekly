@@ -1,10 +1,10 @@
 <!DOCTYPE html>
-<html lang="fr">
+<html lang="en-GB">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Wheekly, le carnet de santé des cochons d’Inde</title>
-<meta name="description" content="Wheekly note les pesées de tes cochons d’Inde, leurs soins, leurs photos et leurs visites véto. Tout reste sur ton appareil.">
+<title>Wheekly, the health log for guinea pigs</title>
+<meta name="description" content="Wheekly keeps your guinea pigs’ weigh-ins, care, photos and vet visits in one place. Everything stays on your device.">
 <meta name="theme-color" content="#FDF7F0">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; script-src 'self'; font-src 'self'; connect-src 'self'">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -18,55 +18,56 @@
 <link rel="stylesheet" href="./app.css">
 <script src="./js/palettes.js"></script>
 <script src="./js/theme-boot.js"></script>
+<script src="./js/lang-boot.js"></script>
 </head>
 <body>
-<a class="skip" href="#view" data-i18n="app.skip">Aller au contenu</a>
+<a class="skip" href="#view" data-i18n="app.skip">Skip to content</a>
 
 <div class="app">
   <header class="topbar">
-    <a class="brand" href="#/" data-i18n-aria="app.brand_home" aria-label="Accueil Wheekly">
+    <a class="brand" href="#/" data-i18n-aria="app.brand_home" aria-label="Wheekly home">
       <span class="brand-mark" aria-hidden="true"><svg class="avatar-face" viewBox="0 0 48 48" focusable="false"><circle class="af-disc" cx="24" cy="24" r="24"/><path class="af-head" d="M24 7.5C15.5 7.5 9 14.2 9 23s6.5 15.5 15 15.5S39 32.2 39 23 32.5 7.5 24 7.5Z"/><g class="af-blush"><ellipse cx="13.7" cy="28.4" rx="3.1" ry="1.95"/><ellipse cx="34.3" cy="28.4" rx="3.1" ry="1.95"/></g><path class="af-ink" fill-rule="evenodd" d="M15 21.7a2.75 2.75 0 1 0 5.5 0 2.75 2.75 0 1 0-5.5 0ZM15.75 20a.73.73 0 1 0 1.46 0 .73.73 0 1 0-1.46 0ZM27.5 21.7a2.75 2.75 0 1 0 5.5 0 2.75 2.75 0 1 0-5.5 0ZM28.25 20a.73.73 0 1 0 1.46 0 .73.73 0 1 0-1.46 0Z"/><path class="af-ink" d="M24 26.6c-2.2 0-3.5.6-3.5 1.4 0 .75 1.6 1.7 3.5 1.7s3.5-.95 3.5-1.7c0-.8-1.3-1.4-3.5-1.4Z"/><path class="af-line" d="M24 31.6c-1 1.25-2.2 1.2-2.8.25M24 31.6c1 1.25 2.2 1.2 2.8.25"/></svg></span>
       <span>Wheekly</span>
     </a>
     <div class="topbar-end"><span class="topbar-date" id="topbar-date"></span>
-      <button class="icon-btn sm cog-btn" id="settings-cog" type="button" data-action="open-settings" aria-label="Réglages" data-i18n-aria="app.settings">
+      <button class="icon-btn sm cog-btn" id="settings-cog" type="button" data-action="open-settings" aria-label="Settings" data-i18n-aria="app.settings">
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.1"/><path d="M19.4 13.4a7.6 7.6 0 0 0 0-2.8l2-1.2-2-3.4-2 1.2a7.6 7.6 0 0 0-2.4-1.4L14.7 3h-4l-.3 2.8a7.6 7.6 0 0 0-2.4 1.4l-2-1.2-2 3.4 2 1.2a7.6 7.6 0 0 0 0 2.8l-2 1.2 2 3.4 2-1.2a7.6 7.6 0 0 0 2.4 1.4l.3 2.8h4l.3-2.8a7.6 7.6 0 0 0 2.4-1.4l2 1.2 2-3.4Z"/></svg>
       </button>
     </div>
   </header>
 
   <main id="view" tabindex="-1">
-    <noscript><p class="empty" data-i18n="app.noscript">Wheekly a besoin de JavaScript pour garder le carnet de tes Chons sur cet appareil.</p></noscript>
+    <noscript><p class="empty" data-i18n="app.noscript">Wheekly needs JavaScript to keep your pigs’ log on this device.</p></noscript>
   </main>
 
-  <nav class="tabbar" data-i18n-aria="app.nav_main" aria-label="Navigation principale">
+  <nav class="tabbar" data-i18n-aria="app.nav_main" aria-label="Main navigation">
     <a href="#/" data-tab="home">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 10.4 12 3.5l8.5 6.9V20a1 1 0 0 1-1 1h-5v-6h-5v6h-5a1 1 0 0 1-1-1Z"/></svg>
-      <span data-i18n="app.tab.home">Accueil</span>
+      <span data-i18n="app.tab.home">Home</span>
     </a>
     <a href="#/pigs" data-tab="pigs">
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="6" r="2.2"/><circle cx="16" cy="6" r="2.2"/><path d="M12 8.4c-3.1 0-5.6 2.9-5.6 6.4 0 2.9 2.1 4.9 5.6 4.9s5.6-2 5.6-4.9c0-3.5-2.5-6.4-5.6-6.4Z"/></svg>
-      <span data-i18n="app.tab.pigs">Chons</span>
+      <span data-i18n="app.tab.pigs">Pigs</span>
     </a>
     <a href="#/weigh" data-tab="weigh">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v3"/><rect x="3.5" y="7" width="17" height="13" rx="4"/><path d="M8.4 13.1a4.2 4.2 0 0 1 7.2 0"/><circle cx="12" cy="13.6" r="1.4"/></svg>
-      <span data-i18n="app.tab.weigh">Peser</span>
+      <span data-i18n="app.tab.weigh">Weigh</span>
     </a>
     <a href="#/care" data-tab="care">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.4 5.9a5 5 0 0 0-7.1 0L12 7.2l-1.3-1.3a5 5 0 1 0-7.1 7.1L12 21l8.4-8a5 5 0 0 0 0-7.1Z"/></svg>
-      <span data-i18n="app.tab.care">Soins</span>
+      <span data-i18n="app.tab.care">Care</span>
       <span class="tab-badge" id="care-badge" hidden></span>
     </a>
     <a href="#/vet" data-tab="vet">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3.5v5a5 5 0 0 0 10 0v-5"/><path d="M10 13.5v2a4.5 4.5 0 0 0 9 0v-1.5"/><circle cx="19" cy="12" r="2"/></svg>
-      <span data-i18n="app.tab.vet">Véto</span>
+      <span data-i18n="app.tab.vet">Vet</span>
     </a>
   </nav>
 </div>
 
 <p id="view-announcer" class="sr-only" aria-live="polite" aria-atomic="true"></p>
 <div id="modal-root"></div>
-<input id="import-file" type="file" accept=".zip,application/zip,application/json,.json" hidden aria-label="Restaurer une sauvegarde" data-i18n-aria="settings.import">
+<input id="import-file" type="file" accept=".zip,application/zip,application/json,.json" hidden aria-label="Restore a backup" data-i18n-aria="settings.import">
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
 <script type="module" src="./js/main.js"></script>

@@ -1,5 +1,5 @@
 /* Wheekly — i18n
-   Tiny, dependency-free translation layer. French is the default whatever the
+   Tiny, dependency-free translation layer. English is the default whatever the
    phone's language is; "system" is an explicit opt-in. No DOM here except the
    guarded <html lang> update in applyLang, so this module also runs under
    `node --test`. All output is plain text: callers escape it for HTML. */
@@ -8,18 +8,25 @@ import { DICT } from './dict.js';
 export const LANGS = ['fr', 'en'];
 export const PREFS = ['fr', 'en', 'system'];
 export const LANG_KEY = 'wheekly.lang';
-const DEFAULT_LANG = 'fr';
+const DEFAULT_LANG = 'en';
 
+/* en-GB, not en-US: dates read day-month ("12 Jan 2026") and the clock stays
+   24-hour, like the French UI it replaces. */
 const TAGS = { fr: 'fr-FR', en: 'en-GB' };
 const pluralRules = new Map();
 
-/** Stored preference: 'fr' | 'en' | 'system'. Defaults to French. */
+/** Stored preference: 'fr' | 'en' | 'system'. Defaults to English. */
 export function getLangPref() {
   try {
     const saved = localStorage.getItem(LANG_KEY);
     if (PREFS.includes(saved)) return saved;
-  } catch { /* storage blocked: French, as intended */ }
+  } catch { /* storage blocked: English, as intended */ }
   return DEFAULT_LANG;
+}
+
+/** True only when a language was really chosen and saved on this device. */
+export function hasLangPref() {
+  try { return PREFS.includes(localStorage.getItem(LANG_KEY)); } catch { return false; }
 }
 
 function systemLang() {
@@ -34,7 +41,7 @@ function systemLang() {
 /** Turn a preference into a concrete language. */
 export function resolveLang(pref = getLangPref()) {
   if (pref === 'system') return systemLang();
-  return pref === 'en' ? 'en' : DEFAULT_LANG;
+  return pref === 'fr' ? 'fr' : DEFAULT_LANG;
 }
 
 let active = null;
@@ -47,13 +54,13 @@ export function getLocale() {
 
 /** Force the active language (tests, or before the first render). */
 export function setLocale(lang) {
-  active = lang === 'en' ? 'en' : DEFAULT_LANG;
+  active = lang === 'fr' ? 'fr' : DEFAULT_LANG;
   return active;
 }
 
 /** BCP-47 tag for Intl and <html lang>. */
 export function localeTag(lang = getLocale()) {
-  return TAGS[lang] || TAGS.fr;
+  return TAGS[lang] || TAGS[DEFAULT_LANG];
 }
 
 /** Persist a preference and switch the active language. Returns the language. */
@@ -67,6 +74,7 @@ export function setLang(pref) {
 export function applyLang(lang = getLocale()) {
   if (typeof document === 'undefined' || !document.documentElement) return lang;
   document.documentElement.lang = localeTag(lang);
+  document.documentElement.setAttribute('data-lang', lang);
   document.title = t('app.title', {}, lang);
   const meta = document.querySelector('meta[name="description"]');
   if (meta) meta.setAttribute('content', t('app.description', {}, lang));
@@ -83,8 +91,9 @@ function rulesFor(lang) {
 }
 
 function pickPlural(entry, n, lang) {
-  /* French reads "aucun" for zero, not the singular the CLDR rule would pick. */
-  if (Number(n) === 0 && entry.zero != null) return entry.zero;
+  /* French reads "aucun" for zero, not the singular the CLDR rule would pick.
+     English keeps its own rule: 0 is plural ("0 days late"). */
+  if (Number(n) === 0 && lang === 'fr' && entry.zero != null) return entry.zero;
   const rules = rulesFor(lang);
   let category = 'other';
   if (rules) {
@@ -97,13 +106,13 @@ const PLACEHOLDER = /\{(\w+)\}/g;
 
 /**
  * Translate `key` with `params`. Plural values pick their form with
- * Intl.PluralRules on params.n. Unknown keys fall back to French, then to the
+ * Intl.PluralRules on params.n. Unknown keys fall back to English, then to the
  * key itself so a missing string is obvious in tests rather than invisible.
  */
 export function t(key, params = {}, lang = getLocale()) {
-  const table = DICT[lang] || DICT.fr;
+  const table = DICT[lang] || DICT.en;
   let entry = table[key];
-  if (entry == null) entry = DICT.fr[key];
+  if (entry == null) entry = DICT.en[key];
   if (entry == null) return key;
   if (typeof entry === 'object') entry = pickPlural(entry, params && params.n, lang);
   return String(entry).replace(PLACEHOLDER, (match, name) => (
@@ -111,9 +120,9 @@ export function t(key, params = {}, lang = getLocale()) {
   ));
 }
 
-/** Does the active language (or French) define this key? */
+/** Does the active language (or English) define this key? */
 export function hasKey(key, lang = getLocale()) {
-  return (DICT[lang] && DICT[lang][key] != null) || DICT.fr[key] != null;
+  return (DICT[lang] && DICT[lang][key] != null) || DICT.en[key] != null;
 }
 
 /** Sorted key list, for parity tests and audits. */

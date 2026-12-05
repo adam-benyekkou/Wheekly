@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 
 import { DICT } from '../js/i18n/dict.js';
-import { t, setLocale, getLocale, getLangPref, resolveLang, localeTag, keysOf } from '../js/i18n/index.js';
+import { t, setLocale, setLang, getLocale, getLangPref, hasLangPref, resolveLang, localeTag, keysOf } from '../js/i18n/index.js';
 import {
   fmtDate, fmtShort, fmtGrams, fmtMoney, ageLabel,
   taskTitle, migrateTaskNames, taskKeyForName, validateSnapshot,
@@ -71,16 +71,37 @@ test('every data-i18n key in the static shell exists', () => {
   for (const key of keys) assert.ok(DICT.fr[key], `fr:${key}`);
 });
 
-test('French is the default, whatever the phone language is', () => {
-  assert.equal(getLangPref(), 'fr', 'no stored preference means French');
-  /* Node exposes an en-US navigator: "system" follows it, but the default
-     preference is French, so nothing ever starts English by accident. */
+test('English is the default, whatever the phone language is', () => {
+  /* Node exposes an en-US navigator here: the default must not depend on it. */
+  assert.equal(getLangPref(), 'en', 'no stored preference means English');
+  assert.equal(hasLangPref(), false, 'nothing was chosen');
   assert.equal(resolveLang('fr'), 'fr');
   assert.equal(resolveLang('en'), 'en');
   assert.match(resolveLang('system'), /^(fr|en)$/);
   setLocale(null);
-  assert.equal(getLocale(), 'fr');
-  assert.equal(localeTag(), 'fr-FR');
+  assert.equal(getLocale(), 'en');
+  assert.equal(localeTag(), 'en-GB');
+});
+
+test('a saved French preference wins on any phone language', () => {
+  const store = new Map([['wheekly.lang', 'fr']]);
+  globalThis.localStorage = {
+    getItem: (k) => (store.has(k) ? store.get(k) : null),
+    setItem: (k, v) => store.set(k, String(v)),
+    removeItem: (k) => store.delete(k),
+  };
+  try {
+    assert.equal(getLangPref(), 'fr');
+    assert.equal(hasLangPref(), true);
+    assert.equal(resolveLang(), 'fr');
+    assert.equal(localeTag(resolveLang()), 'fr-FR');
+    /* The stored preference is never rewritten by a default read. */
+    assert.equal(store.get('wheekly.lang'), 'fr');
+    assert.equal(setLang('system'), resolveLang('system'));
+  } finally {
+    delete globalThis.localStorage;
+    setLocale('fr');
+  }
 });
 
 test('a stored preference wins and en switches every label', () => {
