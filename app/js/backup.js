@@ -172,6 +172,22 @@ export async function prepareImport(parsed) {
 }
 
 /** One readable line per kind of repaired reference, or '' if none. */
+/**
+ * Replace every store with one snapshot in ONE transaction: any failing put
+ * aborts the transaction and the previous log stays exactly as it was.
+ * Exported so the rollback guarantee is tested against a real fake store.
+ */
+export async function writeSnapshot(snapshot) {
+  const names = Object.keys(STORES);
+  await db.transaction(names, 'readwrite', (s) => {
+    for (const name of names) {
+      s[name].clear();
+      for (const row of snapshot[name] || []) s[name].put(row);
+    }
+  });
+}
+
+/** One readable line per kind of repaired reference, or '' if none. */
 export function repairSummary(repairs = {}) {
   const parts = ['tasks', 'archived', 'concerns', 'links']
     .filter((kind) => Number(repairs[kind]) > 0)
@@ -217,13 +233,7 @@ export async function importBackup(file) {
   });
   if (!ok) return;
   await guarded(async () => {
-    const names = Object.keys(STORES);
-    await db.transaction(names, 'readwrite', (s) => {
-      for (const name of names) {
-        s[name].clear();
-        for (const row of snapshot[name] || []) s[name].put(row);
-      }
-    });
+    await writeSnapshot(snapshot);
     if (settings) {
       try {
         if (settings.theme) setTheme(settings.theme);

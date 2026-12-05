@@ -31,6 +31,7 @@ export function installEnv() {
     matchMedia() { return { matches: false, addEventListener() {}, removeEventListener() {} }; },
     addEventListener() {}, removeEventListener() {},
   };
+  globalThis.CSS = globalThis.CSS || { escape: (v) => String(v).replace(/[^\w-]/g, (c) => '\\' + c) };
   const store = new Map();
   globalThis.localStorage = {
     getItem: (k) => (store.has(k) ? store.get(k) : null),
