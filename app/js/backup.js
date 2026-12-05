@@ -16,8 +16,11 @@ import { esc } from './text.js';
 import { getTheme, setTheme } from './theme.js';
 import { getDensity, setDensity, getCurrency, getCalendarPrefs, setCalendarPrefs } from './prefs.js';
 import { t, setLang, getLangPref } from './i18n/index.js';
+import { buildPackage, readPackage } from './package.js';
+import { APP_VERSION } from './version.js';
 
 const MAX_FILE_BYTES = 200 * 1024 * 1024;
+const MAX_PACKAGE_BYTES = 512 * 1024 * 1024;
 const ALLOWED_IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 
 /** Local-only preferences that belong with the log. */
@@ -37,25 +40,80 @@ export function backupPayload(data, settings, exportedAt = new Date().toISOStrin
   return { app: 'wheekly', version: DB_VERSION, exportedAt, settings, data };
 }
 
-export async function exportBackup() {
-  /* Stamp the export date first: it belongs to the file we are writing, and
-     the reminder must not nag again because the payload was built before it. */
-  const exportedAt = new Date().toISOString();
+/**
+ * Hand a file to Web Share when the browser can really share it (Android:
+ * "Save to Drive" is then two taps), download it otherwise.
+ * @returns {Promise<'shared'|'downloaded'|'cancelled'|'failed'>}
+ */
+export async function deliverFile(blob, filename, type) {
+  const file = typeof File !== 'undefined' ? new File([blob], filename, { type }) : null;
+  if (file && navigator.canShare && navigator.share) {
+    try {
+      if (navigator.canShare({ files: [file] })) {
+        await navigator.share({ files: [file], title: filename });
+        return 'shared';
+      }
+    } catch (err) {
+      if (err && err.name === 'AbortError') return 'cancelled';
+      /* Anything else falls through to the download: the person asked for a
+         backup, the gesture to deliver it is our problem, not theirs. */
+    }
+  }
+  try {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    return 'downloaded';
+  } catch {
+    return 'failed';
+  }
+}
+
+function stampExport() {
+  /* Only a share or a download that really happened counts as a backup: a
+     cancelled share is not one, and the 30-day reminder must not go quiet
+     because the person changed their mind. */
   try { localStorage.setItem('wheekly.lastExport', stampDay()); } catch { /* storage blocked */ }
+}
+
+/** The one backup gesture: a ZIP package with the log, real photos and a note. */
+export async function exportPackage() {
+  await guarded(async () => {
+    const exportedAt = new Date().toISOString();
+    const data = {};
+    for (const name of Object.keys(STORES)) data[name] = await db.all(name);
+    const pkg = await buildPackage({
+      data, settings: readSettings(), exportedAt, appVersion: APP_VERSION, dbVersion: DB_VERSION,
+    });
+    const blob = new Blob([pkg.bytes], { type: 'application/zip' });
+    const outcome = await deliverFile(blob, pkg.fileName, 'application/zip');
+    if (outcome === 'shared' || outcome === 'downloaded') {
+      stampExport();
+      toast(t('toast.package_ready', { n: pkg.photoCount }));
+    } else if (outcome === 'failed') {
+      toast(t('toast.package_failed'));
+    }
+  }, t('backup.import_failed'));
+}
+
+export async function exportBackup() {
+  const exportedAt = new Date().toISOString();
   const payload = backupPayload({}, readSettings(), exportedAt);
   for (const name of Object.keys(STORES)) {
     const rows = await db.all(name);
     payload.data[name] = await Promise.all(rows.map((row) => encodeRecord(row)));
   }
+  const filename = `wheekly-sauvegarde-${todayISO()}.json`;
   const blob = new Blob([JSON.stringify(payload)], { type: 'application/json' });
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = `wheekly-sauvegarde-${todayISO()}.json`;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
-  toast(t('toast.backup_downloaded'));
+  const outcome = await deliverFile(blob, filename, 'application/json');
+  if (outcome === 'shared' || outcome === 'downloaded') {
+    stampExport();
+    toast(t('toast.backup_downloaded'));
+  }
 }
 
 export async function encodeRecord(record) {
@@ -104,6 +162,9 @@ export function dataURLToBlob(dataUrl) {
 }
 
 export async function decodeRecord(record) {
+  /* A package already rebuilt its photos as real Blobs: walk them untouched,
+     never into a plain `{}`. */
+  if (record instanceof Blob) return record;
   if (Array.isArray(record)) {
     return Promise.all(record.map((item) => decodeRecord(item)));
   }
@@ -195,15 +256,37 @@ export function repairSummary(repairs = {}) {
   return parts.join(', ');
 }
 
+/** Read a .zip package or an older .json backup, then the one shared path. */
 export async function importBackup(file) {
   if (!file) return;
-  if (file.size > MAX_FILE_BYTES) { toast(t('backup.too_large')); return; }
+  const name = String(file.name || '');
+  const isZip = /\.zip$/i.test(name) || /zip/.test(String(file.type || ''));
+  if (file.size > (isZip ? MAX_PACKAGE_BYTES : MAX_FILE_BYTES)) { toast(t('backup.too_large')); return; }
   let parsed;
-  try {
-    parsed = JSON.parse(await file.text());
-  } catch {
-    toast(t('backup.not_json'));
-    return;
+  if (isZip) {
+    let bytes;
+    try {
+      bytes = new Uint8Array(await file.arrayBuffer());
+    } catch {
+      toast(`${t('zip.truncated')}. ${t('backup.unchanged')}`);
+      return;
+    }
+    try {
+      /* Manifest, versions, SHA-256 and CRC are all checked inside readPackage,
+         before any record is decoded or any store is opened. */
+      parsed = (await readPackage(bytes, { appVersion: APP_VERSION, dbVersion: DB_VERSION })).payload;
+    } catch (err) {
+      console.warn('Wheekly package refused:', err);
+      toast(`${err.message}. ${t('backup.unchanged')}`);
+      return;
+    }
+  } else {
+    try {
+      parsed = JSON.parse(await file.text());
+    } catch {
+      toast(t('backup.not_json'));
+      return;
+    }
   }
   let prepared;
   try {
