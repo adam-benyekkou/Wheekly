@@ -221,3 +221,44 @@ test('the migrated snapshot still validates as a v2 backup', () => {
   assert.equal(restored.tasks[0].nameKey, 'vitamin_c');
   assert.equal(restored.tasks[0].name, 'Vitamin C');
 });
+
+/* A damaged `symptoms` row used to be announced as “suivis photo” — photo
+   check-ins — and sent the person to the wrong screen, while the faulty row
+   was a health concern. The store, its count line and the refusal must all
+   name the concerns, and treatments stay a separate section. */
+test('a damaged health concern is announced as a concern, not as a photo log', () => {
+  for (const lang of ['fr', 'en']) {
+    setLocale(lang);
+    const section = t('backup.section.symptoms');
+    const photoSection = t('backup.section.photos');
+    const treatmentSection = t('backup.section.treatments');
+    assert.notEqual(section, photoSection, `${lang}: concerns and photos are two sections`);
+    assert.notEqual(section, treatmentSection, `${lang}: concerns and treatments are two sections`);
+    /* The one-line refusal really carries that label. */
+    const line = t('backup.error_line', { section, n: 1, msg: t('validate.invalid_date') });
+    assert.match(line, new RegExp(section), `${lang}: ${line}`);
+    assert.doesNotMatch(line, new RegExp(photoSection.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')), lang);
+  }
+  setLocale('fr');
+  assert.equal(t('backup.section.symptoms'), 'soucis');
+  assert.equal(t('backup.section.treatments'), 'traitements');
+  assert.equal(t('backup.section.photos'), 'photos');
+  assert.equal(t('backup.one.symptoms'), 'souci');
+  setLocale('en');
+  assert.equal(t('backup.section.symptoms'), 'health concerns');
+  assert.equal(t('backup.section.treatments'), 'treatments');
+  assert.equal(t('backup.one.symptoms'), 'health concern');
+});
+
+test('the counts that describe concerns never say “suivi photo”', () => {
+  setLocale('fr');
+  for (const key of ['confirm.dossier_count', 'settings.symptom_count']) {
+    for (const form of ['one', 'other']) {
+      assert.doesNotMatch(t(key, { n: 2 }), /suivi photo|suivis photo/, `${key}.${form}`);
+    }
+    /* Substituting by hand: t() resolves the plural form itself. */
+    const text = t(key, { n: 2 });
+    assert.match(text, /soucis/, `${key}: ${text}`);
+  }
+  setLocale('fr');
+});
