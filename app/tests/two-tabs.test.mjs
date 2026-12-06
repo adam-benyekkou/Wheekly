@@ -48,6 +48,9 @@ function sheet(id, initial, now) {
   };
 }
 
+/** What a browser hands a file input nobody touched: a new, empty File. */
+const emptyFile = () => ({ name: '', size: 0, type: '' });
+
 test('changedFields names only the inputs whose value moved (C6b)', () => {
   const at = formSnapshot([['name', 'Morticia'], ['notes', 'a'], ['birthUnknown', null]]);
   const moved = changedFields(at, [['name', 'Morticia Renommée'], ['notes', 'a'], ['birthUnknown', null]]);
@@ -108,4 +111,50 @@ test('two sheets on one appointment: date in A survives the notes save in B (C6)
   const appt = await db.get('appointments', 'appt-0000001');
   assert.equal(appt.date, '2026-12-18', 'the date from A must survive B');
   assert.equal(appt.notes, 'apporter la radio');
+});
+
+/* A browser mints a new empty File for an untouched file input on every
+   FormData: compared by identity it looked "changed", so saving the notes in
+   B rewrote the photo from B's stale sheet. Reproduced on the real app: the
+   patch from B carried ["photo","notes"] where only notes had moved. */
+test('an untouched photo input is not rewritten by a save that changed something else (C6b)', async () => {
+  const photo = new Blob([new Uint8Array([1, 2, 3])], { type: 'image/jpeg' });
+  await db.put('pigs', {
+    id: 'pig-00000002', name: 'Nyx', photo, birthdate: '2021-02-03',
+    notes: 'note initiale', createdAt: '2021-02-03T00:00:00.000Z',
+  });
+  /* Both sheets opened with the file input empty: that is the empty File. */
+  const opening = { name: 'Nyx', photo: emptyFile(), birthdate: '2021-02-03', notes: 'note initiale', birthUnknown: null };
+
+  const patches = [];
+  const original = db.patch;
+  db.patch = (name, id, fields) => { patches.push({ name, keys: Object.keys(fields) }); return original(name, id, fields); };
+  try {
+    /* B only types a note; its photo input still holds a *new* empty File. */
+    await actions.savePig(sheet('pig-00000002', opening, { ...opening, photo: emptyFile(), notes: 'note écrite dans B' }));
+  } finally {
+    db.patch = original;
+  }
+  assert.deepEqual(patches.map((p) => p.keys), [['notes']], 'only the field that moved is written');
+  const pig = await db.get('pigs', 'pig-00000002');
+  assert.equal(pig.notes, 'note écrite dans B');
+  assert.equal(pig.name, 'Nyx');
+  assert.equal(pig.birthdate, '2021-02-03', 'the birthday nobody touched is not rewritten');
+  assert.ok(pig.photo instanceof Blob, 'the stored photo is left alone, not cleared');
+  assert.deepEqual([...new Uint8Array(await pig.photo.arrayBuffer())], [1, 2, 3]);
+});
+
+test('a birthday picked in A survives a save in B that left it alone (C6b)', async () => {
+  await db.put('pigs', {
+    id: 'pig-00000003', name: 'Pip', photo: null, birthdate: null,
+    notes: '', createdAt: '2022-05-05T00:00:00.000Z',
+  });
+  const opening = { name: 'Pip', photo: emptyFile(), birthdate: '', notes: '', birthUnknown: 'on' };
+  /* A unticks "unknown" and types the real birthday. */
+  await actions.savePig(sheet('pig-00000003', opening, { ...opening, birthdate: '2022-05-05', birthUnknown: null }));
+  /* B, still on the old sheet, only edits the notes. */
+  await actions.savePig(sheet('pig-00000003', opening, { ...opening, notes: 'arrivé en juin' }));
+  const pig = await db.get('pigs', 'pig-00000003');
+  assert.equal(pig.birthdate, '2022-05-05', 'the birthday from A survives B');
+  assert.equal(pig.notes, 'arrivé en juin');
 });

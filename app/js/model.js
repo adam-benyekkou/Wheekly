@@ -275,15 +275,29 @@ export function latestLog(logs = []) {
 /* form snapshots — write only what the person changed                 */
 /* ------------------------------------------------------------------ */
 /**
+ * A file input the person never touched still yields a value: browsers mint a
+ * fresh `File` (empty name, size 0) on *every* `new FormData(form)`. Compared
+ * by identity, that reads as "changed" and a save would then rewrite the photo
+ * (or the invoice) from a stale form — the exact last-writer-wins loss C6b is
+ * about. Both sides are normalised to `null` so "no file chosen" stays equal
+ * to "no file chosen"; a real pick (a name, or any byte) is kept as it is.
+ */
+function formValue(value) {
+  if (value && typeof value === 'object' && value.name === '' && value.size === 0) return null;
+  return value === undefined ? null : value;
+}
+
+/**
  * Plain image of a form's named values: Map(name -> array of values, in
  * order). Values are kept as they are (strings, or the File object of a file
- * input), so a comparison is a comparison of identity.
+ * input), so a comparison is a comparison of identity — except for an empty
+ * file input, which is normalised (see `formValue`).
  */
 export function formSnapshot(entries = []) {
   const map = new Map();
   for (const [name, value] of entries) {
     if (!map.has(name)) map.set(name, []);
-    map.get(name).push(value === undefined ? null : value);
+    map.get(name).push(formValue(value));
   }
   return map;
 }
