@@ -247,8 +247,11 @@ test('without jsPDF the export falls back to the printable page', async () => {
   /* A fresh copy of the module: the library promise is memoised per module
      instance, so only a new instance can see a browser that has none. */
   const saved = globalThis.window.jspdf;
+  const savedWarn = console.warn;
   globalThis.window.jspdf = undefined;
   globalThis.document.head = { appendChild(script) { setTimeout(() => script.onerror(), 0); } };
+  /* The app logs the expected failure; the test does not need it in the log. */
+  console.warn = () => {};
   try {
     const fresh = await import('../js/pdf.js?no-jspdf');
     await fresh.exportPigPdf('pig-1');
@@ -260,6 +263,7 @@ test('without jsPDF the export falls back to the printable page', async () => {
     assert.equal(printed[1], '[print]');
   } finally {
     globalThis.window.jspdf = saved;
+    console.warn = savedWarn;
     delete globalThis.document.head;
   }
 });
