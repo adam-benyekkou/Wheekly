@@ -122,8 +122,20 @@ test('no user-facing label is hardcoded in the JS outside t()', () => {
 });
 
 test('a refused backup says “nothing was changed” exactly once', () => {
-  /* importBackup appends backup.unchanged to every validation message: the
-     too-new text must not repeat it, or the person reads it twice. */
+  /* importBackup appends backup.unchanged to every validation message through
+     refusalToast, so no key may carry the clause itself: the person would read
+     it twice (“…Rien n’a été modifié.. Rien n’a été modifié.”). */
+  const carries = (text) => {
+    const t = String(text);
+    return /Rien n’a été modifié|Nothing was changed/.test(t);
+  };
+  for (const lang of ['fr', 'en']) {
+    for (const key of Object.keys(DICT[lang])) {
+      if (key === 'backup.unchanged') continue;
+      if (key === 'toast.package_failed') continue; /* its own sentence, never joined */
+      assert.equal(carries(DICT[lang][key]), false, `${lang}:${key} must not repeat the clause`);
+    }
+  }
   const fr = `${DICT.fr['backup.too_new']}. ${DICT.fr['backup.unchanged']}`;
   const en = `${DICT.en['backup.too_new']}. ${DICT.en['backup.unchanged']}`;
   assert.equal((fr.match(/Rien n’a été modifié/g) || []).length, 1, fr);

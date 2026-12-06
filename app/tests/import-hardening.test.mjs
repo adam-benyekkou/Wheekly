@@ -9,7 +9,7 @@ import { installEnv, backupFile } from './helpers/env.mjs';
 
 installEnv();
 
-const { prepareImport, backupPayload, importBackup } = await import('../js/backup.js');
+const { prepareImport, backupPayload, importBackup, refusalToast } = await import('../js/backup.js');
 const { db, DB_VERSION } = await import('../js/db.js');
 const { validateSnapshot } = await import('../js/model.js');
 
@@ -37,7 +37,7 @@ const file = (data, extra = {}) => ({ app: 'wheekly', version: 4, exportedAt: '2
 
 
 /* The app now defaults to English; these assertions are about the French UI. */
-import { setLocale } from '../js/i18n/index.js';
+import { setLocale, t } from '../js/i18n/index.js';
 setLocale('fr');
 test('C1: a duplicated id is refused, with a French message naming the store', async () => {
   const data = snap();
@@ -154,4 +154,46 @@ test('rollback: a malformed last row stops the import before any transaction', a
     db.transaction = original;
   }
   assert.equal(touched, 0, 'nothing may be written when the file is damaged');
+});
+
+/* The user read “…Rien n’a été modifié.. Rien n’a été modifié.” because the
+   toast appended the clause while the key already carried it (3dd9338). Every
+   refusal path now goes through refusalToast, which appends it exactly once —
+   including for the keys that end with a full stop of their own. */
+test('a refused import says “nothing was changed” once, on every path, in both languages', async () => {
+  const everyRefusal = (lang) => {
+    setLocale(lang);
+    const clause = lang === 'fr' ? 'Rien n’a été modifié' : 'Nothing was changed';
+    const messages = [
+      t('backup.too_new', { version: 99, current: 4 }),
+      t('package.future'),
+      t('package.future_db'),
+      t('backup.not_json'),
+      t('zip.truncated'),
+      t('zip.not_zip'),
+      t('backup.not_wheekly'),
+      t('backup.damaged', { errors: 'x' }),
+      t('zip.bad_compress', { name: 'a.zip' }),
+    ];
+    for (const message of messages) {
+      const line = refusalToast(message);
+      assert.equal((line.match(new RegExp(clause, 'g')) || []).length, 1, `${lang}: ${line}`);
+      assert.doesNotMatch(line, /\.\./, `${lang}: doubled period in ${line}`);
+      assert.match(line, new RegExp(`${clause}\\.$`), `${lang}: the line ends on the clause — ${line}`);
+    }
+  };
+  everyRefusal('fr');
+  setLocale('en');
+  const en = refusalToast(t('backup.not_wheekly'));
+  assert.match(en, /Nothing was changed\.$/);
+  assert.doesNotMatch(en, /\.\./);
+  setLocale('fr');
+});
+
+test('refusalToast keeps the reason and never double-punctuates a message that ends with a period', () => {
+  setLocale('fr');
+  assert.equal(refusalToast('Déjà fini.'), 'Déjà fini. Rien n’a été modifié.');
+  assert.equal(refusalToast('Pas de point final'), 'Pas de point final. Rien n’a été modifié.');
+  /* A message that already carries the clause keeps it once, not twice. */
+  assert.equal(refusalToast('Abîmé. Rien n’a été modifié.'), 'Abîmé. Rien n’a été modifié.');
 });

@@ -263,6 +263,22 @@ export function repairSummary(repairs = {}) {
   return parts.join(', ');
 }
 
+/**
+ * One refusal line: the reason, then “nothing was changed” exactly once.
+ *
+ * Every refused import ends here, and no dictionary key carries the clause any
+ * more: it is appended in this one place. `backup.too_new` used to end with
+ * it, so the person read the sentence twice, and a key ending on its own full
+ * stop got a second period (“Rien n’a été modifié..”). The `includes` guard
+ * stays as a net for any message that still brings its own copy.
+ */
+export function refusalToast(message) {
+  const reason = String(message || '').trim().replace(/[.;]+$/, '');
+  const unchanged = String(t('backup.unchanged')).trim();
+  if (reason.includes(unchanged.replace(/\.$/, ''))) return `${reason}.`;
+  return `${reason}. ${unchanged}`;
+}
+
 /** Read a .zip package or an older .json backup, then the one shared path. */
 export async function importBackup(file) {
   if (!file) return;
@@ -275,7 +291,7 @@ export async function importBackup(file) {
     try {
       bytes = new Uint8Array(await file.arrayBuffer());
     } catch {
-      toast(`${t('zip.truncated')}. ${t('backup.unchanged')}`);
+      toast(refusalToast(t('zip.truncated')));
       return;
     }
     try {
@@ -284,14 +300,14 @@ export async function importBackup(file) {
       parsed = (await readPackage(bytes, { appVersion: APP_VERSION, dbVersion: DB_VERSION })).payload;
     } catch (err) {
       console.warn('Wheekly package refused:', err);
-      toast(`${err.message}. ${t('backup.unchanged')}`);
+      toast(refusalToast(err.message));
       return;
     }
   } else {
     try {
       parsed = JSON.parse(await file.text());
     } catch {
-      toast(t('backup.not_json'));
+      toast(refusalToast(t('backup.not_json')));
       return;
     }
   }
@@ -300,7 +316,7 @@ export async function importBackup(file) {
     prepared = await prepareImport(parsed);
   } catch (err) {
     console.warn('Wheekly import refused:', err);
-    toast(`${err.message}. ${t('backup.unchanged')}`);
+    toast(refusalToast(err.message));
     return;
   }
   const { snapshot, version, settings, repairs } = prepared;
