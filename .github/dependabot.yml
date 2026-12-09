@@ -1,0 +1,44 @@
+# Dependabot — Wheekly
+#
+# Ce que ça active, et ce que ça n'active pas :
+# - github-actions : `ci.yml` et `sonar.yml` sont épinglés sur des tags mobiles
+#   (`actions/checkout@v4`, `actions/setup-node@v4`), Dependabot les suivra.
+# - npm sur /app : `app/package.json` ne déclare aujourd'hui aucune dépendance
+#   (le commentaire en tête de `ci.yml` le dit : « no npm install: the repo has
+#   zero dependency »). L'entrée est armée pour le jour où une dépendance
+#   apparaîtra ; tant qu'il n'y en a pas, elle ne produit aucune PR.
+# - Aucun bump de version de l'app n'est impliqué : ce fichier ne touche pas
+#   `app/`, donc ni `APP_VERSION` ni `CACHE_VERSION` ne bougent.
+version: 2
+updates:
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: "chore(deps)"
+    groups:
+      github-actions:
+        update-types:
+          - "minor"
+          - "patch"
+        patterns:
+          - "*"
+
+  - package-ecosystem: "npm"
+    directory: "/app"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: "chore(deps)"
+    groups:
+      npm:
+        update-types:
+          - "minor"
+          - "patch"
+        patterns:
+          - "*"
