@@ -1,5 +1,7 @@
 # Wheekly
 
+[![License: MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-red.svg)](https://github.com/the-shop/mitnc/blob/main/LICENSE)
+
 A gentle weekly weigh-in / health log PWA for guinea pigs. Local-first: no account, no server, no tracking.
 
 **Landing page: [https://adam-benyekkou.github.io/Wheekly/](https://adam-benyekkou.github.io/Wheekly/)** (English, with a French version at [/fr/](https://adam-benyekkou.github.io/Wheekly/fr/))
